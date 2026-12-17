@@ -1,0 +1,11 @@
+node_modules/
+.wrangler/
+.env*
+.dev.vars*
+*.log
+*.zip
+wrangler.json
+release/
+submission/.mcp.json
+submission/.codex-plugin/
+.DS_Store

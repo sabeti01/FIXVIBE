@@ -1,0 +1,49 @@
+@font-face{font-family:FxV;src:url(regular.woff2);font-display:swap}
+@font-face{font-family:FxV;src:url(bold.woff2);font-weight:700;font-display:swap}
+#fxv{max-width:980px;margin:26px auto 60px;padding:0 20px;font:15px/1.9 FxV,Arial,sans-serif;color:#132d46;text-align:right;--blue:#164fce;--line:#dce5ec}
+#fxv *{box-sizing:border-box}
+#fxv [hidden]{display:none!important}
+#fxv p{font:inherit;margin:8px 0 16px}
+#fxv header,#fxv .band,#fxv .row,#fxv .line,#fxv nav{display:flex;align-items:center;gap:12px}
+#fxv header,#fxv .band,#fxv .row{justify-content:space-between}
+#fxv header{margin-bottom:20px;flex-direction:row-reverse;overflow-wrap:anywhere}
+#fxv header b{font:900 23px Arial;letter-spacing:-1px;display:flex;align-items:center;gap:9px}
+#fxv i{display:block;width:31px;height:29px;background:var(--blue);clip-path:polygon(0 0,100% 0,84% 25%,40% 25%,34% 39%,76% 39%,62% 64%,28% 64%,12% 100%,0 100%)}
+#fxv .band{color:white;background:#164fce;border-radius:20px 20px 0 0;padding:34px 4%}
+#fxv .band svg{width:36%;direction:ltr}
+#fxv h1{font:700 29px/1.5 FxV,Arial;color:white;margin:0;padding:0}
+#fxv button,#fxv input,#fxv select{font:inherit;line-height:1.55;border:1px solid var(--line);border-radius:9px;padding:9px 13px;min-height:44px;max-width:100%;margin:0;color:inherit;background:white}
+#fxv button{cursor:pointer;background:var(--blue);font-weight:700;color:white;border:0;white-space:nowrap;transition:filter .15s}
+#fxv button:hover{filter:brightness(.91)}
+#fxv :focus-visible{outline:3px solid #ec9d24;outline-offset:3px}
+#fxv .band button{background:#a8f3d9;color:#132d46;padding-inline:20px}
+#fxv #maker,#fxv .address,#fxv .view,#fxv .secret,#fxv .note{padding:22px 4%;background:white;border:1px solid var(--line)}
+#fxv #maker form{display:grid;grid-template-columns:1.3fr 1.4fr 1fr auto;align-items:end;gap:13px}
+#fxv label{font-weight:bold;min-width:0}
+#fxv input,#fxv select{width:100%;margin-top:5px;font-weight:400;padding-inline-end:25px}
+#fxv select{appearance:auto;background-image:none;padding-inline:6px}
+#fxv small{grid-column:1/-1;font-size:14px}
+#fxv .address,#fxv .view{border-radius:0 0 17px 17px}
+#fxv .line{direction:ltr;gap:8px;margin:8px 0 14px}
+#fxv .line input{font:14px Consolas,monospace;background:#f6f9fc;margin:0;min-width:0}
+#fxv .line button{background:#e8efff;color:#1247b7}
+#fxv .secret,#fxv .note{background:#e2faf2}
+#fxv summary{cursor:pointer;color:var(--blue);font-weight:bold;overflow-wrap:anywhere}
+#fxv nav{margin-top:26px;gap:0;background:white;border-radius:17px 17px 0 0;padding:5px 3% 0;flex-wrap:wrap}
+#fxv nav button{border-radius:0;background:white;color:#50657b;border-bottom:3px solid transparent;padding:13px}
+#fxv nav [aria-pressed=true]{color:var(--blue);border-color:var(--blue)}
+#fxv .view p{margin:8px 0;color:#526477}
+#fxv .row,#fxv article{padding:12px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere;flex-wrap:wrap}
+#fxv .row:last-child{border:0}
+#fxv article form{display:inline}
+#fxv .danger{color:#ae2939;background:#fff0f2}
+#fxv pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:300px;overflow:auto;text-align:left;background:#f6f9fc;padding:14px;font:14px/1.7 Consolas,monospace}
+@media(max-width:780px){#fxv{padding:0 9px;margin:16px auto;font-size:14px}#fxv .band svg{display:none}#fxv h1{font-size:24px}#fxv #maker form{grid-template-columns:1fr}#fxv nav button{flex:1;padding:10px 6px;font-size:13px}#fxv .row{display:grid;grid-template-columns:1fr 1fr}#fxv header b{font-size:19px}#fxv .line input{font-size:13px}#fxv .band{padding:24px 6%}}
+@media(prefers-reduced-motion:reduce){#fxv button{transition:none}}
+#fxv .web{padding:14px 0;border-bottom:1px solid var(--line);margin-bottom:12px}
+#fxv .web textarea{font:inherit;padding:12px;width:100%;border:1px solid var(--line);border-radius:8px;display:block;margin:6px 0 14px}
+#fxv .web label{display:block;margin:12px 0}
+#fxv .web ol{padding-inline-start:24px;list-style:decimal}
+#fxv .web a{display:inline-block;margin:5px}
+
+#fxv .band form{display:inline-block;margin:4px 0 4px 12px}#fxv #newkey{background:transparent;color:white;border:1px solid #ffffff80}#fxv .band button:disabled{opacity:.8;cursor:default}

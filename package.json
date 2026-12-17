@@ -1,0 +1,1 @@
+{"name":"fixvibe-gateway","private":true,"type":"module","scripts":{"test":"node test.mjs","deploy":"wrangler deploy"},"dependencies":{"@cloudflare/workers-oauth-provider":"1.4.2"},"devDependencies":{"miniflare":"4.20260730.0","wrangler":"4.175.0"}}

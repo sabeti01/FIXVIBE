@@ -1,0 +1,57 @@
+(()=>{
+ const root=document.querySelector('#fxv');
+ if(!root)return;
+ const $=s=>root.querySelector(s),all=s=>root.querySelectorAll(s);
+ $('#newkey')?.addEventListener('click',e=>{
+   const box=$('#maker'); box.hidden=!box.hidden;
+   e.currentTarget.setAttribute('aria-expanded',String(!box.hidden));
+   if(!box.hidden)$('[name=label]').focus();
+ });
+ $('[name=mode]').onchange=e=>$('#scope').textContent={
+ read:'فقط محتوای عمومی و اطلاعات فنی سایت قابل مشاهده است.',
+ review:'محتوای خصوصی و فایل‌های قالب قابل خواندن هستند. هر تغییر تا تأیید تو منتظر می‌ماند.',
+ direct:'هشدار! دستیار می‌تواند بدون تأیید، محتوا را منتشر یا حذف کند. فایل‌های قالب قابل خواندن هستند. تغییر فایل، انتشار CSS و اجرای قابلیت‌ها تأیید می‌خواهند.'
+ }[e.target.value];
+ for(const b of all('[data-copy]'))b.onclick=async()=>{
+    const field=$('#'+b.dataset.copy),text=b.textContent;
+    try{await navigator.clipboard.writeText(field.value);b.textContent='کپی شد';}
+    catch{field.type='text';field.select();b.textContent='کپی دستی';}
+    setTimeout(()=>{b.textContent=text;if(['token','paircode'].includes(field.id))field.type='password'},3500);
+ };
+ for(const b of all('nav button'))b.onclick=()=>{
+    for(const t of all('nav button'))t.setAttribute('aria-pressed',String(t===b));
+    for(const v of all('.view'))v.hidden=v.id!==b.dataset.show;
+ };
+ for(const b of all('.danger'))b.closest('form').onsubmit=()=>confirm(b.textContent+'؟');
+ if($('#token'))history.replaceState(null,'',location.href);
+ $('#test')?.addEventListener('click',async()=>{
+   const out=$('#feedback');out.textContent='در حال بررسی…';
+   try{
+    const url=new URL($('#endpoint').value);
+    if(url.protocol!=='https:'||url.origin!==location.origin)throw Error('دامنهٔ پیشخوان و سایت متفاوت است. تست را از برنامهٔ MCP انجام بده.');
+    const res=await fetch(url.href.replace(/mcp\/?$/,'verify'),{headers:{Authorization:'Bearer '+$('#token').value},credentials:'omit',redirect:'error',cache:'no-store'});
+    if(res.status!==200||!(await res.json()).verified)throw Error('پاسخ نامعتبر بود. هدر Authorization و دسترسی REST را بررسی کن.');
+    out.textContent='کلید و مسیر معتبرند. اتصال نهایی را در دستیار بررسی کن.';
+   }catch(e){out.textContent=e.message}
+ });
+})();
+(()=>{
+ const root=document.querySelector('#fxv');
+ if(!root)return;
+ const el=s=>root.querySelector(s);
+ el('#makebrief').onclick=()=>{
+ const brief=el('#brief').value.trim();
+ if(!brief)return el('#brief').focus();
+ el('#prompt').value='برای وردپرس متن آماده کن. خط اول فقط عنوان، از خط دوم متن ساده با پاراگراف‌بندی. بدون مقدمه، Markdown، HTML یا کد کوتاه. درخواست من\n'+brief;
+ el('#outgoing').hidden=false;
+ };
+ el('#splitreply').onclick=()=>{
+ const reply=el('#reply').value.trim();
+ if(!reply)return el('#reply').focus();
+ const [title,...lines]=reply.split(/\r?\n/);
+ el('[name=title]').value=title.replace(/^#+\s*/,'');
+ el('[name=body]').value=lines.join('\n').trim();
+ el('#reviewtext').hidden=false;el('[name=title]').focus();
+ };
+})();
+
