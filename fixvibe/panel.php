@@ -9,8 +9,8 @@ add_action('admin_menu',function(){
     $hook=add_menu_page('FIXVIBE','FIXVIBE','manage_options','fixvibe',__NAMESPACE__.'\panel','dashicons-rest-api',59);
     add_action("load-$hook",function(){
         nocache_headers();
-        wp_enqueue_style('fxv',plugins_url('panel.css',__FILE__),[],'3.1.0');
-        wp_enqueue_script('fxv',plugins_url('panel.js',__FILE__),[],'3.1.0',true);
+        wp_enqueue_style('fxv',plugins_url('panel.css',__FILE__),[],'3.2.0');
+        wp_enqueue_script('fxv',plugins_url('panel.js',__FILE__),[],'3.2.0',true);
     });
 });
 function decide($id,$action){
@@ -32,8 +32,10 @@ function decide($id,$action){
                 if(!empty($job['management'])&&!management($key))throw new \Exception('دسترسی مدیریت سایت لغو شده است.');
                 if(isset($job['precondition'])&&precondition($job['tool'],$job['args'],$job['key'])!==$job['precondition'])throw new \Exception('تغییر هم‌زمان در داده شناسایی شد.');
                 if(isset($job['theme'])&&$job['theme']!==get_stylesheet())throw new \Exception('قالب فعال تغییر کرده است.');
+                if(!empty($key['central'])&&($job['tool']!=='rest_api'||central_proposal($job['args'])!==$job['args']))throw new \Exception('محدودهٔ درخواست تغییر کرده است.');
                 if(!claim_option('fxv_lock_'.$id,time()))throw new \Exception('اجرای قبلی را پیش از هر تلاش مجدد بررسی کنید.');
                 $result=['status'=>'applied','data'=>execute($job['tool'],$job['args'],$job['key'])];
+                if(!empty($key['central']))$result['data']=array_intersect_key($result['data']['data']??[],['id'=>true,'status'=>true]);
             }
             catch(\Throwable $error){$result=['status'=>'failed','error'=>$error->getMessage()];}
         }
@@ -61,6 +63,11 @@ function panel(){
         $op=sanitize_key($_POST['fxv_op']);$id=sanitize_key($_POST['fxv_id']);
         check_admin_referer('fxv_'.$op.$id,'fxv_nonce');
         try{
+            // Serialize key updates with pairing and self-revocation. Never restore a stale key list.
+            if(in_array($op,['create','policy','fast','slow','expand','restrict','revoke'],true)){
+                $key_lock=lock_mutation();
+                $keys=raw_option('fxv_keys')??[];
+            }
             if($op==='webdraft')$draft=web_draft(wp_unslash($_POST)); elseif($op==='create'&&is_ssl()){
                 $mode=sanitize_key($_POST['mode']);
                 $label=sanitize_text_field(wp_unslash($_POST['label']));
@@ -70,11 +77,11 @@ function panel(){
                 if(!update_option('fxv_keys',$keys,false))throw new \Exception('ذخیره نشد.');
                 $token="fxv_{$id}_{$secret}";
                 log_event($label,'ساخت کلید');
-            }elseif($op==='gateway'&&is_ssl()&&!defined('FIXVIBE_GATEWAY')){
-                $origin=rtrim(trim(wp_unslash($_POST['gateway']??'')),'/');
+            }elseif(in_array($op,['gateway','central'],true)&&is_ssl()&&!defined('FIXVIBE_GATEWAY')){
+                $origin=$op==='central'?CENTRAL_GATEWAY:rtrim(trim(wp_unslash($_POST['gateway']??'')),'/');
                 if($origin!==''&&!preg_match('~^https://([a-z0-9-]+\.)+[a-z]{2,}$~D',$origin))throw new \Exception('نشانی HTTPS درگاه معتبر نیست.');
                 update_option('fxv_gateway',$origin,false);
-                $notice='نشانی درگاه ذخیره شد.';
+                $notice=$origin?'درگاه برای اتصال‌های بعدی ذخیره شد. اتصال‌های قبلی تغییری نکردند.':'اتصال ابری جدید غیرفعال شد. برای قطع اتصال قبلی کلید آن را لغو کنید.';
             }elseif($op==='namespaces'&&is_ssl()){
                 $ns=array_filter(array_map('trim',explode(',',sanitize_text_field(wp_unslash($_POST['namespaces']??'')))));
                 foreach($ns as $v)if(!preg_match('~^[a-z0-9_-]+/v[0-9]+$~D',$v)||in_array(explode('/',$v)[0],['wp','fixvibe','wpvibe'],true))throw new \Exception('مسیر مجاز نیست.');
@@ -100,7 +107,7 @@ function panel(){
                 $notice='تنظیم پیش‌نویس به‌روز شد.';
             }elseif(in_array($op,['expand','restrict'],true)){
                 $entry=$keys[$id]??null;
-                if(!is_ssl()||!owner($entry)||empty($entry['product'])||$entry['mode']!=='review'||$entry['user']!==get_current_user_id())throw new \Exception('کلید معتبر نیست.');
+                if(!is_ssl()||!owner($entry)||empty($entry['product'])||!empty($entry['central'])||$entry['mode']!=='review'||$entry['user']!==get_current_user_id())throw new \Exception('کلید معتبر نیست.');
                 $keys[$id]['management']=$op==='expand';
                 $keys[$id]['epoch']=bin2hex(random_bytes(10));
                 $keys[$id]['quick']=false;
@@ -120,11 +127,12 @@ function panel(){
                 $notice='درخواست بازگردانی را در بخش تأیید تغییرات بررسی کنید. نسخهٔ کنونی هنوز تغییر نکرده است.';
             }elseif(in_array($op,['approve','reject'],true)&&preg_match('/^[a-f0-9]{24}$/D',$id)) $notice=decide($id,$op);
         }catch(\Throwable $e){$notice=$e->getMessage();}
+        finally{if(isset($key_lock))unlock_mutation($key_lock);}
     }
     $pending=[];
     foreach(jobs() as $option){
         $j=get_option($option);
-        if($j&&!isset($j['result'])&&$j['expires']>time())$pending[substr($option,8)]=$j;
+        if($j&&!isset($j['result'])&&$j['expires']>time()&&owner($keys[$j['key']]??null))$pending[substr($option,8)]=$j;
     }
     $active=array_filter($keys,__NAMESPACE__.'\owner');
     ?>
@@ -134,11 +142,18 @@ function panel(){
     <?php if(!defined('FIXVIBE_GATEWAY')&&is_ssl()):?>
     <details <?=gateway()?'':'open'?>><summary>تنظیم درگاه خصوصی FIXVIBE</summary>
     <?php action_form('gateway');?>
-    <p>نشانی سرور خصوصی خودتان را بدون مسیر وارد کنید. این درگاه مجوز اتصال سایت را دریافت می‌کند.</p>
-    <input type="url" name="gateway" dir="ltr" value="<?=esc_attr(gateway())?>" placeholder="https://gateway.example.org"><button>ذخیره درگاه</button></form></details>
+    <p>برای استفاده از سرور خودتان، نشانی HTTPS آن را بدون مسیر وارد کنید. فقط درگاه مورد اعتماد را انتخاب کنید. ذخیرهٔ فیلد خالی اتصال‌های ابری جدید را غیرفعال می‌کند.</p>
+    <input type="url" name="gateway" dir="ltr" value="<?=esc_attr(gateway())?>" placeholder="https://gateway.example.org"><button>ذخیره درگاه</button></form>
+    <?php if(gateway()!==CENTRAL_GATEWAY): action_form('central');?><button>استفاده از درگاه مرکزی FIXVIBE</button></form><?php endif;?></details>
     <?php endif;?>
     <?php if($draft):?><p class="note">پیش‌نویس ذخیره شد. <a href="<?=esc_url(get_edit_post_link($draft))?>">باز کردن ویرایشگر</a></p><?php endif;?><section class="band">
-    <div><h1>اتصال به ChatGPT</h1><p>برای اتصال ابری، درگاه خصوصی خودت را تنظیم کن و دامنه را در پنل تأیید کن. برای اتصال مستقیم به ابزارهای MCP از «کلید برای سایر دستیارها» استفاده کن.</p>
+    <div><h1>اتصال به ChatGPT</h1>
+    <?php if(gateway()===CENTRAL_GATEWAY):?>
+    <p>با زدن دکمه، نشانی سایت و مجوز یک‌بارمصرف به درگاه رایگان <bdi dir="ltr"><?=esc_html(wp_parse_url(CENTRAL_GATEWAY,PHP_URL_HOST))?></bdi> منتقل می‌شود. حساب و دامنه را در درگاه تأیید کنید.</p>
+    <p>دسترسی ۹۰روزه فقط برای خواندن نوشته‌ها و برگه‌های عمومیِ بدون رمز و پیشنهاد تغییر یا پیش‌نویس است. هر تغییر به تأیید شما نیاز دارد. استفاده در ChatGPT فعلاً به امکان افزودن کانکتور سفارشی در حساب شما نیاز دارد. <a href="<?=esc_url(CENTRAL_GATEWAY.'/privacy')?>" target="_blank" rel="noopener noreferrer">حریم خصوصی</a></p>
+    <?php elseif(gateway()):?>
+    <p>درگاه خصوصی <bdi dir="ltr"><?=esc_html(gateway())?></bdi> مجوز اتصال را دریافت می‌کند. دامنه و حساب مقصد را تأیید کنید.</p>
+    <?php endif;?>
     <?php if(is_ssl()): connect_button();?><button type="button" id="newkey" aria-expanded="false" aria-controls="maker">کلید برای سایر دستیارها</button><?php else:?><strong>ابتدا HTTPS را در سایت فعال کن.</strong><?php endif;?></div>
     <svg viewBox="0 0 310 140" aria-hidden="true"><g fill="none" stroke="#a8f3d9" stroke-width="2"><?php for($i=0;$i<9;$i++):?><path d="M37 70 C105 <?= -85+$i*24 ?> 199 <?= 222-$i*22 ?> 273 70" opacity="<?=0.33+$i*.08?>"/><?php endfor;?></g><g fill="#fff"><circle cx="37" cy="70" r="28"/><circle cx="273" cy="70" r="28"/></g><text x="37" y="81" font-family="Georgia" font-size="32" fill="#164fce" text-anchor="middle">W</text><path d="M273 51Q274 69 291 70Q274 71 273 89Q272 71 255 70Q272 69 273 51" fill="#164fce"/></svg>
     </section>
@@ -181,7 +196,9 @@ bearer_token_env_var = "<?=esc_html($env)?>"</pre>
     <?php endforeach;?><button>ذخیره مجوزهای این کلید</button></form></details>
     <?php action_form(!empty($item['quick'])?'slow':'fast',$id);?><button><?=empty($item['quick'])?'اجازهٔ ساخت مستقیم پیش‌نویس جدید':'تأیید دستی پیش‌نویس جدید'?> · <?=esc_html($item['name'])?></button></form>
     <?php endif;?>
-    <?php if(!empty($item['product'])&&owner($item)&&$item['user']===get_current_user_id()&&$item['mode']==='review'):?>
+    <?php if(!empty($item['central'])):?>
+    <p>درگاه مرکزی فقط به محتوای عمومی و پیشنهاد تغییر دسترسی دارد. مدیریت سایت و ساخت مستقیم پیش‌نویس برای این کلید غیرفعال است.</p>
+    <?php elseif(!empty($item['product'])&&owner($item)&&$item['user']===get_current_user_id()&&$item['mode']==='review'):?>
     <div><strong><?=esc_html($item['name'])?> · <?=management($item)?'مدیریت سایت':'فقط محتوا'?></strong>
     <p>با فعال‌سازی، دستیار به فایل‌های قالب و تنظیمات سایت دسترسی خواندن دارد. فایل‌ها ممکن است اطلاعات حساس داشته باشند. تغییرات فایل، افزونه‌ها، تنظیمات و محتوا پس از بررسی و تأیید شما اجرا می‌شوند.</p>
     <?php action_form(management($item)?'restrict':'expand',$id);?><button><?=management($item)?'محدود کردن به محتوا':'فعال‌سازی مدیریت سایت'?></button></form></div>

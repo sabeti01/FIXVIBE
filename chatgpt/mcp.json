@@ -1,0 +1,20 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+  "mcpServers": {
+    "fixvibe": {
+      "type": "streamable-http",
+      "url": "https://fixvibe-connect.fixam01.chatgpt.site/api/mcp",
+      "extensions": {
+        "com.openai": {
+          "auth": {
+            "type": "oauth",
+            "authorizationUrl": "https://fixvibe-connect.fixam01.chatgpt.site/oauth/authorize",
+            "tokenUrl": "https://fixvibe-connect.fixam01.chatgpt.site/oauth/token",
+            "registrationUrl": "https://fixvibe-connect.fixam01.chatgpt.site/oauth/register",
+            "client": { "mode": "dcr" }
+          }
+        }
+      }
+    }
+  }
+}

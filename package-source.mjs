@@ -13,7 +13,10 @@ for(const [file,hash] of Object.entries(meta.hashes))assert.equal(sha(read(dir+f
 assert.equal(JSON.parse(read('reports/candidate.json')).worker_sha256,meta.hashes['server/index.js'])
 const exclude=(process.env.FXV_EXCLUDE||'').split(',').filter(Boolean)
 const approved={
- src:/^(?:catalog\.js|core\.js|dashboard\.html|legacy\.json|resources\.js|worker\.js)$/,
+ src:/^(?:catalog\.js|core\.js|dashboard\.html|legacy\.json|resources\.js|worker\.js|central(?:-store|-tools|-oauth)?\.js|connect\.html)$/,
+ chatgpt:/^(?:plugin\.json|mcp\.json|build\.mjs|README\.md)$/,
+ 'chatgpt/assets':/^fixvibe\.svg$/,
+ 'chatgpt/skills/get-started':/^SKILL\.md$/,
  fixvibe:/^[\w.-]+\.(?:txt|php|js|css|woff2)$/,
  tests:/^[\w.-]+\.(?:mjs|php|txt)$/,
  'php-tests':/^[\w.-]+\.(?:mjs|md|txt)$/,
@@ -23,13 +26,13 @@ const approved={
  docs:/^[\w.-]+\.(?:json|md)$/,
  reports:/^(?:(?:initial|baseline|candidate|comparison|pass1-candidate|pass1-comparison)\.json|benchmark\.fa\.md|tests\.fa\.md)$/
 }
-const files=['.gitattributes','.gitignore','LICENSE','SECURITY.md','README.md','README.fa.md','package.json','package-lock.json','build.mjs','tool-reference.mjs','package-source.mjs']
+const files=['.github/workflows/verify-connect.yml','.gitattributes','.gitignore','LICENSE','SECURITY.md','README.md','README.fa.md','package.json','package-lock.json','build.mjs','tool-reference.mjs','package-source.mjs']
 for(const [folder,pattern] of Object.entries(approved)){
  for(const file of fs.readdirSync(folder).sort())if(pattern.test(file))files.push(folder+'/'+file)
 }
 function clean(p){
  assert.ok(fs.lstatSync(p).isFile()&&!fs.lstatSync(p).isSymbolicLink())
- const bytes=read(p),s=bytes.toString('utf8')
+ const bytes=read(p),s=bytes.toString('utf8').replaceAll(/https:\/\/fixvibe-connect\.fixam01\.chatgpt\.site(?=[/'"\s)]|$)/g,'')
  if(/(?:appgprj_[\da-f]{20,}|fxv_[0-9a-f]{16}_[0-9a-f]{64}|-----BEGIN (?:OPENSSH |RSA )?PRIVATE KEY-----|C:[\\/]+Users[\\/]|[\w-]+\.chatgpt\.site|[\w-]+\.workers\.dev|[a-f0-9]{32}\.[a-f0-9]{48})/i.test(s)||exclude.some(v=>s.toLowerCase().includes(v.toLowerCase())))throw Error('Remove private reference: '+p)
  return bytes
 }
@@ -58,6 +61,8 @@ pack('gateway',{
  'LICENSE':clean('LICENSE')
 })
 for(const service of ['host','qa'])pack(service,{'LICENSE':clean('LICENSE'),...Object.fromEntries(files.filter(p=>p.startsWith(service+'/')).map(p=>[p,source[name+'/'+p]]))})
-const lines=Object.entries({[name+'.zip']:meta.hashes[name+'.zip'],...Object.fromEntries(Object.entries(archives).map(([k,v])=>[k,v.sha256]))}).map(([file,hash])=>hash+'  '+file)
+await import('./chatgpt/build.mjs')
+const app='FIXVIBE-ChatGPT-'+ver+'.zip'
+const lines=Object.entries({[name+'.zip']:meta.hashes[name+'.zip'],[app]:sha(read(dir+app)),...Object.fromEntries(Object.entries(archives).map(([k,v])=>[k,v.sha256]))}).map(([file,hash])=>hash+'  '+file)
 fs.writeFileSync(dir+'SHA256SUMS.txt',lines.join('\n')+'\n')
 console.log(archives)

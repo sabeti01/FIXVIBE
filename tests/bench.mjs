@@ -10,7 +10,7 @@ const token=v=>encode(JSON.stringify(v)).length
 const css=Array.from({length:280},(_,i)=>'.label-'+i+' { display: flex; padding: 2rem; }').join('\n')+'\n.rating { color: red }'
 const elements=Array.from({length:90},(_,i)=>({id:'el'+i,elType:'widget',settings:{title:'Heading number '+i}}))
 const media=elements.slice(0,8).map((_,id)=>({id,title:'asset '+id,url:'https://one.test/assets/'+id+'.png',alt:'Poster',width:680,height:400}))
-const info={url:'https://one.test',mode:'review',access:'management',theme:'sample',wordpress:'7.1',fixvibe:baseline?'3.0.0-beta.1':'3.1.0',additional_css:css}
+const info={url:'https://one.test',mode:'review',access:'management',theme:'sample',wordpress:'7.1',fixvibe:baseline?'3.0.0-beta.1':'3.2.0',additional_css:css}
 const digest=s=>createHash('sha256').update(s).digest('hex')
 const sha256=digest(css),docHash=digest(JSON.stringify(elements))
 const state={...info,site,read:true,management:true,review:true,scope_epoch:'a'.repeat(64)};delete state.additional_css

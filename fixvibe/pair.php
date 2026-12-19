@@ -1,11 +1,18 @@
 <?php
 namespace Fixvibe;
 defined('ABSPATH')||exit;
+const CENTRAL_GATEWAY='https://fixvibe-connect.fixam01.chatgpt.site';
+function gateway(){
+    // Explicit overrides, even a disabled or invalid one, never fall back to another service.
+    $origin=defined('FIXVIBE_GATEWAY')?FIXVIBE_GATEWAY:get_option('fxv_gateway',CENTRAL_GATEWAY);
+    return is_string($origin)&&preg_match('~^https://([a-z0-9-]+\.)+[a-z]{2,}$~D',$origin)?$origin:'';
+}
 function make_pair(){
-    if(!is_ssl()||!current_user_can('manage_options'))throw new \Exception('HTTPS و دسترسی مدیر لازم است.');
+    $origin=gateway();
+    if(!$origin||!is_ssl()||!current_user_can('manage_options'))throw new \Exception('درگاه معتبر، HTTPS و دسترسی مدیر لازم است.');
     $id=bin2hex(random_bytes(16));
     $secret=bin2hex(random_bytes(24));
-    $v=['user'=>get_current_user_id(),'hash'=>hash('sha256',$secret),'expires'=>time()+600];
+    $v=['user'=>get_current_user_id(),'hash'=>hash('sha256',$secret),'expires'=>time()+600,'gateway'=>$origin];
     if(!add_option('fxv_pair_'.$id,$v,'',false))throw new \Exception('خطای ساخت کد');
     wp_schedule_single_event($v['expires'],'fxv_pair_expire',[$id]);
     return 'FX2.'.rtrim(strtr(base64_encode(rest_url('fixvibe/v1/pair')),'+/','-_'),'=').'.'.$id.'.'.$secret;
@@ -23,37 +30,70 @@ function redeem($r){
     if(!is_ssl()||$r->get_header('origin')||!preg_match('/^[0-9a-f]{32}$/D',$id))return $bad;
     $name='fxv_pair_'.$id;
     $v=get_option($name);
-    if(!$v||$v['expires']<=time()||!user_can($v['user'],'manage_options')||!hash_equals($v['hash'],hash('sha256',$secret))||!delete_option($name))return $bad;
-    $kid=bin2hex(random_bytes(8));$raw=bin2hex(random_bytes(32));
-    $keys=get_option('fxv_keys',[]);
-    $label='ChatGPT • '.substr($kid,0,6);
-    $keys[$kid]=['name'=>$label,'user'=>$v['user'],'hash'=>hash('sha256',$raw),'mode'=>'review','product'=>true,'until'=>time()+90*DAY_IN_SECONDS];
-    if(!update_option('fxv_keys',$keys,false))return $bad;
+    if(!$v||empty($v['gateway'])||$v['gateway']!==gateway()||$v['expires']<=time()||!user_can($v['user'],'manage_options')||!hash_equals($v['hash'],hash('sha256',$secret)))return $bad;
+    try{$lock=lock_mutation();}catch(\Throwable $e){return new \WP_Error('busy','Try again later.',['status'=>409]);}
+    try{
+        if(!delete_option($name))return $bad;
+        $kid=bin2hex(random_bytes(8));$raw=bin2hex(random_bytes(32));
+        $keys=raw_option('fxv_keys')??[];
+        $central=$v['gateway']===CENTRAL_GATEWAY;
+        $label=($central?'FIXVIBE مرکزی • ':'ChatGPT • ').substr($kid,0,6);
+        $until=time()+90*DAY_IN_SECONDS;
+        $keys[$kid]=['name'=>$label,'user'=>$v['user'],'hash'=>hash('sha256',$raw),'mode'=>'review','product'=>true,'until'=>$until];
+        $reply=['key'=>"fxv_{$kid}_{$raw}"];
+        if($central){
+            $keys[$kid]['central']=true;
+            $reply+=['central'=>true,'site'=>site_identity(),'expires'=>gmdate('c',$until)];
+        }
+        if(!update_option('fxv_keys',$keys,false))return $bad;
+    }finally{unlock_mutation($lock);}
     log_event($label,'اتصال ChatGPT');
-    return new \WP_REST_Response(['key'=>"fxv_{$kid}_{$raw}"],200,['Cache-Control'=>'private, no-store']);
+    return new \WP_REST_Response($reply,200,['Cache-Control'=>'private, no-store']);
+}
+function central_bearer($r){
+    if($r->get_header('origin')!==null||!$r->get_header('authorization')||$r->get_header('x-fixvibe-key')!==null)return false;
+    $kid=authenticate($r);
+    return $kid&&!empty(get_option('fxv_keys',[])[$kid]['central'])?$kid:false;
+}
+function disconnect_central($r){
+    $kid=central_bearer($r);
+    $denied=new \WP_Error('denied','Active FIXVIBE central key required.',['status'=>403]);
+    if(!$kid)return $denied;
+    if(array_diff_key($r->get_query_params(),['rest_route'=>true])||!preg_match('/^\s*(?:\{\s*\})?\s*$/D',(string)$r->get_body())){
+        return new \WP_Error('invalid','Disconnect takes no arguments.',['status'=>400]);
+    }
+    try{$lock=lock_mutation();}catch(\Throwable $e){return new \WP_Error('busy','Try again later.',['status'=>409]);}
+    try{
+        $keys=raw_option('fxv_keys')??[];
+        if(empty($keys[$kid]['central'])||!owner($keys[$kid]))return $denied;
+        $label=$keys[$kid]['name'];
+        unset($keys[$kid]);
+        if(!update_option('fxv_keys',$keys,false))return new \WP_Error('failed','Revocation failed.',['status'=>500]);
+    }finally{unlock_mutation($lock);}
+    log_event($label,'لغو دسترسی از درگاه مرکزی');
+    return new \WP_REST_Response(['revoked'=>true],200,['Cache-Control'=>'private, no-store']);
 }
 add_action('rest_api_init',function(){
     register_rest_route('fixvibe/v1','/pair',['methods'=>'POST','permission_callback'=>fn($r)=>is_ssl()&&!$r->get_header('origin'),'callback'=>__NAMESPACE__.'\redeem']);
+    register_rest_route('fixvibe/v1','/disconnect',['methods'=>'POST','permission_callback'=>fn($r)=>!!central_bearer($r),'callback'=>__NAMESPACE__.'\disconnect_central']);
 });
 
-function gateway(){
-    $origin=defined('FIXVIBE_GATEWAY')?FIXVIBE_GATEWAY:get_option('fxv_gateway','');
-    return preg_match('~^https://([a-z0-9-]+\.)+[a-z]{2,}$~D',$origin)?$origin:'';
-}
 function connect_button(){
-    if(!gateway()){
-        echo '<button disabled>اتصال به ChatGPT</button><p>ابتدا نشانی درگاه خصوصی خود را ذخیره کنید.</p>';
+    $origin=gateway();
+    if(!$origin){
+        echo '<button disabled>اتصال به ChatGPT</button><p>اتصال ابری غیرفعال است. تنظیمات درگاه را بررسی کنید.</p>';
         return;
     }
     echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'">';
-    wp_nonce_field('fxv_start','fxv_start_nonce',false);
+    wp_nonce_field('fxv_start:'.$origin,'fxv_start_nonce',false);
     echo '<input type="hidden" name="action" value="fxv_start"><button>اتصال به ChatGPT</button></form>';
 }
 add_action('admin_post_fxv_start',function(){
     if(!is_ssl()||!current_user_can('manage_options')||!gateway()||($_SERVER['REQUEST_METHOD']??'')!=='POST')wp_die('Access denied','',['response'=>403]);
-    check_admin_referer('fxv_start','fxv_start_nonce');
+    $origin=gateway();
+    check_admin_referer('fxv_start:'.$origin,'fxv_start_nonce');
     nocache_headers();
     header('Referrer-Policy: no-referrer');
-    wp_redirect(gateway().'/#pair='.rawurlencode(make_pair()),303);
+    wp_redirect($origin.'/#pair='.rawurlencode(make_pair()),303);
     exit;
 });

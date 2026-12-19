@@ -1,5 +1,5 @@
 === FIXVIBE ===
-Version: 3.1.0
+Version: 3.2.0
 Requires at least: 6.4
 Requires PHP: 8.0
 License: GPL-2.0-or-later
@@ -7,7 +7,8 @@ License URI: https://www.gnu.org/licenses/old-licenses/gpl-2.0.html
 
 Direct, stateless HTTP MCP endpoint for a single HTTPS WordPress installation.
 Install on each site individually. Open FIXVIBE in wp-admin as an administrator.
-Pairing requires your trusted HTTPS gateway origin, set via FIXVIBE_GATEWAY or the dashboard. No gateway is embedded. The gateway receives sensitive credentials. Use only a deployment you control.
+The optional Connect button defaults to https://fixvibe-connect.fixam01.chatgpt.site and sends a one-time ticket only when you initiate a connection. Confirm your WordPress site and your own account. The hosted gateway receives a limited key valid for 90 days. It can read public posts/pages and propose edits for administrator approval. Revoke in the dashboard. See https://fixvibe-connect.fixam01.chatgpt.site/privacy and https://fixvibe-connect.fixam01.chatgpt.site/terms before connecting. Do not send sensitive or patient information. Use in ChatGPT also requires an eligible MCP installation or an approved listing. No FIXVIBE hosting fee for this path.
+Existing private gateway settings remain in force. Set FIXVIBE_GATEWAY or the dashboard to a trusted HTTPS origin for independent management. Save an empty origin to disable new cloud connections. Direct MCP is independent.
 Start with a read-only key. Use a separate key per client. Keep bearer tokens private.
 Use the MCP URL in the admin screen and Authorization: Bearer <key> from a desktop client without an Origin header.
 Clients supporting fixed request headers can use X-Fixvibe-Key. Never send keys in chat. FIXVIBE is free and open source. Hosting, AI services and private gateway infrastructure are separate. Pairing expires in ten minutes. Paired review keys expire after 90 days. Revoke old keys in WordPress. POST JSON-RPC only. Direct mode has no hosted relay, OAuth flow or built-in model.

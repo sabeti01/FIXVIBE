@@ -2,7 +2,7 @@
 /**
  * Plugin Name: FIXVIBE
  * Description: اتصال مستقیم ابزارهای MCP به وردپرس، مدیریت دسترسی و بازبینی تغییرات
- * Version: 3.1.0
+ * Version: 3.2.0
  * Requires PHP: 8.0
  * Requires at least: 6.4
  * Author: FIXAM
@@ -45,7 +45,7 @@ add_action('rest_api_init',function(){
     ]);
 });
 function management($key){
-    return !empty($key['product']) && !empty($key['management']) && $key['mode']==='review';
+    return empty($key['central']) && !empty($key['product']) && !empty($key['management']) && $key['mode']==='review';
 }
 function content_only($key){
     return !empty($key['product']) && !management($key);
@@ -56,10 +56,75 @@ function managed_catalog(){
 function operation_allowed($key,$name){
     return !isset($key['enabled'])||in_array($name,['connector_status','approval_status','check_approval_status','site_info'],true)||in_array($name,$key['enabled'],true);
 }
+// Public connections never proxy arbitrary REST calls or return full administrative responses.
+function central_target($args){
+    if(!preg_match('~^/wp/v2/(posts|pages)(?:/([1-9][0-9]{0,17}))?$~D',$args['route']??'',$m))throw new \Exception('Unsupported route');
+    return [$m[1]==='posts'?'post':'page',isset($m[2])?(int)$m[2]:0];
+}
+function central_public($post,$type){
+    return $post&&$post->post_type===$type&&$post->post_status==='publish'&&$post->post_password===''&&is_post_publicly_viewable($post);
+}
+function central_read($args){
+    [$type,$id]=central_target($args);
+    $params=$args['params']??[];
+    $search=$params['search']??'';
+    $page=$params['page']??1;
+    $limit=$params['per_page']??10;
+    if(($id&&$params)||array_diff_key($params,array_flip(['search','page','per_page']))||!is_string($search)||strlen($search)>512||
+        !is_int($limit)||$limit<1||$limit>20||!is_int($page)||$page<1||$page>10000)throw new \Exception('Invalid public query');
+    $query=['post_type'=>$type,'post_status'=>'publish','has_password'=>false,'posts_per_page'=>$limit,'paged'=>$page,
+        'ignore_sticky_posts'=>true,'no_found_rows'=>true,'suppress_filters'=>false];
+    if($id)$query['post__in']=[$id];
+    if($search!=='')$query['s']=sanitize_text_field($search);
+    $rows=[];
+    foreach(get_posts($query) as $post){
+        if(!central_public($post,$type)||($id&&$id!==$post->ID))continue;
+        $text=static fn($s)=>wp_strip_all_tags(strip_shortcodes($s));
+        $row=['id'=>$post->ID,'title'=>$text($post->post_title),'excerpt'=>$text($post->post_excerpt),'status'=>'publish','link'=>get_permalink($post)];
+        if($id)$row['content']=$text($post->post_content);
+        $rows[]=$row;
+    }
+    if($id&&!$rows)throw new \Exception('Public content unavailable');
+    return ['status'=>200,'data'=>$id?$rows[0]:$rows];
+}
+function central_proposal($args){
+    [$type,$id]=central_target($args);
+    $p=$args['params']??[];
+    if(($args['method']??'')!=='POST'||!is_array($p)||array_diff_key($p,array_flip(['title','content','excerpt','status']))||
+        ($id&&array_key_exists('status',$p))||(!$id&&array_key_exists('status',$p)&&$p['status']!=='draft'))throw new \Exception('Unsupported proposal');
+    if($id&&(!central_public(get_post($id),$type)||!current_user_can('edit_post',$id)))throw new \Exception('Public content unavailable');
+    if(!$id&&!current_user_can(get_post_type_object($type)->cap->create_posts))throw new \Exception('Drafts unavailable');
+    $allowed=array_fill_keys(['p','h2','h3','h4','br','strong','em','ul','ol','li','blockquote'],[]);
+    $allowed['a']=['href'=>true,'title'=>true];
+    $clean=[];
+    foreach(['title','content','excerpt'] as $field){
+        if(!array_key_exists($field,$p))continue;
+        $v=$p[$field];
+        if(!is_string($v)||strlen($v)>100000)throw new \Exception('Invalid proposal field');
+        $v=str_replace('[','&#91;',preg_replace('/<!--.*?-->/s','',$v));
+        $clean[$field]=$field==='title'?sanitize_text_field($v):wp_kses($v,$allowed,['https','http']);
+    }
+    if(!$clean||(!$id&&!trim(implode('',$clean))))throw new \Exception('Empty proposal');
+    if(!$id)$clean['status']='draft';
+    $args['params']=$clean;
+    return $args;
+}
+function central_result($name,$data){
+    if($name==='site_info')return ['central'=>true]+array_intersect_key($data,array_flip(['url','title','fixvibe','mode','access']));
+    if($name==='connector_status')return ['central'=>true]+array_intersect_key($data,array_flip(['site','fixvibe','read','review','management','draft_direct','scope_epoch','expires']));
+    if($name==='check_approval_status'&&is_array($data)){
+        $out=['status'=>$data['status']??'unknown'];
+        if($out['status']==='applied')$out['data']=array_intersect_key($data['data']??[],['id'=>true,'status'=>true]);
+        return $out;
+    }
+    return $data;
+}
 function rpc($r){
     $kid=authenticate($r);
     if (!$kid) return new \WP_Error('fxv_auth','Invalid key',['status'=>401]);
     $key=get_option('fxv_keys')[$kid];
+    $central=!empty($key['central']);
+    if($central&&(!content_only($key)||$key['mode']!=='review'))return new \WP_Error('fxv_auth','Invalid central scope',['status'=>403]);
     $q=$r->get_json_params();
     $base=['jsonrpc'=>'2.0','id'=>$q['id']??null];
     $error=fn($n,$s)=>$base+['error'=>['code'=>$n,'message'=>$s]];
@@ -70,7 +135,7 @@ function rpc($r){
         $v=$q['params']['protocolVersion']??'';
         log_event($key['name'],'اتصال MCP');
         return $base+['result'=>['protocolVersion'=>in_array($v,['2025-11-25','2025-06-18','2025-03-26'],true)?$v:'2025-06-18',
-            'capabilities'=>['tools'=>(object)[]],'serverInfo'=>['name'=>'FIXVIBE','version'=>'3.1.0']]];
+            'capabilities'=>['tools'=>(object)[]],'serverInfo'=>['name'=>'FIXVIBE','version'=>'3.2.0']]];
     }
     if ($method==='ping') return $base+['result'=>(object)[]];
     $tools=catalog($key['mode']);
@@ -82,6 +147,10 @@ function rpc($r){
     else $tools+=array_intersect_key(precision_tools(),array_flip(['connector_status','approval_status']));
     foreach(array_keys($tools) as $op)if(!operation_allowed($key,$op))unset($tools[$op]);
     if(content_only($key))$tools=array_intersect_key($tools,array_flip(['site_info','rest_api','audit_page','search_images','check_approval_status','connector_status','approval_status']));
+    if($central){
+        $tools=array_intersect_key($tools,array_flip(['site_info','rest_api','check_approval_status','connector_status','approval_status']));
+        if(isset($tools['rest_api']))$tools['rest_api']['description']='Read public posts or pages and propose reviewed title, content or excerpt changes. New content is draft only.';
+    }
     if ($method==='tools/list'){
         foreach($tools as $tname=>&$tool){
             if($tool['annotations']['readOnlyHint'])continue;
@@ -135,9 +204,16 @@ function rpc($r){
         if(($write||$target!==null)&&$target!==site_identity())throw new \Exception('Missing or unexpected destination');
         if ($write){
             $review=!$quick&&($key['mode']==='review'||in_array($name,['run_ability','write_file','edit_file','delete_file','publish_draft_theme','save_skill'],true));
-            $out=submit_write($name,$args,$kid,$key,$intent,$review);
-        }else $out=execute($name,$args,$kid);
-    }catch(\Throwable $e){$failed=true;$out=['error'=>$e->getMessage()];}
+            if($central)$args=central_proposal($args);
+            $out=submit_write($name,$args,$kid,$key,$intent,$central||$review);
+        }elseif($central&&$name==='rest_api'){
+            wp_set_current_user(0);
+            $out=central_read($args);
+        }else{
+            $out=execute($name,$args,$kid);
+            if($central)$out=central_result($name,$out);
+        }
+    }catch(\Throwable $e){$failed=true;$out=['error'=>$central?'Public content unavailable or request denied.':$e->getMessage()];}
     finally{wp_set_current_user($prev);}
     log_event($key['name'],$name.($failed?' ×':(isset($out['pending_approval'])?' • در انتظار تأیید':' ✓')));
     return $base+['result'=>['isError'=>$failed,'content'=>[['type'=>'text','text'=>wp_json_encode($out,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_INVALID_UTF8_SUBSTITUTE)]]]];

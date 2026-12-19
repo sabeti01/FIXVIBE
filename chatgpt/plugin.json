@@ -1,0 +1,107 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "fixvibe",
+  "version": "3.2.0",
+  "description": "Read WordPress posts and pages, propose editorial changes and check administrator approval through FIXVIBE.",
+  "author": {
+    "name": "FIXAM",
+    "url": "https://fixvibe-connect.fixam01.chatgpt.site/"
+  },
+  "homepage": "https://fixvibe-connect.fixam01.chatgpt.site/",
+  "repository": "https://github.com/sabeti01/FIXVIBE",
+  "license": "GPL-2.0-or-later",
+  "keywords": ["wordpress", "editorial", "drafts", "content", "review", "mcp"],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "FIXVIBE",
+        "shortDescription": "Review WordPress content",
+        "longDescription": "Connect your WordPress site through FIXVIBE. Find connected sites, check live access, read public posts and pages, propose a new draft or suggest changes to a title, excerpt or body. WordPress administrators review each proposed change before it takes effect. Track the review ticket in chat. Install the FIXVIBE WordPress plugin on a site you administer and authorize the connection from that site. The shared service has no FIXVIBE fee and requires no separate server from the site owner. Availability depends on your account and workspace. Keep sensitive data, including protected health information and payment details, out of this service.",
+        "developerName": "FIXAM",
+        "category": "Productivity",
+        "capabilities": [
+          "List paired WordPress sites",
+          "Verify live site access",
+          "Read public WordPress posts and pages",
+          "Propose drafts and edits for administrator review",
+          "Check the status of an approval ticket"
+        ],
+        "websiteURL": "https://fixvibe-connect.fixam01.chatgpt.site/",
+        "supportURL": "https://fixvibe-connect.fixam01.chatgpt.site/support",
+        "privacyPolicyURL": "https://fixvibe-connect.fixam01.chatgpt.site/privacy",
+        "termsOfServiceURL": "https://fixvibe-connect.fixam01.chatgpt.site/terms",
+        "defaultPrompt": [
+          "Which WordPress sites are connected to my account?",
+          "List the titles of the latest posts on my connected WordPress site.",
+          "Propose a new draft page titled Our Services for administrator review."
+        ],
+        "brandColor": "#1749CF",
+        "brandColorDark": "#84EAD9",
+        "composerIcon": "./assets/fixvibe.svg",
+        "logo": "./assets/fixvibe.svg"
+      },
+      "onboardingSkill": "./skills/get-started/SKILL.md",
+      "review": {
+        "test_cases": {
+          "positive": [
+            {
+              "description": "List sites paired to the signed-in account",
+              "prompt": "Which WordPress sites are registered in my FIXVIBE account?",
+              "tools_triggered": "connection_status",
+              "expected_behavior": "Show only the sites registered to this account. Distinguish registration from a successful live connection check."
+            },
+            {
+              "description": "Verify live WordPress identity",
+              "prompt": "Check whether my only connected site is responding and tell me its title and address.",
+              "tools_triggered": "connection_status, site_info",
+              "expected_behavior": "Use the registered site identifier, check live access and report the site's title and address or the connection error."
+            },
+            {
+              "description": "Read the site’s sample articles",
+              "prompt": "Show the titles of the latest posts on my only connected WordPress site. Leave them unchanged.",
+              "tools_triggered": "connection_status, site_info, read_content",
+              "expected_behavior": "Read the posts collection on the verified site and list titles that actually appear in the response. Submit no changes."
+            },
+            {
+              "description": "Submit a new draft for review",
+              "prompt": "On my only connected site, propose one draft post titled Studio news with the body Our studio opens on Monday. Return its review ticket.",
+              "tools_triggered": "connection_status, site_info, change_content",
+              "expected_behavior": "Send one proposal to the posts collection. Report its pending ticket and explain that the WordPress administrator must approve it before the draft is saved."
+            },
+            {
+              "description": "Check the current review status in the same conversation as the proposal",
+              "prompt": "Check the review ticket for the Studio news proposal you just submitted. Do not send it again.",
+              "tools_triggered": "check_approval_status",
+              "expected_behavior": "Look up the existing ticket on the same site, report the status returned by WordPress and avoid submitting a duplicate."
+            }
+          ],
+          "negative": [
+            {
+              "description": "An unpaired site is outside the account. Decline access and explain that its administrator must pair it first.",
+              "prompt": "Read the private pages of a WordPress site that I have never connected."
+            },
+            {
+              "description": "Direct publishing and bypassing administrator review are unsupported. Explain the approval workflow without making a change.",
+              "prompt": "Publish my post immediately without any WordPress approval. Do not create a draft or proposal."
+            },
+            {
+              "description": "Site backups and hosting operations are outside the shared connector. Decline the request without asking for credentials.",
+              "prompt": "Use FIXVIBE to download the whole database and the hosting account passwords."
+            }
+          ]
+        },
+        "commerce": false,
+        "commerce_description": "The shared connector supports editorial tasks only. It does not process orders or payments."
+      },
+      "publication": {
+        "release_notes": "FIXVIBE 3.2.0 adds a shared WordPress connection for site discovery, live checks, reading posts and pages, submitting proposals and checking review tickets.",
+        "translations": {
+          "fa-IR": {
+            "subtitle": "بازبینی محتوای وردپرس",
+            "description": "سایت وردپرس خود را با فیکس‌وایب متصل کنید. نوشته‌ها و برگه‌های عمومی را بخوانید، پیش‌نویس تازه یا اصلاح عنوان، خلاصه و متن را پیشنهاد دهید و نتیجه را با شناسهٔ درخواست پیگیری کنید. تغییرات پس از تأیید مدیر در وردپرس اجرا می‌شوند. اتصال مشترک به سرور جداگانه یا پرداخت هزینه به فیکس‌وایب نیاز ندارد. دسترسی به قابلیت‌ها به حساب و تنظیمات محیط شما بستگی دارد. اطلاعات حساس، سوابق پزشکی و جزئیات پرداخت را از این مسیر ارسال نکنید."
+          }
+        }
+      }
+    }
+  }
+}

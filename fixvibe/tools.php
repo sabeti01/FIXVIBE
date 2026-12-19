@@ -71,7 +71,7 @@ function execute($name,$a,$kid){
     $limit=max(1,min(100,$a['limit']??20));
     switch ($name){
         case 'site_info':
-            return ['url'=>home_url(),'title'=>get_bloginfo('name'),'wordpress'=>get_bloginfo('version'),'theme'=>get_stylesheet(),'mode'=>$key['mode'],'fixvibe'=>'3.1.0','access'=>management($key)?'management':(content_only($key)?'content':'local'),'namespaces'=>rest_get_server()->get_namespaces(),'additional_css'=> $key['mode']==='read'?null:wp_get_custom_css()];
+            return ['url'=>home_url(),'title'=>get_bloginfo('name'),'wordpress'=>get_bloginfo('version'),'theme'=>get_stylesheet(),'mode'=>$key['mode'],'fixvibe'=>'3.2.0','access'=>management($key)?'management':(content_only($key)?'content':'local'),'namespaces'=>rest_get_server()->get_namespaces(),'additional_css'=> $key['mode']==='read'?null:wp_get_custom_css()];
         case 'rest_api':
             $method=strtoupper($a['method']??'GET');
             if(!in_array($method,['GET','POST','PUT','PATCH','DELETE'],true)||($key['mode']==='read'&&$method!=='GET')) throw new \Exception('Method disabled');

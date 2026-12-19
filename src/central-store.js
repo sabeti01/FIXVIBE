@@ -1,0 +1,157 @@
+// Public deployment only. The Sites edge authenticates the visitor, not the browser.
+import {hash,un,vault,wp,remote,unpack,id,Problem} from './core.js'
+import {EncryptJWT,jwtDecrypt} from 'jose'
+
+export const origin='https://fixvibe-connect.fixam01.chatgpt.site'
+export const audience=origin+'/api/mcp'
+export const callback='https://chatgpt.com/connector_platform_oauth_redirect'
+export const now=()=>Math.floor(Date.now()/1000)
+export const uid=req=>req.headers.get('oai-authenticated-user-id')
+export const principal=async req=>uid(req)?hash('fixvibe-central/v1/'+uid(req)):null
+export const fail=(status=400,error='invalid_request')=>{throw new Problem(error,error,{status})}
+export const json=(data,status=200,extra={})=>Response.json(data,{status,headers:{'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff',...extra}})
+export const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
+export async function body(req,type='application/json',limit=32000){
+ if(req.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase()!==type)fail(415)
+ if(!req.body||Number(req.headers.get('Content-Length')||0)>limit)fail(413)
+ const stream=req.body.getReader(),raw=new Uint8Array(limit)
+ let n=0
+ for(;;){
+   const {done,value}=await stream.read()
+   if(done)break
+   if(n+value.length>limit){await stream.cancel();fail(413)}
+   raw.set(value,n);n+=value.length
+ }
+ const s=new TextDecoder().decode(raw.subarray(0,n))
+ if(type!=='application/json')return fields(new URLSearchParams(s))
+ let obj
+ try{obj=JSON.parse(s)}catch{fail()}
+ if(!obj||typeof obj!=='object'||Array.isArray(obj))fail()
+ return obj
+}
+export function fields(search){
+ const entries=[...search]
+ if(new Set(entries.map(([k])=>k)).size!==entries.length)fail()
+ return Object.fromEntries(entries)
+}
+// Per-isolate burst control. Permanent state is bounded separately in the account object.
+const buckets=new Map()
+export function throttle(key,limit){
+ const m=Math.floor(now()/60)
+ if(buckets.size>4096)for(const [k,v] of buckets)if(v.minute!==m)buckets.delete(k)
+ if(buckets.size>8192)fail(429,'rate_limited')
+ let state=buckets.get(key)
+ if(!state||state.minute!==m){state={minute:m,count:0};buckets.set(key,state)}
+ if(++state.count>limit)fail(429,'rate_limited')
+}
+async function envelopeKey(env){
+ const material=await crypto.subtle.importKey('raw',un(env.FXV_SECRET),'HKDF',false,['deriveBits'])
+ return new Uint8Array(await crypto.subtle.deriveBits({name:'HKDF',hash:'SHA-256',salt:new TextEncoder().encode(origin),info:new TextEncoder().encode('fixvibe/mcp-authorization/v1')},material,256))
+}
+export async function seal(env,kind,claims,expires){
+ return new EncryptJWT({kind,...claims}).setProtectedHeader({alg:'dir',enc:'A256GCM',typ:'JWT'})
+   .setIssuer(origin).setAudience(audience).setIssuedAt().setExpirationTime(expires).setJti(crypto.randomUUID()).encrypt(await envelopeKey(env))
+}
+export async function open(env,kind,token){
+ if(typeof token!=='string'||token.length>6000)return null
+ try{
+  const {payload}=await jwtDecrypt(token,await envelopeKey(env),{issuer:origin,audience,requiredClaims:['exp','iat','jti'],typ:'JWT',keyManagementAlgorithms:['dir'],contentEncryptionAlgorithms:['A256GCM']})
+  return payload.kind===kind?payload:null
+ }catch{return null}
+}
+export function visible(sites){
+ return {connected:sites.length>0,sites:sites.map(c=>({site:id(c),mode:'review',expires:c.expires,version:c.version}))}
+}
+export async function account(env,sub){
+ if(!sub||!/^[a-f0-9]{64}$/.test(sub))fail(401,'login_required')
+ const key='central/'+sub
+ const item=await env.BUCKET.get(key)
+ const state=item?await vault(env,key,await item.json(),true):{sites:[],grants:[]}
+ state.sites=state.sites.filter(c=>Date.parse(c.expires)>Date.now())
+ state.grants=state.grants.filter(g=>g.until>now())
+ async function save(){
+   const data=JSON.stringify(await vault(env,key,state))
+   const onlyIf=item?{etagMatches:item.etag}:{etagDoesNotMatch:'*'}
+   let stored
+   try{stored=await env.BUCKET.put(key,data,{onlyIf})}
+   catch(e){
+     if(!/429|rate limit/i.test(String(e)))throw e
+     await new Promise(resolve=>setTimeout(resolve,1100))
+     stored=await env.BUCKET.put(key,data,{onlyIf})
+   }
+   if(!stored)fail(409,'state_changed')
+ }
+ return {state,save,sub}
+}
+function destination(ticket,site){
+ if(typeof ticket!=='string'||ticket.length>2200)fail()
+ const match=/^FX2\.([a-zA-Z0-9_-]{1,2048})\.([a-f0-9]{32})\.([a-f0-9]{48})$/.exec(ticket)
+ if(!match)fail()
+ let url,d
+ try{
+   url=atob(match[1].replace(/-/g,'+').replace(/_/g,'/'))
+   d=new URL(url)
+ }catch{fail()}
+ const host=d.hostname
+ if(d.protocol!=='https:'||d.port||d.username||d.password||d.hash||d.href!==url||host.length>253||
+    !/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(host)||
+    /(?:^|\.)(?:localhost|local|internal|onion|invalid|lan|home|test|arpa|chatgpt\.site)$/.test(host))fail()
+ const canonical=/^\/(?:[a-zA-Z0-9_~-][a-zA-Z0-9_.~-]*\/)*wp-json\/fixvibe\/v1\/pair$/
+ const plain=/^\/(?:[a-zA-Z0-9_~-][a-zA-Z0-9_.~-]*\/)*(?:index\.php)?$/
+ if(d.search?(!plain.test(d.pathname)||d.search!=='?rest_route=/fixvibe/v1/pair'):!canonical.test(d.pathname))fail()
+ const mcp=url.replace(/pair$/,'mcp')
+ if(id({url:mcp})!==site)fail(400,'domain_mismatch')
+ return {url,mcp,headers:{'X-Fx-Id':match[2],'X-Fx-Code':match[3]}}
+}
+async function revoke(c){
+ try{
+   const r=await remote(c.url.replace(/mcp$/,'disconnect'),{}, {Authorization:'Bearer '+c.key},8000)
+   return r.revoked===true
+ }catch{return false}
+}
+export async function setup(req,env,sub){
+ if(!sub)fail(401,'login_required')
+ if(req.headers.get('Origin')!==origin||req.headers.get('X-Fixvibe')!=='setup')fail(403)
+ const q=await body(req,'application/json',4800)
+ if(!['pair','status','disconnect','revoke'].includes(q.action))fail()
+ throttle('setup/'+sub,30)
+ const {state,save}=await account(env,sub)
+ const i=state.sites.findIndex(c=>id(c)===q.site)
+ if(q.action==='status')return json({...visible(state.sites),clients:state.grants.filter(g=>g.refresh).length})
+ if(q.action==='revoke'){
+   state.grants=[]
+   state.consentVersion=crypto.randomUUID()
+   await save()
+   return json({...visible(state.sites),clients:0})
+ }
+ if(q.action==='disconnect'){
+   if(i<0)fail(404,'unknown_site')
+   const [old]=state.sites.splice(i,1)
+   state.grants=state.grants.filter(g=>!g.links.includes(old.link))
+   await save()
+   return json({...visible(state.sites),revoked:await revoke(old)})
+ }
+ throttle('pair/'+sub,6)
+ const {url,mcp,headers}=destination(q.ticket,q.site)
+ if(i<0&&state.sites.length>=12)fail(409,'site_limit')
+ throttle('dest/'+new URL(mcp).hostname,20)
+ const p=await remote(url,{},headers,18000)
+ if(!p.central||p.site!==q.site||typeof p.key!=='string'||!/^fxv_[0-9a-f]{16}_[0-9a-f]{64}$/.test(p.key)
+    ||!(Date.parse(p.expires)>Date.now()&&Date.parse(p.expires)<=Date.now()+91*86400000))fail(400,'invalid_pair')
+ const c={url:mcp,key:p.key,expires:p.expires,link:crypto.randomUUID()}
+ const old=state.sites[i]
+ try{
+   const result=await wp(c,'connector_status'),live=unpack(result)
+   if(result.isError||live.site!==q.site||live.central!==true||!live.read||!live.review||live.management||live.draft_direct)fail(403,'invalid_scope')
+   c.version=String(live.fixvibe).slice(0,30)
+   if(old){state.grants=state.grants.filter(g=>!g.links.includes(old.link));state.sites[i]=c}
+   else state.sites.push(c)
+   await save()
+ }catch(err){
+   // A storage error can be ambiguous. Reconcile before revoking a just-saved key.
+   const check=await account(env,sub)
+   if(!check.state.sites.some(v=>v.link===c.link)){await revoke(c);throw err}
+ }
+ const revoked=old?await revoke(old):true
+ return json({...visible(state.sites),revoked,paired:q.site})
+}

@@ -126,7 +126,7 @@ function precision($name,$a,$kid,$key){
         case 'site_inventory':return inventory($a,$kid,$key);
         case 'media_import':return import_staged($a,$kid);
         case 'connector_status':
-            return ['site'=>site_identity(),'fixvibe'=>'3.1.0','wordpress'=>get_bloginfo('version'),'theme'=>get_stylesheet(),'read'=>true,'review'=>$key['mode']==='review','management'=>management($key),'draft_direct'=>management($key)&&!empty($key['quick']),'expires'=>gmdate('c',$key['until']),'host'=>'independent','scope_epoch'=>hash('sha256',$kid.scope_digest($key))];
+            return ['site'=>site_identity(),'fixvibe'=>'3.2.0','wordpress'=>get_bloginfo('version'),'theme'=>get_stylesheet(),'read'=>true,'review'=>$key['mode']==='review','management'=>management($key),'draft_direct'=>management($key)&&!empty($key['quick']),'expires'=>gmdate('c',$key['until']),'host'=>'independent','scope_epoch'=>hash('sha256',$kid.scope_digest($key))];
         case 'read_slice':
             $r=theme_files('read_file',$a);
             return text_slice($r['content'],$a['input']??[],$a['path']);

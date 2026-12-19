@@ -2,6 +2,12 @@
 
 Use [GitHub private vulnerability reporting](https://github.com/sabeti01/FIXVIBE/security/advisories/new) for sensitive reports. Include the affected version, component, expected behavior, observed impact and a minimal example with synthetic data. Keep credentials, private URLs, customer records and site backups out of public issues and chat.
 
+## Shared editorial access
+
+[FIXVIBE Connect](https://fixvibe-connect.fixam01.chatgpt.site/) uses a scoped WordPress key. Pairing is optional and requires an administrator action. A visitor signs in through ChatGPT Sites and confirms the destination. OAuth access for an external client is limited to the approved set of sites. Adding or replacing a site requires fresh consent for that site. The service reads public, unprotected posts and pages and queues proposed edits. Do not send sensitive data, protected health information or payment information.
+
+To disconnect, remove the site in Connect and verify key revocation in WordPress. Revoke any previously issued private keys independently. See [privacy](https://fixvibe-connect.fixam01.chatgpt.site/privacy) and [operating notes](docs/CONNECT.md).
+
 ## Deployment boundaries
 
 - Start on a separate HTTPS site. Keep an independent backup and test restoration. The release includes local tests. An independent production security audit has not been completed.

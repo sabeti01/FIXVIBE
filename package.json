@@ -2,7 +2,7 @@
   "name": "fixvibe-connector",
   "description": "Free and open-source WordPress MCP connector with administrator review, selective edits and a private multi-site gateway",
   "license": "GPL-2.0-or-later",
-  "version": "3.1.0",
+  "version": "3.2.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -15,14 +15,19 @@
     "benchmark": "node tests/paired.mjs",
     "release": "node package-source.mjs",
     "integration": "node tests/wordpress.mjs",
+    "central": "node tests/central-wordpress.mjs",
+    "chatgpt": "node chatgpt/build.mjs",
     "elementor": "node tests/wordpress.mjs --elementor"
   },
   "devDependencies": {
-    "miniflare": "4.20260730.0",
     "@php-wasm/node": "3.1.71",
     "@php-wasm/universal": "3.1.71",
-    "fflate": "0.8.2",
     "esbuild": "0.28.2",
-    "gpt-tokenizer": "3.4.0"
+    "fflate": "0.8.2",
+    "gpt-tokenizer": "3.4.0",
+    "miniflare": "4.20260730.0"
+  },
+  "dependencies": {
+    "jose": "6.3.1"
   }
 }

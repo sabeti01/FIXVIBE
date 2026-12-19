@@ -4,11 +4,11 @@
 
 **Free, open-source WordPress MCP connector for AI assistants**
 
-[Download the WordPress plugin · 3.1.0](https://github.com/sabeti01/FIXVIBE/releases/download/v3.1.0/FIXVIBE-3.1.0.zip) · [All 107 gateway tools](docs/TOOLS.md) · [Deployment guide](docs/PUBLISHER.md) · [GPL-2.0-or-later](LICENSE)
+[Download the WordPress plugin · 3.2.0](https://github.com/sabeti01/FIXVIBE/releases/download/v3.2.0/FIXVIBE-3.2.0.zip) · [107 private gateway tools](docs/TOOLS.md) · [Deployment guide](docs/PUBLISHER.md) · [GPL-2.0-or-later](LICENSE)
 
 **افزونهٔ رایگان و متن‌باز اتصال وردپرس به دستیارهای هوش مصنوعی**
 
-[راهنمای کامل فارسی و مثال‌ها](docs/README.fa.md) · [دانلود مستقیم افزونه](https://github.com/sabeti01/FIXVIBE/releases/download/v3.1.0/FIXVIBE-3.1.0.zip) · [نصب درگاه خصوصی](README.fa.md)
+[راهنمای کامل فارسی و مثال‌ها](docs/README.fa.md) · [دانلود مستقیم افزونه](https://github.com/sabeti01/FIXVIBE/releases/download/v3.2.0/FIXVIBE-3.2.0.zip) · [نصب درگاه خصوصی](README.fa.md)
 
 </div>
 
@@ -16,17 +16,37 @@ FIXVIBE lets a compatible AI assistant work with your WordPress site through the
 
 The administrator panel is in Persian with a right-to-left layout. Your site can serve MCP directly. A private gateway adds multi-site workflows and a smaller tool list for everyday work. Neither connection needs a remote-control session on the site owner's computer.
 
+## Connect your own WordPress site to ChatGPT
+
+**[FIXVIBE Connect](https://fixvibe-connect.fixam01.chatgpt.site/) is the default gateway for new installations.** You do not need a separate server or a FIXVIBE subscription. Sign-in, authorization and access to a compatible ChatGPT plugin installation method are still required. There is no approved public directory listing yet.
+
+1. Install [FIXVIBE-3.2.0.zip](https://github.com/sabeti01/FIXVIBE/releases/download/v3.2.0/FIXVIBE-3.2.0.zip) on your HTTPS WordPress site. Use **FIXVIBE → اتصال به ChatGPT**. This starts the pairing process without entering the gateway URL or handling a WordPress token.
+2. Sign in with the intended ChatGPT account and confirm the exact site. The button never sends a ticket until you start pairing. A previously saved private gateway stays in effect.
+3. For the first chat connection, follow the [ChatGPT installation steps](chatgpt/README.md). If your account offers **Add custom MCP server**, use `https://fixvibe-connect.fixam01.chatgpt.site/api/mcp` and **OAuth**. Check the sites shown before granting access. After adding or replacing a site, authorize it in the client again.
+   If **Add ZIP file** is enabled in ChatGPT, you can also try importing the [ChatGPT package](https://github.com/sabeti01/FIXVIBE/releases/download/v3.2.0/FIXVIBE-ChatGPT-3.2.0.zip). This file is for ChatGPT only. Import availability and remote MCP access are separate permissions. This import has not been validated on another live ChatGPT account.
+4. Ask “Which WordPress sites are connected? Check my site's title with site_info.” Verify the returned URL before proposing an edit.
+
+| Shared connector | Scope |
+| --- | --- |
+| `connection_status` and `site_info` | List authorized sites and verify live access to one site |
+| `read_content` | Read published, unprotected posts and pages. Only individual items return plain-text content |
+| `change_content` | Propose an edit or a new draft for WordPress review. No automatic publishing |
+| `check_approval_status` | Check the outcome of an individual request |
+
+Each account has a separate site registry. The WordPress key lasts 90 days. The OAuth grant covers the approved connections for up to 30 days. Disconnect in the gateway and check revocation in WordPress. Keep confidential data, payment information and sensitive health records out of this service. [Privacy](https://fixvibe-connect.fixam01.chatgpt.site/privacy) · [Terms](https://fixvibe-connect.fixam01.chatgpt.site/terms) · [Support](https://fixvibe-connect.fixam01.chatgpt.site/support)
+
 ## What is free?
 
 | Item | Cost and requirements |
 | --- | --- |
 | WordPress plugin, gateway, recovery and visual QA source | **Free under the GPL.** No FIXVIBE license key, paid feature tier or per-site fee. Install the plugin separately on each site you manage. |
+| FIXVIBE Connect | Hosted editorial service at no FIXVIBE charge, subject to availability, usage limits and ChatGPT eligibility. Max 12 linked sites per account. |
 | Direct MCP | Runs on your existing HTTPS WordPress host. No separate relay, FIXVIBE account or AI provider API key inside the plugin. |
 | AI assistant | Bring an MCP client and model. Your provider's usage limits, subscription or API charges apply. |
-| Private gateway and optional services | You operate the infrastructure, authenticated access, storage and backups. These may cost money. A shared hosted account is not bundled. |
+| Private gateway and optional services | You operate the infrastructure, authenticated access, storage and backups. These may cost money. |
 | WordPress extensions | Integrations use the compatible plugins already installed on the site. Third-party licenses remain separate. |
 
-## A change you can inspect
+## A change you can inspect with a private management key
 
 > Find the CSS that aligns the heading above the article rating stars. Center only the heading. Keep the stars, rating behavior and the rest of the stylesheet intact. Show me the change before applying it.
 
@@ -37,7 +57,9 @@ With management enabled on a paired key, the assistant can do this in four steps
 3. **Check the result.** After approval, `approval_readback` reads the saved target again. Compare the observed text with the proposed value and check the rendered layout separately.
 4. **Undo just that edit.** Keep the change ID. For an eligible patch, `undo_patch` can reverse it within seven days under the same site, key and theme, preserving unrelated edits when the reverse match is unique. If it conflicts, reread the file.
 
-## What can I do with FIXVIBE?
+## Advanced workflows with direct MCP and the private gateway
+
+The shared connector is limited to the five editorial tools above. For advanced design and administrative tasks, choose the appropriate independent connection below.
 
 | Job | Examples | What you need |
 | --- | --- | --- |
@@ -61,7 +83,7 @@ The [full tool reference](docs/TOOLS.md) lists the purpose and discovery profile
 
 Start on a staging copy with independent backups. The plugin declares WordPress 6.4+, PHP 8.0+, HTTPS and access to the REST API. Use a supported PHP version and an administrator account. Network-wide activation is untested.
 
-1. Download **[FIXVIBE-3.1.0.zip](https://github.com/sabeti01/FIXVIBE/releases/download/v3.1.0/FIXVIBE-3.1.0.zip)** from [Releases](https://github.com/sabeti01/FIXVIBE/releases/tag/v3.1.0). This is the WordPress installer. GitHub's automatic source archives are for development.
+1. Download **[FIXVIBE-3.2.0.zip](https://github.com/sabeti01/FIXVIBE/releases/download/v3.2.0/FIXVIBE-3.2.0.zip)** from [Releases](https://github.com/sabeti01/FIXVIBE/releases/tag/v3.2.0). This is the WordPress installer. GitHub's automatic source archives are for development.
 2. Open **Plugins → Add New Plugin → Upload Plugin**, select the ZIP and activate FIXVIBE.
 3. Choose a connection below. Start with read-only access and verify your exact domain before enabling writes.
 
@@ -79,9 +101,9 @@ codex mcp add fixvibe --url "https://example.com/wp-json/fixvibe/v1/mcp" --beare
 
 Restart the client if needed. Run `tools/list` and `site_info` and confirm the site, active theme and key mode. For proposed edits, issue a review key (**نوشتن با تأیید من**). Direct content mode can change publication state immediately. Never paste secrets into chat. Other clients, including compatible Claude configurations, must support the endpoint's authentication and transport.
 
-### B. Connect through a private gateway
+### B. Run your own private gateway for management
 
-Use this route for an authenticated ChatGPT integration, advanced management or several independent installations. The operator first configures a trusted HTTPS gateway, private storage, authenticated identity and the client integration. Installing the plugin alone does not provision a public ChatGPT app.
+Use this route for advanced management or several independent installations. The operator first configures a trusted HTTPS gateway, private storage, authenticated identity and the client integration. Installing the plugin alone does not provision a public ChatGPT app.
 
 1. Save your trusted gateway origin under **تنظیم درگاه خصوصی FIXVIBE**. Open **اتصال به ChatGPT** and check the destination account and domain before confirming.
 2. The single-use pairing ticket lasts ten minutes. Pairing issues a 90-day review key. Enable site management separately in WordPress only when needed.
@@ -89,11 +111,11 @@ Use this route for an authenticated ChatGPT integration, advanced management or 
 
 The [operator guide](docs/PUBLISHER.md) covers deployment and service isolation. [راهنمای استقرار فارسی](README.fa.md) covers configuration and migration.
 
-## Smaller requests, measured
+## Private gateway benchmarks
 
 FIXVIBE can send a short file excerpt, selected content fields or a page of results. Six gateway profiles control which tools are introduced to the assistant. The default `workflow` advertises **26** tools, `compact` advertises **17**, and `full` advertises **107**. Permissions are enforced independently.
 
-| Median across 10 comparable tasks | 3.0 reference | 3.1.0 workflow | Reduction |
+| Median across 10 comparable tasks | 3.0 reference | 3.2.0 workflow | Reduction |
 | --- | ---: | ---: | ---: |
 | Estimated first-use tokens including tool discovery | 8,451.5 | 2,502 | 70.40% |
 | Estimated tool exchange tokens after discovery | 2,280.5 | 120 | 94.74% |
@@ -124,7 +146,7 @@ npm run benchmark
 npm run release
 ```
 
-The build produces the plugin ZIP and the gateway under `dist/`. Packaging verifies the benchmarked gateway digest and writes five ZIPs with `SHA256SUMS.txt`. See the [WordPress fixtures](php-tests/README.md), [host tests](host/README.fa.md) and [visual checks](qa/README.md) for additional requirements.
+The build produces the WordPress ZIP, the private gateway and the separate public service under `dist/`. Packaging verifies the benchmarked gateway digest and writes six ZIPs with `SHA256SUMS.txt`. See the [WordPress fixtures](php-tests/README.md), [host tests](host/README.fa.md) and [visual checks](qa/README.md) for additional requirements.
 
 [Report a bug](https://github.com/sabeti01/FIXVIBE/issues) using synthetic data. Report sensitive issues privately as described in [SECURITY.md](SECURITY.md). Review [technical limits and retention](fixvibe/readme.txt) before enabling write access.
 

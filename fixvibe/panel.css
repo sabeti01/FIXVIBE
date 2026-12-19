@@ -11,6 +11,8 @@
 #fxv i{display:block;width:31px;height:29px;background:var(--blue);clip-path:polygon(0 0,100% 0,84% 25%,40% 25%,34% 39%,76% 39%,62% 64%,28% 64%,12% 100%,0 100%)}
 #fxv .band{color:white;background:#164fce;border-radius:20px 20px 0 0;padding:34px 4%}
 #fxv .band svg{width:36%;direction:ltr}
+#fxv .band>div{min-width:0;overflow-wrap:anywhere}
+#fxv .band a{color:#c4ffee;text-underline-offset:.2em}
 #fxv h1{font:700 29px/1.5 FxV,Arial;color:white;margin:0;padding:0}
 #fxv button,#fxv input,#fxv select{font:inherit;line-height:1.55;border:1px solid var(--line);border-radius:9px;padding:9px 13px;min-height:44px;max-width:100%;margin:0;color:inherit;background:white}
 #fxv button{cursor:pointer;background:var(--blue);font-weight:700;color:white;border:0;white-space:nowrap;transition:filter .15s}

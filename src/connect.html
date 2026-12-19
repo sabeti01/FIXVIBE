@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>__TITLE__ | FIXVIBE Connect</title>
+<style nonce="__NONCE__">
+@font-face{font-family:Vazir;src:url("__REGULAR__") format("woff2");font-display:swap}
+@font-face{font-family:Vazir;font-weight:700;src:url("__BOLD__") format("woff2");font-display:swap}
+*{box-sizing:border-box}body{margin:0;background:#f1f5fc;color:#10264d;font:1rem/2 Vazir,Tahoma,sans-serif}
+main{width:min(43rem,calc(100% - 2rem));margin:clamp(1.5rem,7vh,5rem) auto 1.5rem;background:white;border-radius:1.75rem;overflow:hidden;box-shadow:0 12px 58px #1d498610}
+header{background:#1548c1;color:white;padding:2rem clamp(1.4rem,5vw,3rem);position:relative;overflow:hidden;isolation:isolate}
+header a{color:white;display:inline-flex;align-items:center;gap:.45rem;letter-spacing:-.03em;font:800 1.28rem/1.5 Arial,sans-serif;text-decoration:none}
+header small{font-size:.875rem;letter-spacing:.03em;color:#9cf4df}header svg{position:absolute;height:8rem;left:-4rem;top:-.65rem;z-index:-1}
+h1,h2{line-height:1.55}h1{font-size:clamp(1.45rem,4vw,2rem);margin:1rem 0 0}h2{font-size:1.22rem;margin:0 0 .4rem}
+.content{padding:clamp(1.4rem,5vw,3rem)}p{margin:0 0 1.15rem}a{color:#1048be;text-underline-offset:.22em}
+#account,footer,.fine{font-size:.9rem;color:#425a7a}#account{padding:0 0 1rem;margin:0 0 1.4rem;border-bottom:1px solid #e0e9f8;overflow-wrap:anywhere}
+button,.action,.minor{font:700 1rem/1.8 Vazir,Tahoma,sans-serif;cursor:pointer;background:#1548c1;color:white;border:0;border-radius:.75rem;padding:.65rem 1.35rem;display:inline-block;text-decoration:none}
+.minor{background:#edf3ff;color:#113eac}button:hover,.action:hover,.minor:hover{filter:brightness(.91)}:focus-visible{outline:3px solid #17817c;outline-offset:3px}button:disabled{opacity:.6;cursor:progress}
+code,li[dir=ltr]{direction:ltr;display:block;font: .94rem/1.6 monospace;overflow-wrap:anywhere;text-align:left;background:#f4f7fb;padding:.8rem;border-radius:.6rem;margin:1rem 0}
+#sites>div{display:flex;align-items:center;gap:.75rem;justify-content:space-between;margin-bottom:1rem;flex-wrap:wrap}
+#sites bdi,ul{overflow-wrap:anywhere;font-family:Arial,sans-serif}#sites small{display:block;color:#526682;font-size:.88rem}
+#next,.fine{border-top:1px solid #e0e9f8;margin:1.45rem 0 0;padding-top:1.25rem}#next p:last-child{margin:1.2rem 0 0}
+footer{display:flex;justify-content:center;flex-wrap:wrap;gap:.3rem 1.2rem;margin:0 1rem 2rem}footer a{color:#34547e}ol,ul{padding-inline-start:1.45rem}
+[hidden]{display:none!important}@media(max-width:520px){header svg{opacity:.36;left:-10rem}.minor,.action,button{text-align:center;width:100%;margin-bottom:.55rem}main{border-radius:1.15rem}}
+</style>
+<main><header><a dir="ltr" href="/">FIXVIBE <small>CONNECT</small></a>
+<svg viewBox="0 0 330 130" aria-hidden="true" fill="none" stroke="#90eedb" stroke-width="1.6">
+<path d="M0 75Q70 -25 144 66T290 42M0 75Q70 -8 144 66T290 42M0 75Q70 9 144 66T290 42M0 75Q70 26 144 66T290 42M0 75Q70 43 144 66T290 42M0 75Q70 60 144 66T290 42M0 75Q70 77 144 66T290 42M0 75Q70 94 144 66T290 42M0 75Q70 111 144 66T290 42M0 75Q70 128 144 66T290 42"/>
+<circle cx="278" cy="50" r="20" fill="#1548c1"/><path fill="#90eedb" d="M278 35Q279 49 292 50Q279 51 278 65Q277 51 264 50Q277 49 278 35"/></svg>
+<h1>__TITLE__</h1></header>
+<div class="content">__ACCOUNT____CONTENT__</div></main>
+<footer><a href="/">خانه</a><a href="/support">راهنما</a><a href="/privacy">حریم خصوصی</a><a href="/terms">شرایط استفاده</a><a dir="ltr" href="https://github.com/sabeti01/FIXVIBE">GitHub · __VERSION__</a></footer>
+<script nonce="__NONCE__">
+if(location.pathname==='/'){
+ const $=id=>document.getElementById(id)
+ const key='fxv_pending'
+ const fresh=new URLSearchParams(location.hash.slice(1)).get('pair')
+ if(location.hash)history.replaceState(null,'','/')
+ let pending
+ try{
+   if(fresh)sessionStorage.removeItem(key)
+   else pending=JSON.parse(sessionStorage.getItem(key)||'null')
+   sessionStorage.removeItem(key)
+ }catch{}
+ const until=fresh?Date.now()+600000:pending?.until
+ let ticket=fresh||pending?.ticket
+ const info=$('status')||$('signin-note')
+ let site
+ if(ticket){
+   try{
+     if(!until||until<=Date.now()||ticket.length>2200)throw Error()
+     const m=/^FX2\.([a-zA-Z0-9_-]+)\.[a-f0-9]{32}\.[a-f0-9]{48}$/.exec(ticket)
+     const url=new URL(atob(m[1].replace(/-/g,'+').replace(/_/g,'/')))
+     if(url.protocol!=='https:'||url.port||url.hash||url.username||url.password)throw Error()
+     const path=url.search?url.pathname.replace(/index[.]php$/,''):url.pathname.replace(/wp-json\/fixvibe\/v1\/pair$/,'')
+     site=url.hostname+path.replace(/\/$/,'')
+     if($('login')){
+       sessionStorage.setItem(key,JSON.stringify({ticket,until}))
+       info.textContent='برای ادامهٔ اتصال '+site+' با حساب مقصد وارد شوید. مجوز اولیه ده دقیقه اعتبار دارد.'
+     }else{
+       $('pairing').hidden=false
+       $('domain').textContent=site
+       info.textContent=''
+     }
+     setTimeout(()=>{if(!ticket)return;if($('pairing'))$('pairing').hidden=true;ticket=null;try{sessionStorage.removeItem(key)}catch{};info.textContent='مجوز منقضی شد. دوباره از وردپرس شروع کنید.'},until-Date.now())
+   }catch{ticket=null;info.textContent='مجوز نامعتبر یا منقضی است. ذخیره‌سازی موقت این زبانه را مجاز کنید و از وردپرس دوباره شروع کنید.'}
+ }
+ if($('status')){
+   let busy=false
+   async function run(action,params={}){
+     if(busy)return
+     busy=true
+     document.querySelectorAll('button').forEach(b=>b.disabled=true)
+     info.textContent='در حال بررسی…'
+     try{
+       const r=await fetch('/setup',{method:'POST',headers:{'Content-Type':'application/json','X-Fixvibe':'setup'},body:JSON.stringify({action,...params})})
+       const d=await r.json()
+       if(!r.ok||!Array.isArray(d.sites)){
+         info.textContent=r.status===429?'لطفاً یک دقیقه دیگر تلاش کنید.':r.status===401?'ورود حساب یا کلید سایت معتبر نیست.':d.error==='site_limit'?'حداکثر ۱۲ سایت قابل اتصال است.':r.status===409?'وضعیت تغییر کرده است. صفحه را دوباره بارگذاری کنید.':'اتصال تأیید نشد. وضعیت سایت را در این پنل بررسی کنید و در صورت نیاز از وردپرس دوباره شروع کنید.'
+         return
+       }
+       if(action==='pair'){ticket=null;$('pairing').hidden=true}
+       $('next').hidden=!d.connected
+       $('revoke').hidden=!d.connected||action==='revoke'
+       $('sites').replaceChildren()
+       info.textContent=action==='revoke'?'مجوز دستیارهای متصل لغو شد.':action==='pair'?'اتصال وردپرس تأیید شد.':action==='disconnect'?'سایت از درگاه حذف شد.':d.connected?'سایت‌های متصل':'برای شروع، در پیشخوان وردپرس بخش FIXVIBE دکمهٔ «اتصال به ChatGPT» را بزنید.'
+       if(d.revoked===false)info.textContent+=' لغو کلید قبلی تأیید نشد. آن را در پیشخوان وردپرس لغو کنید.'
+       for(const entry of d.sites){
+         const row=document.createElement('div'),desc=document.createElement('div'),name=document.createElement('bdi'),expiry=document.createElement('small'),remove=document.createElement('button')
+         name.dir='ltr';name.textContent=entry.site;expiry.textContent='اعتبار تا '+new Date(entry.expires).toLocaleDateString('fa-IR')
+         remove.textContent='قطع اتصال';remove.className='minor'
+         remove.onclick=()=>{if(confirm('اتصال '+entry.site+' و مجوزهای مرتبط لغو شوند؟'))run('disconnect',{site:entry.site})}
+         desc.append(name,expiry);row.append(desc,remove);$('sites').append(row)
+       }
+     }catch{info.textContent='پاسخ نرسید. پیش از تلاش دوباره، وضعیت سایت را از صفحهٔ اصلی بررسی کنید.'}
+     finally{busy=false;document.querySelectorAll('button').forEach(b=>b.disabled=false)}
+   }
+   $('accept').onclick=()=>{if(ticket)run('pair',{ticket,site})}
+   $('revoke').onclick=()=>{if(confirm('دسترسی همهٔ دستیارهای متصل لغو شود؟'))run('revoke')}
+   if($('copy'))$('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('endpoint').textContent);$('copy').textContent='کپی شد'}catch{$('copy').textContent='آدرس را انتخاب و کپی کنید'}}
+   if(!ticket&&!fresh&&!pending)run('status')
+ }
+}
+</script></html>

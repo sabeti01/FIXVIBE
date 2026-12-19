@@ -36,8 +36,8 @@ const mf=new Miniflare({modules:true,script:fs.readFileSync('dist/server/index.j
  if(intent&&legacy)return err(404)
  if(intent&&(!p.request_id||p.site_id!==host))return err(400)
  if(intent)sent.push(host)
- const obj=({site_info:{url:url.origin,mode:'review',fixvibe:'3.1.0'},
- connector_status:{site:host,scope_epoch:String(epoch)+'-v',read:true,management:true,review:true,fixvibe:'3.1.0'},
+ const obj=({site_info:{url:url.origin,mode:'review',fixvibe:'3.2.0'},
+ connector_status:{site:host,scope_epoch:String(epoch)+'-v',read:true,management:true,review:true,fixvibe:'3.2.0'},
  check_approval_status:{status:host==='two.test'?'failed':'applied'},
  read_file:{path:'one.css',content:'synthetic content '.repeat(130)},
  flush_cache:{pending_approval:'f'.repeat(24)}})[p.name]??{value:'sample'}
