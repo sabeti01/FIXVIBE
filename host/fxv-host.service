@@ -1,0 +1,27 @@
+[Unit]
+Description=FIXVIBE isolated host runner
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=fxv-runner
+Group=fxv-runner
+WorkingDirectory=/opt/fxv-host
+ExecStart=/opt/fxv-host/venv/bin/python -B runner.py --config /etc/fxv-host/settings.json serve
+Restart=on-failure
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+ReadWritePaths=/srv/fxv-private/state
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+LimitNOFILE=128
+
+[Install]
+WantedBy=multi-user.target

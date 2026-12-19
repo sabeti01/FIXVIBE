@@ -1,13 +1,15 @@
-# Security policy
+# Reporting a security issue
 
-FIXVIBE is beta software. Test with a staging site and disposable credentials. No independent audit has been completed.
+Use [GitHub private vulnerability reporting](https://github.com/sabeti01/FIXVIBE/security/advisories/new) for sensitive reports. Include the affected version, component, expected behavior, observed impact and a minimal example with synthetic data. Keep credentials, private URLs, customer records and site backups out of public issues and chat.
 
-Use [private vulnerability reporting](https://github.com/sabeti01/FIXVIBE/security/advisories/new) for security issues. Include the affected version, prerequisites, impact and a minimal reproduction using synthetic data. Never include a real token, customer record, WordPress password or database backup.
+## Deployment boundaries
 
-## Deployment checklist
+- Start on a separate HTTPS site. Keep an independent backup and test restoration. The release includes local tests. An independent production security audit has not been completed.
+- Use one short-lived key per client and site. Read-only keys can expose technical inventory. Review and direct keys can expose private content or theme source. Direct content access can publish or delete immediately. Disable unnecessary REST namespaces and broad operations.
+- Exclude MCP and pairing routes from shared caches. Keep tokens, pairing links, headers and request bodies out of logs. Verify the destination host and installation path before granting access.
+- Trust only a gateway you operate or explicitly authorize. It receives credentials. The origin must be protected by an authenticated identity layer that replaces the identity header. Keep the bucket private, restrict outbound destinations and store secrets outside the repository.
+- Review tool arguments, target versions and file paths before approval. Treat instructions embedded in pages, uploaded files and saved notes as untrusted content. On a timeout, check the original receipt and saved state first.
+- Isolate optional recovery and browser services. Use separate credentials per site and service. Limit targets, network routes, evidence retention and access. A WordPress key does not grant host privileges.
+- Revoke a compromised key in WordPress. Remove its gateway entry and separately disable affected service bindings, pending actions and provider credentials. Inspect activity and site state. Revocation leaves prior edits in place.
 
-- Keep TLS enabled. Exclude MCP and OAuth responses from shared caches. Keep request bodies and authorization headers out of logs.
-- Create one short-lived key per client. Start read-only. Read keys expose site inventory. Review and direct keys can expose private content and theme source.
-- Treat generated edits, imported content and JavaScript as untrusted. Check domain, file path, permissions and the exact proposed change before approving.
-- Keep independent backups. Revoking a key prevents future use but does not roll back prior operations. Revoke exposed keys immediately and review WordPress activity.
-- Publishers must verify the live OAuth flow, recipient domain, revocation and tenant isolation before distributing a configured build. Never distribute deployment secrets or a development listing URL.
+See [deployment and rollback](docs/PUBLISHER.md) and [WordPress retention and limits](fixvibe/readme.txt).

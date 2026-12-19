@@ -2,7 +2,7 @@
 /**
  * Plugin Name: FIXVIBE
  * Description: اتصال مستقیم ابزارهای MCP به وردپرس، مدیریت دسترسی و بازبینی تغییرات
- * Version: 2.1.0-beta.1
+ * Version: 3.1.0
  * Requires PHP: 8.0
  * Requires at least: 6.4
  * Author: FIXAM
@@ -39,11 +39,23 @@ add_action('rest_api_init',function(){
         'methods'=>'GET','permission_callback'=>fn($r)=>!!authenticate($r),
         'callback'=>fn()=>new \WP_REST_Response(['verified'=>true],200,['Cache-Control'=>'private, no-store'])
     ]);
-    register_rest_route('fixvibe/v1','/mcp',[
+    foreach(['/mcp','/intent'] as $path)register_rest_route('fixvibe/v1',$path,[
         'methods'=>'POST','permission_callback'=>fn($r)=>authenticate($r)?true:new \WP_Error('fxv_auth','HTTPS and a valid FIXVIBE bearer key required. Browser origins are disabled.',['status'=>401]),
         'callback'=>__NAMESPACE__.'\rpc'
     ]);
 });
+function management($key){
+    return !empty($key['product']) && !empty($key['management']) && $key['mode']==='review';
+}
+function content_only($key){
+    return !empty($key['product']) && !management($key);
+}
+function managed_catalog(){
+    return catalog('review')+precision_tools();
+}
+function operation_allowed($key,$name){
+    return !isset($key['enabled'])||in_array($name,['connector_status','approval_status','check_approval_status','site_info'],true)||in_array($name,$key['enabled'],true);
+}
 function rpc($r){
     $kid=authenticate($r);
     if (!$kid) return new \WP_Error('fxv_auth','Invalid key',['status'=>401]);
@@ -58,17 +70,37 @@ function rpc($r){
         $v=$q['params']['protocolVersion']??'';
         log_event($key['name'],'اتصال MCP');
         return $base+['result'=>['protocolVersion'=>in_array($v,['2025-11-25','2025-06-18','2025-03-26'],true)?$v:'2025-06-18',
-            'capabilities'=>['tools'=>(object)[]],'serverInfo'=>['name'=>'FIXVIBE','version'=>'2.1.0-beta.1']]];
+            'capabilities'=>['tools'=>(object)[]],'serverInfo'=>['name'=>'FIXVIBE','version'=>'3.1.0']]];
     }
     if ($method==='ping') return $base+['result'=>(object)[]];
     $tools=catalog($key['mode']);
-    if ($method==='tools/list') return $base+['result'=>['tools'=>array_values($tools)]];
+    if(!management($key)){
+        unset($tools['activate_theme'],$tools['flush_cache']);
+        foreach(extra_names() as $extra)unset($tools[$extra]);
+    }
+    if(management($key))$tools+=precision_tools();
+    else $tools+=array_intersect_key(precision_tools(),array_flip(['connector_status','approval_status']));
+    foreach(array_keys($tools) as $op)if(!operation_allowed($key,$op))unset($tools[$op]);
+    if(content_only($key))$tools=array_intersect_key($tools,array_flip(['site_info','rest_api','audit_page','search_images','check_approval_status','connector_status','approval_status']));
+    if ($method==='tools/list'){
+        foreach($tools as $tname=>&$tool){
+            if($tool['annotations']['readOnlyHint'])continue;
+            $fields=$tool['inputSchema']['properties'];
+            $fields->site_id=['type'=>'string','description'=>'Exact destination','enum'=>[site_identity()]];
+            $fields->request_id=['type'=>'string','description'=>'A stable UUID for this change. Reuse it on retry.'];
+            if($tname!=='rest_api')array_push($tool['inputSchema']['required'],'site_id','request_id');
+            else $tool['description'].=' Writes require site_id and request_id.';
+            $tool['annotations']['destructiveHint']=true;
+        }
+        unset($tool);
+        return $base+['result'=>['tools'=>array_values($tools)]];
+    }
     if ($method!=='tools/call') return $error(-32601,'Method not found');
     $name=$q['params']['name']??'';
     $args=$q['params']['arguments']??[];
     if (!is_string($name)||!isset($tools[$name])||!is_array($args)) return $error(-32602,'Unknown or disabled tool');
-    if(!empty($key['product'])){
-        if(!in_array($name,['site_info','rest_api','audit_page','search_images','check_approval_status'],true))return $error(-32602,'Disabled for product');
+    if(content_only($key)){
+        if(!in_array($name,['site_info','rest_api','audit_page','search_images','check_approval_status','connector_status','approval_status'],true))return $error(-32602,'Disabled for product');
         if($name==='rest_api'){
             $route=$args['route']??'';$verb=$args['method']??'GET';
             if(!is_string($route)||!preg_match('~^/wp/v2/(posts|pages)(/[0-9]+)?$~D',$route)||!in_array($verb,['GET','POST'],true))return $error(-32602,'Content only');
@@ -79,6 +111,15 @@ function rpc($r){
     try{
         wp_set_current_user($key['user']);
         $spec=$tools[$name]['inputSchema'];
+        $target=$q['params']['site_id']??null;
+        $intent=$q['params']['request_id']??null;
+        if(!$tools[$name]['annotations']['readOnlyHint']){
+            if(isset($args['site_id'])&&$target!==null&&$target!==$args['site_id'])throw new \Exception('Conflicting site ID');
+            if(isset($args['request_id'])&&$intent!==null&&$intent!==$args['request_id'])throw new \Exception('Conflicting request ID');
+            $target??=$args['site_id']??null;
+            $intent??=$args['request_id']??null;
+            unset($args['site_id'],$args['request_id']);
+        }
         foreach ($spec['required'] as $field) if (!isset($args[$field])) throw new \Exception("Missing $field");
         foreach ($args as $field=>$val){
             $type=((array)$spec['properties'])[$field]['type']??'';
@@ -86,14 +127,15 @@ function rpc($r){
         }
         $write=$name==="rest_api" ? strtoupper($args["method"]??"GET")!=="GET" : !$tools[$name]["annotations"]["readOnlyHint"];
         if ($write && $key['mode']==='read') throw new \Exception('Read-only key');
-        if ($write && ($key['mode']==='review'||in_array($name,['run_ability','write_file','edit_file','delete_file','publish_draft_theme','save_skill'],true))){
-            if (strlen(wp_json_encode($args))>2000000) throw new \Exception('Review payload too large');
-            $id=bin2hex(random_bytes(12));
-            $job=['key'=>$kid,'tool'=>$name,'args'=>$args,'expires'=>time()+DAY_IN_SECONDS];
-            if(in_array($name,['write_file','edit_file','delete_file','publish_draft_theme'],true))$job['theme']=get_stylesheet();
-            if (!add_option('fxv_job_'.$id,$job,'',false)) throw new \Exception('Queue unavailable');
-            wp_schedule_single_event($job['expires'],'fxv_expire',[$id]);
-            $out=['pending_approval'=>$id,'message'=>'Review in WordPress > FIXVIBE. No changes applied yet.'];
+        $quick=management($key)&&!empty($key['quick'])&&$name==='rest_api'&&($args['method']??'')==='POST'
+            &&in_array($args['route'],['/wp/v2/posts','/wp/v2/pages'],true)&&($args['params']['status']??'')==='draft'
+            &&!array_diff(array_keys($args['params']),['title','content','excerpt','status'])
+            &&is_string($args['params']['title']??'')&&is_string($args['params']['content']??'')&&is_string($args['params']['excerpt']??'');
+        if($quick)foreach(['title','content','excerpt'] as $field)if(isset($args['params'][$field]))$args['params'][$field]=wp_kses_post($args['params'][$field]);
+        if(($write||$target!==null)&&$target!==site_identity())throw new \Exception('Missing or unexpected destination');
+        if ($write){
+            $review=!$quick&&($key['mode']==='review'||in_array($name,['run_ability','write_file','edit_file','delete_file','publish_draft_theme','save_skill'],true));
+            $out=submit_write($name,$args,$kid,$key,$intent,$review);
         }else $out=execute($name,$args,$kid);
     }catch(\Throwable $e){$failed=true;$out=['error'=>$e->getMessage()];}
     finally{wp_set_current_user($prev);}
@@ -104,7 +146,7 @@ function jobs(){
     global $wpdb;
     return $wpdb->get_col($wpdb->prepare("SELECT option_name FROM $wpdb->options WHERE option_name LIKE %s",$wpdb->esc_like('fxv_job_').'%'));
 }
-add_action('fxv_expire',function($id){delete_option('fxv_job_'.$id);});
+add_action('fxv_expire',function($id){delete_option('fxv_job_'.$id);delete_option('fxv_lock_'.$id);});
 function deactivate(){clear_pairs();
     delete_option('fxv_keys');
     foreach(jobs() as $option) delete_option($option);
@@ -112,6 +154,3 @@ function deactivate(){clear_pairs();
     delete_option('fxv_design');
 }
 register_deactivation_hook(__FILE__,__NAMESPACE__.'\deactivate');
-
-
-

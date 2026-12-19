@@ -1,0 +1,1680 @@
+[
+  {
+    "name": "connection_status",
+    "description": "List configured WordPress sites. Use the exact site identifier for all calls. Use site_info to verify live access.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "site_info",
+    "description": "Read live WordPress site title, URL, theme and version.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "site": {
+          "type": "string",
+          "description": "Exact site from connection_status. Required for writes and when multiple sites are connected."
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "read_content",
+    "description": "GET a supported WordPress core collection or record, including plugins, settings, widgets, menus, themes and global styles with management access. Route example /wp/v2/posts or /wp/v2/pages/42. params is an optional object.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "route": {
+          "type": "string"
+        },
+        "params": {
+          "type": "object"
+        },
+        "site": {
+          "type": "string",
+          "description": "Exact site from connection_status. Required for writes and when multiple sites are connected."
+        }
+      },
+      "required": [
+        "route"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "change_content",
+    "description": "Request creation or update of a WordPress post or page. POST to /wp/v2/posts or /wp/v2/pages/42. Default to draft for new content. Confirm target and publication with user. New drafts can be direct if enabled. A ticket is pending, not published.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "route": {
+          "type": "string"
+        },
+        "params": {
+          "type": "object"
+        },
+        "site": {
+          "type": "string",
+          "description": "Exact site from connection_status. Required for writes and when multiple sites are connected."
+        }
+      },
+      "required": [
+        "route",
+        "params",
+        "site"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "check_approval_status",
+    "description": "Check a WordPress approval ticket.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "ticket": {
+          "type": "string"
+        },
+        "site": {
+          "type": "string",
+          "description": "Exact site from connection_status. Required for writes and when multiple sites are connected."
+        }
+      },
+      "required": [
+        "ticket"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "audit_page",
+    "description": "Inspect a public page or post.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "integer"
+        },
+        "site": {
+          "type": "string",
+          "description": "Exact site from connection_status. Required for writes and when multiple sites are connected."
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "search_images",
+    "description": "Find images in the site media library.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "string"
+        },
+        "site": {
+          "type": "string",
+          "description": "Exact site from connection_status. Required for writes and when multiple sites are connected."
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "get_page_html",
+    "description": "Rendered body of a published post or page.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "integer"
+        },
+        "site": {
+          "type": "string",
+          "description": "Exact site from connection_status. Required for writes and when multiple sites are connected."
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "upload_media",
+    "description": "Upload a base64 encoded JPEG, PNG, GIF or WebP to the media library.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "filename": {
+          "type": "string"
+        },
+        "base64": {
+          "type": "string"
+        },
+        "alt": {
+          "type": "string"
+        },
+        "site": {
+          "type": "string",
+          "description": "Exact site from connection_status. Required for writes and when multiple sites are connected."
+        }
+      },
+      "required": [
+        "filename",
+        "base64",
+        "site"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "discover_abilities",
+    "description": "List registered WordPress abilities.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "site": {
+          "type": "string",
+          "description": "Exact site from connection_status. Required for writes and when multiple sites are connected."
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "get_ability_info",
+    "description": "Get input schema for a registered ability.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "site": {
+          "type": "string",
+          "description": "Exact site from connection_status. Required for writes and when multiple sites are connected."
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "run_ability",
+    "description": "Request local approval for a WordPress ability with object input.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "input": {
+          "type": "object"
+        },
+        "site": {
+          "type": "string",
+          "description": "Exact site from connection_status. Required for writes and when multiple sites are connected."
+        }
+      },
+      "required": [
+        "name",
+        "site"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "load_skill",
+    "description": "Read a workflow guide. Names: content, design, media. Write keys can use list or a saved site guide name.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "site": {
+          "type": "string",
+          "description": "Exact site from connection_status. Required for writes and when multiple sites are connected."
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "save_skill",
+    "description": "Save a plain text site workflow after approval. Name in lowercase ASCII, numbers, underscores or dashes.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "content": {
+          "type": "string"
+        },
+        "site": {
+          "type": "string",
+          "description": "Exact site from connection_status. Required for writes and when multiple sites are connected."
+        }
+      },
+      "required": [
+        "name",
+        "content",
+        "site"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "content_types",
+    "description": "Show core and custom post types with their REST collection routes.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "site": {
+          "type": "string",
+          "description": "Exact site from connection_status. Required for writes and when multiple sites are connected."
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "run_wp_cli",
+    "description": "Native read-only equivalents only: core version, theme list, plugin list, post list, user count, option get blogname.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "command": {
+          "type": "string"
+        },
+        "site": {
+          "type": "string",
+          "description": "Exact site from connection_status. Required for writes and when multiple sites are connected."
+        }
+      },
+      "required": [
+        "command"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "list_files",
+    "description": "Active theme source paths. Optional substring filter.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "string"
+        },
+        "site": {
+          "type": "string",
+          "description": "Exact site from connection_status. Required for writes and when multiple sites are connected."
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "read_file",
+    "description": "Read a theme text file and its SHA256.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "site": {
+          "type": "string",
+          "description": "Exact site from connection_status. Required for writes and when multiple sites are connected."
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "search_files",
+    "description": "Find literal text in active theme files.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "string"
+        },
+        "site": {
+          "type": "string",
+          "description": "Exact site from connection_status. Required for writes and when multiple sites are connected."
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "get_file_outline",
+    "description": "Find declarations in a theme file.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "site": {
+          "type": "string",
+          "description": "Exact site from connection_status. Required for writes and when multiple sites are connected."
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "write_file",
+    "description": "Propose CSS, JS, HTML, JSON or TXT. Use sha256 from read_file or new. Requires approval.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string"
+        },
+        "content": {
+          "type": "string"
+        },
+        "site": {
+          "type": "string",
+          "description": "Exact site from connection_status. Required for writes and when multiple sites are connected."
+        }
+      },
+      "required": [
+        "path",
+        "sha256",
+        "content",
+        "site"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "edit_file",
+    "description": "Propose one unique exact theme text replacement. Existing PHP goes through the WordPress editor. Requires approval.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string"
+        },
+        "before": {
+          "type": "string"
+        },
+        "after": {
+          "type": "string"
+        },
+        "site": {
+          "type": "string",
+          "description": "Exact site from connection_status. Required for writes and when multiple sites are connected."
+        }
+      },
+      "required": [
+        "path",
+        "sha256",
+        "before",
+        "after",
+        "site"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "delete_file",
+    "description": "Propose removal of a non-PHP theme text file. Requires approval.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string"
+        },
+        "site": {
+          "type": "string",
+          "description": "Exact site from connection_status. Required for writes and when multiple sites are connected."
+        }
+      },
+      "required": [
+        "path",
+        "sha256",
+        "site"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "activate_theme",
+    "description": "Request activation of an installed theme by stylesheet slug.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string"
+        },
+        "site": {
+          "type": "string",
+          "description": "Exact site from connection_status. Required for writes and when multiple sites are connected."
+        }
+      },
+      "required": [
+        "slug",
+        "site"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "flush_cache",
+    "description": "Request a WordPress object cache flush.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "site": {
+          "type": "string",
+          "description": "Exact site from connection_status. Required for writes and when multiple sites are connected."
+        }
+      },
+      "required": [
+        "site"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "create_draft_theme",
+    "description": "Stage replacement Additional CSS for active theme, not a full theme clone.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "css": {
+          "type": "string"
+        },
+        "site": {
+          "type": "string",
+          "description": "Exact site from connection_status. Required for writes and when multiple sites are connected."
+        }
+      },
+      "required": [
+        "css",
+        "site"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "get_preview_url",
+    "description": "Administrator-only preview of staged CSS.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "site": {
+          "type": "string",
+          "description": "Exact site from connection_status. Required for writes and when multiple sites are connected."
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "publish_draft_theme",
+    "description": "Submit staged Additional CSS for approval. Supply the entire staged css again.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "css": {
+          "type": "string"
+        },
+        "site": {
+          "type": "string",
+          "description": "Exact site from connection_status. Required for writes and when multiple sites are connected."
+        }
+      },
+      "required": [
+        "css",
+        "site"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "delete_draft_theme",
+    "description": "Discard staged CSS.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "site": {
+          "type": "string",
+          "description": "Exact site from connection_status. Required for writes and when multiple sites are connected."
+        }
+      },
+      "required": [
+        "site"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "rest_api",
+    "description": "Request an approved POST, PUT, PATCH or DELETE on supported WordPress core routes including content, plugins, settings, widgets, navigation and global styles. Use read_content for GET. A ticket is not a completed change.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "route": {
+          "type": "string"
+        },
+        "method": {
+          "type": "string"
+        },
+        "params": {
+          "type": "object"
+        },
+        "site": {
+          "type": "string",
+          "description": "Exact site from connection_status. Required for writes and when multiple sites are connected."
+        }
+      },
+      "required": [
+        "route",
+        "method",
+        "site"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "clone_theme",
+    "description": "Copy active stylesheet directory and theme settings to an isolated installed theme. Single site only.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "site": {
+          "type": "string",
+          "description": "Exact site from connection_status. Required for writes and when multiple sites are connected."
+        }
+      },
+      "required": [
+        "site"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "create_classic_theme",
+    "description": "Create a minimal classic theme as an inactive draft.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "site": {
+          "type": "string",
+          "description": "Exact site from connection_status. Required for writes and when multiple sites are connected."
+        }
+      },
+      "required": [
+        "title",
+        "site"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "theme_status",
+    "description": "Read live and draft version hashes, Customizer URL and rollback target.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "site": {
+          "type": "string",
+          "description": "Exact site from connection_status. Required for writes and when multiple sites are connected."
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "draft_list",
+    "description": "List text files for the exact draft slug.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string"
+        },
+        "query": {
+          "type": "string"
+        },
+        "site": {
+          "type": "string",
+          "description": "Exact site from connection_status. Required for writes and when multiple sites are connected."
+        }
+      },
+      "required": [
+        "slug"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "draft_read",
+    "description": "Read an isolated draft file with hash.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "site": {
+          "type": "string",
+          "description": "Exact site from connection_status. Required for writes and when multiple sites are connected."
+        }
+      },
+      "required": [
+        "slug",
+        "path"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "draft_write",
+    "description": "Create or replace non-PHP draft text. Use new or current hash.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string"
+        },
+        "content": {
+          "type": "string"
+        },
+        "site": {
+          "type": "string",
+          "description": "Exact site from connection_status. Required for writes and when multiple sites are connected."
+        }
+      },
+      "required": [
+        "slug",
+        "path",
+        "sha256",
+        "content",
+        "site"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "draft_edit",
+    "description": "Replace one exact match in a non-PHP draft text file.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string"
+        },
+        "before": {
+          "type": "string"
+        },
+        "after": {
+          "type": "string"
+        },
+        "site": {
+          "type": "string",
+          "description": "Exact site from connection_status. Required for writes and when multiple sites are connected."
+        }
+      },
+      "required": [
+        "slug",
+        "path",
+        "sha256",
+        "before",
+        "after",
+        "site"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "draft_delete",
+    "description": "Delete a non-PHP draft text file.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string"
+        },
+        "site": {
+          "type": "string",
+          "description": "Exact site from connection_status. Required for writes and when multiple sites are connected."
+        }
+      },
+      "required": [
+        "slug",
+        "path",
+        "sha256",
+        "site"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "publish_theme",
+    "description": "Switch to the reviewed draft slug and version. Retains previous theme.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        },
+        "site": {
+          "type": "string",
+          "description": "Exact site from connection_status. Required for writes and when multiple sites are connected."
+        }
+      },
+      "required": [
+        "slug",
+        "version",
+        "site"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "restore_theme",
+    "description": "Switch back to previous slug using current live version.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        },
+        "site": {
+          "type": "string",
+          "description": "Exact site from connection_status. Required for writes and when multiple sites are connected."
+        }
+      },
+      "required": [
+        "slug",
+        "version",
+        "site"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "discard_theme",
+    "description": "Remove an unpublished FIXVIBE draft by slug and version.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        },
+        "site": {
+          "type": "string",
+          "description": "Exact site from connection_status. Required for writes and when multiple sites are connected."
+        }
+      },
+      "required": [
+        "slug",
+        "version",
+        "site"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "list_backups",
+    "description": "List saved file versions for the active theme.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "site": {
+          "type": "string",
+          "description": "Exact site from connection_status. Required for writes and when multiple sites are connected."
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "restore_file",
+    "description": "Restore a backed up non-PHP file. Supply backup digest and current hash or new.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "backup": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string"
+        },
+        "site": {
+          "type": "string",
+          "description": "Exact site from connection_status. Required for writes and when multiple sites are connected."
+        }
+      },
+      "required": [
+        "path",
+        "backup",
+        "sha256",
+        "site"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "package_update",
+    "description": "Update an installed plugin or theme to the release offered by WordPress. Use kind plugin or theme and installed plugin filename or stylesheet slug.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string"
+        },
+        "slug": {
+          "type": "string"
+        },
+        "site": {
+          "type": "string",
+          "description": "Exact site from connection_status. Required for writes and when multiple sites are connected."
+        }
+      },
+      "required": [
+        "kind",
+        "slug",
+        "site"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "install_theme",
+    "description": "Install a theme from WordPress.org by slug without activating.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string"
+        },
+        "site": {
+          "type": "string",
+          "description": "Exact site from connection_status. Required for writes and when multiple sites are connected."
+        }
+      },
+      "required": [
+        "slug",
+        "site"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "elementor_read",
+    "description": "Read an Elementor document and its content hash.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "integer"
+        },
+        "site": {
+          "type": "string",
+          "description": "Exact site from connection_status. Required for writes and when multiple sites are connected."
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "elementor_edit",
+    "description": "Update settings of one Elementor element by element ID. Supply JSON object input.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "integer"
+        },
+        "element": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string"
+        },
+        "input": {
+          "type": "object"
+        },
+        "site": {
+          "type": "string",
+          "description": "Exact site from connection_status. Required for writes and when multiple sites are connected."
+        }
+      },
+      "required": [
+        "id",
+        "element",
+        "sha256",
+        "input",
+        "site"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "elementor_layout",
+    "description": "Replace an existing Elementor layout using input.elements and a current document hash.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "integer"
+        },
+        "sha256": {
+          "type": "string"
+        },
+        "input": {
+          "type": "object"
+        },
+        "site": {
+          "type": "string",
+          "description": "Exact site from connection_status. Required for writes and when multiple sites are connected."
+        }
+      },
+      "required": [
+        "id",
+        "sha256",
+        "input",
+        "site"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "elementor_restore",
+    "description": "Restore the last FIXVIBE Elementor layout backup, checking current document digest.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "integer"
+        },
+        "sha256": {
+          "type": "string"
+        },
+        "site": {
+          "type": "string",
+          "description": "Exact site from connection_status. Required for writes and when multiple sites are connected."
+        }
+      },
+      "required": [
+        "id",
+        "sha256",
+        "site"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "elementor_widgets",
+    "description": "List available Elementor widget names.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "site": {
+          "type": "string",
+          "description": "Exact site from connection_status. Required for writes and when multiple sites are connected."
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "snippet_list",
+    "description": "List managed CSS snippets and hashes.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "site": {
+          "type": "string",
+          "description": "Exact site from connection_status. Required for writes and when multiple sites are connected."
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "snippet_save",
+    "description": "Store or update an inactive site CSS snippet. Use current hash or new.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string"
+        },
+        "css": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string"
+        },
+        "site": {
+          "type": "string",
+          "description": "Exact site from connection_status. Required for writes and when multiple sites are connected."
+        }
+      },
+      "required": [
+        "slug",
+        "css",
+        "sha256",
+        "site"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "snippet_state",
+    "description": "Enable, disable or delete one CSS snippet.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string"
+        },
+        "action": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string"
+        },
+        "site": {
+          "type": "string",
+          "description": "Exact site from connection_status. Required for writes and when multiple sites are connected."
+        }
+      },
+      "required": [
+        "slug",
+        "action",
+        "sha256",
+        "site"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "search_online",
+    "description": "Search Wikimedia Commons images and license metadata. Check rights before use.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "string"
+        },
+        "limit": {
+          "type": "integer"
+        },
+        "site": {
+          "type": "string",
+          "description": "Exact site from connection_status. Required for writes and when multiple sites are connected."
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "import_image",
+    "description": "Import a Wikimedia Commons image by file title with source metadata.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "alt": {
+          "type": "string"
+        },
+        "site": {
+          "type": "string",
+          "description": "Exact site from connection_status. Required for writes and when multiple sites are connected."
+        }
+      },
+      "required": [
+        "title",
+        "site"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "rest_routes",
+    "description": "List core REST routes plus site administrator enabled plugin namespaces.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "site": {
+          "type": "string",
+          "description": "Exact site from connection_status. Required for writes and when multiple sites are connected."
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "extension_read",
+    "description": "GET an administrator-enabled plugin REST resource.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "route": {
+          "type": "string"
+        },
+        "params": {
+          "type": "object"
+        },
+        "site": {
+          "type": "string",
+          "description": "Exact site from connection_status. Required for writes and when multiple sites are connected."
+        }
+      },
+      "required": [
+        "route"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "extension_change",
+    "description": "Propose a change on an administrator-enabled REST namespace.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "route": {
+          "type": "string"
+        },
+        "method": {
+          "type": "string"
+        },
+        "params": {
+          "type": "object"
+        },
+        "site": {
+          "type": "string",
+          "description": "Exact site from connection_status. Required for writes and when multiple sites are connected."
+        }
+      },
+      "required": [
+        "route",
+        "method",
+        "site"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "maintenance",
+    "description": "Request one native operation: rewrite flush, transient clean, comment trash, comment approve, post trash, post restore, revision restore. Supply id for record operations.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "command": {
+          "type": "string"
+        },
+        "id": {
+          "type": "integer"
+        },
+        "site": {
+          "type": "string",
+          "description": "Exact site from connection_status. Required for writes and when multiple sites are connected."
+        }
+      },
+      "required": [
+        "command",
+        "site"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "fleet_status",
+    "description": "Check versions and management access of named sites.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "sites": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "maxItems": 8,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "sites"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "fleet_request",
+    "description": "Request per-site approvals for package_update, flush_cache or maintenance (rewrite flush or transient clean). Each site returns a separate ticket.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "operation": {
+          "type": "string"
+        },
+        "input": {
+          "type": "object"
+        },
+        "sites": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "maxItems": 8,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "sites",
+        "operation",
+        "input"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": true
+    }
+  }
+]

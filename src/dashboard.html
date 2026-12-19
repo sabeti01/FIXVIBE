@@ -1,0 +1,105 @@
+<!doctype html><html dir="rtl" lang="fa"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FIXVIBE</title>
+<style>body{background:#eef3fb;color:#142e51;font:16px/1.9 Tahoma,Arial;margin:0}main{max-width:620px;margin:6vh auto;padding:18px}header{background:#164fce;color:white;border-radius:22px 22px 0 0;padding:30px}b{font:900 25px Arial;letter-spacing:-1px}h1{font-size:24px;margin:19px 0 0}section{padding:26px;background:white;border-radius:0 0 22px 22px}input,button{box-sizing:border-box;font:inherit;border:1px solid #bbc9df;padding:10px 14px;border-radius:10px}input{width:100%;margin:5px 0 16px;direction:ltr}button{background:#164fce;color:white;cursor:pointer;border:none}#unlink{color:#93253a;background:#ffeef1}output{display:block;color:#193e79;margin-bottom:12px;overflow-wrap:anywhere}p{margin:8px 0}summary{cursor:pointer;color:#164fce}details{margin-top:20px}</style>
+<style>article{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 0;border-bottom:1px solid #dae3ef;flex-wrap:wrap}strong{overflow-wrap:anywhere}small{display:block;color:#546782}article button{background:#fff0f3;color:#972441;font-size:14px}#approve{background:#edf4ff;padding:18px;border-radius:12px}button:disabled{opacity:.55}button:focus-visible{outline:3px solid #eda323}</style>
+<style>
+main{max-width:860px}header{background:#113975}header span{float:left;direction:ltr;font-size:13px;border:1px solid #ffffff55;border-radius:20px;padding:3px 12px}
+article{align-items:center;gap:8px;padding:20px 0}article>div:first-child{flex:1;min-width:180px}article .probe{background:#edf4ff;color:#154cb7}
+.report{width:100%;background:#f5f8fc;border-radius:12px;padding:16px;box-sizing:border-box;font-size:14px;overflow-wrap:anywhere}
+.report[hidden]{display:none}.report p{border-bottom:1px solid #dfe7ef;padding:4px 0}.report small{unicode-bidi:plaintext}
+summary:focus-visible,a:focus-visible{outline:2px solid #164fce}button{min-height:44px}
+@media(max-width:520px){main{margin:0 auto;padding:10px}header,section{padding:18px}article>div:first-child{flex-basis:100%}h1{font-size:21px}}
+</style>
+<main><header><span>__VERSION__</span><b>FIXVIBE</b><h1>سایت‌های وردپرس من</h1><p>شناسهٔ حساب مقصد در این درگاه <bdi dir="ltr">__ACCOUNT__</bdi></p><p>برای دیدن دسترسی واقعی و آخرین عملیات، کنار دامنه «بررسی اتصال» را بزنید.</p></header>
+<section><output id="state" role="status">در حال بررسی…</output>
+<div id="approve" hidden><strong dir="ltr" id="domain"></strong><p>اگر شناسهٔ حساب بالا و دامنه درست‌اند، اتصال را تأیید کنید. اجازهٔ خواندن محتوا و پیشنهاد تغییر برای ۹۰ روز صادر می‌شود. اتصال قبلی همین سایت جایگزین می‌شود.</p><button id="accept">تأیید اتصال سایت</button> <button id="cancel">لغو</button></div>
+<div id="list"></div>
+<h2>افزودن سایت</h2><a href="/plugin.zip" download="FIXVIBE-__VERSION__.zip">دریافت افزونهٔ وردپرس FIXVIBE __VERSION__</a><p>پیش از تغییر سایت اصلی، اتصال را در یک محیط آزمایشی بررسی کنید. برای سایت متصل، افزونه را بدون غیرفعال‌سازی جایگزین کنید و در وردپرس از بخش کلیدها «فعال‌سازی مدیریت سایت» را بزنید. اتصال مجدد لازم نیست. برای سایت جدید، افزونه را فعال کنید و نشانی همین درگاه را یک بار در تنظیمات FIXVIBE ذخیره کنید. آدرس نصب را وارد کنید و در پیشخوان، «اتصال به ChatGPT» را بزنید.</p>
+<form id="start"><label>آدرس نصب وردپرس<input required type="url" id="home" placeholder="https://example.com"></label><button>رفتن به پیشخوان</button></form>
+<details><summary>اتصال دستی با کلید</summary><form id="pair"><label>آدرس MCP وردپرس<input required type="url" id="url" placeholder="https://example.com/wp-json/fixvibe/v1/mcp"></label><label>کلید خواندن یا نوشتن با تأیید<input type="password" id="secret" required autocomplete="off"></label><button>بررسی و اتصال</button></form></details>
+<small>برای ابطال کامل دسترسی، کلید را از پیشخوان وردپرس هم حذف کنید. پس از تمدید، کلید قبلی را لغو کنید.</small></section></main>
+<script>
+const $=id=>document.getElementById(id)
+const ticket=new URLSearchParams(location.hash.slice(1)).get('pair')
+if(location.hash)history.replaceState(null,'','/')
+const state=$('state')
+async function run(data){
+ const buttons=document.querySelectorAll('button')
+ buttons.forEach(b=>b.disabled=true)
+ state.textContent='در حال بررسی…'
+ try{
+ const r=await fetch('/setup',{method:'POST',headers:{'Content-Type':'application/json','X-Fixvibe':'setup'},body:JSON.stringify(data)})
+ if(!r.ok)throw Error()
+ const d=await r.json()
+ if(d.error){state.textContent=d.error;return}
+ $('list').replaceChildren()
+ state.textContent=d.notice||(d.connected?'تعداد اتصال‌های ثبت‌شده  '+d.sites.length.toLocaleString('fa-IR'):'هنوز سایتی متصل نیست.')
+ for(const s of d.sites){
+ const row=document.createElement('article'),label=document.createElement('div'),host=document.createElement('strong'),meta=document.createElement('small'),button=document.createElement('button')
+ host.dir='ltr';host.textContent=s.site
+ meta.textContent=({review:'ویرایش با تأیید',read:'فقط خواندن',legacy:'اتصال قبلی'})[s.mode]+(s.expires?' • اعتبار تا '+new Date(s.expires).toLocaleDateString('fa-IR'):'')
+ button.textContent='قطع اتصال';button.onclick=()=>{if(confirm('اتصال '+s.site+' حذف شود؟'))run({action:'disconnect',site:s.site})}
+ const probe=document.createElement('button'),report=document.createElement('div')
+ probe.className='probe';probe.textContent='بررسی اتصال';probe.setAttribute('aria-expanded','false')
+ report.hidden=true;report.className='report';report.setAttribute('role','status')
+ probe.onclick=async()=>{
+   if(!report.hidden){
+     report.hidden=true;probe.setAttribute('aria-expanded','false');probe.textContent='بررسی اتصال';return
+   }
+   probe.setAttribute('aria-expanded','true');probe.textContent='بازگشت'
+   probe.disabled=true;report.hidden=false;report.textContent='در حال استعلام از سایت…'
+   try{
+    const r=await fetch('/setup',{method:'POST',headers:{'Content-Type':'application/json','X-Fixvibe':'setup'},body:JSON.stringify({action:'inspect',site:s.site})})
+    if(!r.ok)throw Error()
+    const {health:h,log=[],error}=await r.json()
+    if(error){report.textContent=error;return}
+    if(!h||h.site!==s.site)throw Error()
+    report.replaceChildren()
+    const line=(t,tag='p')=>{const el=document.createElement(tag);el.textContent=t;report.append(el)}
+    line('درگاه فعال است · '+(h.wordpress?'وردپرس پاسخ داد':'وردپرس تأیید نشد')+' · '+(h.read?'خواندن مجاز':'خواندن تأیید نشد'))
+    line(({management_review:'مدیریت با تأیید',content_review:'محتوا با تأیید',disabled:'فقط خواندن'})[h.write]||'نوشتن بررسی نشد')
+    if(h.version)line('افزونه '+h.version+(h.upgrade?' · برای امکانات جدید به نسخهٔ ۳.۱ ارتقا دهید':''))
+    if(h.draft_direct)line('ساخت مستقیم پیش‌نویس روشن است')
+    line((h.host?'هاست پاسخ داد':'اتصال هاست تأیید نشد')+' · '+(h.recovery==='configured'?'بازیابی پیکربندی شده':'آمادگی بازیابی تأیید نشد'))
+    if(h.wp_error)line(h.wp_error.error)
+    if(h.host_error)line(h.host_error.error)
+    if(h.monitor?.enabled)line(h.monitor.stale?'دادهٔ پایش منقضی یا هنوز ثبت نشده است.':'پایش دوره‌ای فعال است و دادهٔ تازه دارد.')
+    line('عملیات اخیر و حجم پاسخ پیش از انتقال','strong')
+    if(!log.length)line('هنوز گزارشی ثبت نشده است.','small')
+    for(const entry of log)line([new Date(entry.at).toLocaleString('fa-IR'),entry.name,entry.status,entry.ms+' ms',entry.bytes+' B'].join(' · '),'small')
+    line('برای بازگشت یک تغییر از undo_patch و شناسهٔ تغییر استفاده کنید. بازگردانی نیز تأیید می‌خواهد.','small')
+   }catch{report.textContent='نتیجه دریافت نشد. حساب و شبکه را بررسی کنید.'}finally{probe.disabled=false}
+ }
+ label.append(host,meta);row.append(label,probe,button,report);$('list').append(row)
+ }
+ }catch{state.textContent='ارتباط برقرار نشد. ورود به حساب مالک را بررسی کنید.'}
+ finally{buttons.forEach(b=>b.disabled=false);$('secret').value=''}
+}
+$('start').onsubmit=e=>{
+ e.preventDefault()
+ let u
+ try{u=new URL($('home').value.trim())}catch{state.textContent='نشانی HTTPS نصب وردپرس را وارد کنید.';return}
+ if(u.protocol!=='https:'||u.port||u.username||u.password||u.search||u.hash){state.textContent='نشانی HTTPS نصب وردپرس را وارد کنید.';return}
+ try{sessionStorage.setItem('requested',JSON.stringify({origin:u.origin,path:u.pathname.replace(/[/]$/,''),until:Date.now()+600000}))}catch{}
+ u.pathname=u.pathname.replace(/[/]$/,'')+'/wp-admin/admin.php'
+ u.search='?page=fixvibe'
+ location.assign(u.href)
+}
+$('pair').onsubmit=e=>{e.preventDefault();run({action:'connect',url:$('url').value.trim(),key:$('secret').value.trim()})}
+if(ticket){
+ try{
+ const fields=/^FX2\.([a-zA-Z0-9_-]{1,2048})\.([a-f0-9]{32})\.([a-f0-9]{48})$/.exec(ticket)
+ if(!fields)throw Error()
+ const dest=new URL(atob(fields[1].replace(/-/g,'+').replace(/_/g,'/')))
+ if(dest.protocol!=='https:'||dest.username||dest.password||dest.port||dest.hash)throw Error()
+ const path=dest.search?dest.pathname.replace(/(?:index[.]php)?$/,'').replace(/[/]$/,''):dest.pathname.replace(/[/]wp-json[/]fixvibe[/]v1[/]pair$/,'')
+ let pending
+ try{pending=JSON.parse(sessionStorage.getItem('requested')||'null');sessionStorage.removeItem('requested')}catch{}
+ const accept=()=>{$('approve').hidden=true;run({action:'pair',ticket,origin:dest.origin})}
+ if(pending?.origin===dest.origin&&pending.path===path&&pending.until>Date.now())accept()
+ else{
+ $('domain').textContent=dest.origin+path;$('approve').hidden=false;state.textContent='دامنه را بررسی کنید.'
+ $('accept').onclick=accept;$('cancel').onclick=()=>location.replace('/')
+ }
+ }catch{state.textContent='مجوز معتبر نیست. از پیشخوان دوباره شروع کنید.'}
+}else run({action:'status'})
+</script></html>

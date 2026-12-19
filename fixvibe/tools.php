@@ -1,6 +1,12 @@
 <?php
 namespace Fixvibe;
 defined('ABSPATH') || exit;
+require_once __DIR__.'/operations.php';
+require_once __DIR__.'/integrations.php';
+require_once __DIR__.'/precision.php';
+function precision_tools(){
+    return catalog('management');
+}
 function catalog($mode){
     $set=[];
     $add=function($name,$description,$fields='',$write=false)use(&$set,$mode){
@@ -13,6 +19,7 @@ function catalog($mode){
         }
         $set[$name]=compact('name','description')+['inputSchema'=>['type'=>'object','properties'=>(object)$props,'required'=>$required,'additionalProperties'=>false],'annotations'=>['readOnlyHint'=>!$write]];
     };
+    if($mode==='management'){precision_catalog($add);return $set;}
     $add('site_info','Current site, active theme, versions and REST namespaces.');
     $add('rest_api','WordPress core content REST. Route like /wp/v2/posts or /wp/v2/pages/42. GET by default. Write keys support POST PUT PATCH DELETE. Use params for query/body.','route ?method ?params',$mode!=='read');
     $add('get_page_html','Rendered body of a published post or page.','id');
@@ -26,20 +33,23 @@ function catalog($mode){
     $add('load_skill','Read a workflow guide. Names: content, design, media. Write keys can use list or a saved site guide name.','name');
     $add('save_skill','Save a plain text site workflow after approval. Name in lowercase ASCII, numbers, underscores or dashes.','name content',true);
     $add('content_types','Show core and custom post types with their REST collection routes.');
-    $add('run_wp_cli','Native read-only equivalents only: core version, theme list, plugin list, post list, user count, option get blogname.','command');
+    $add('run_wp_cli','Native reads: core version, theme list, plugin list, post list, user count, option get blogname. Management adds theme status, plugin status, post-type list, taxonomy list, role list, cron event list, comment count, db size, option get permalink_structure, option get timezone_string.','command');
     if($mode!=='read'){
         $add('list_files','Active theme source paths. Optional substring filter.','?query');
         $add('read_file','Read a theme text file and its SHA256.','path');
         $add('search_files','Find literal text in active theme files.','query');
         $add('get_file_outline','Find declarations in a theme file.','path');
-        $add('write_file','Propose CSS or JS replacement. Use sha256 from read_file or new. Requires approval.','path sha256 content',true);
-        $add('edit_file','Propose a unique exact replacement in CSS or JS. Requires approval.','path sha256 before after',true);
-        $add('delete_file','Propose removal of a CSS or JS file. Requires approval.','path sha256',true);
+        $add('write_file','Propose CSS, JS, HTML, JSON or TXT. Use sha256 from read_file or new. Requires approval.','path sha256 content',true);
+        $add('edit_file','Propose one unique exact theme text replacement. Existing PHP goes through the WordPress editor. Requires approval.','path sha256 before after',true);
+        $add('delete_file','Propose removal of a non-PHP theme text file. Requires approval.','path sha256',true);
+        $add('activate_theme','Request activation of an installed theme by stylesheet slug.','slug',true);
+        $add('flush_cache','Request a WordPress object cache flush.','',true);
         $add('create_draft_theme','Stage replacement Additional CSS for active theme, not a full theme clone.','css',true);
         $add('get_preview_url','Administrator-only preview of staged CSS.');
         $add('publish_draft_theme','Submit staged Additional CSS for approval. Supply the entire staged css again.','css',true);
         $add('delete_draft_theme','Discard staged CSS.','',true);
     }
+    if($mode==='review')extra_catalog($add);
     return $set;
 }
 function checked($result){
@@ -49,14 +59,24 @@ function checked($result){
 function execute($name,$a,$kid){
     $key=get_option('fxv_keys')[$kid]??null;
     if(!owner($key)||$key['user']!==get_current_user_id()) throw new \Exception('Access revoked');
+    if(!operation_allowed($key,$name))throw new \Exception('Operation disabled for this key');
+    if(in_array($name,precision_names(),true)){
+        if(!in_array($name,['connector_status','approval_status'],true)&&!management($key))throw new \Exception('Enable site management first');
+        return precision($name,$a,$kid,$key);
+    }
+    if(in_array($name,extra_names(),true)){
+        if(!management($key))throw new \Exception('Enable site management first');
+        return operations($name,$a,$kid);
+    }
     $limit=max(1,min(100,$a['limit']??20));
     switch ($name){
         case 'site_info':
-            return ['url'=>home_url(),'title'=>get_bloginfo('name'),'wordpress'=>get_bloginfo('version'),'theme'=>get_stylesheet(),'mode'=>$key['mode'],'namespaces'=>rest_get_server()->get_namespaces(),'additional_css'=> $key['mode']==='read'?null:wp_get_custom_css()];
+            return ['url'=>home_url(),'title'=>get_bloginfo('name'),'wordpress'=>get_bloginfo('version'),'theme'=>get_stylesheet(),'mode'=>$key['mode'],'fixvibe'=>'3.1.0','access'=>management($key)?'management':(content_only($key)?'content':'local'),'namespaces'=>rest_get_server()->get_namespaces(),'additional_css'=> $key['mode']==='read'?null:wp_get_custom_css()];
         case 'rest_api':
             $method=strtoupper($a['method']??'GET');
             if(!in_array($method,['GET','POST','PUT','PATCH','DELETE'],true)||($key['mode']==='read'&&$method!=='GET')) throw new \Exception('Method disabled');
-            $custom=false;
+            $custom=management($key)&&preg_match('~^/wp/v2/(?:settings|themes(?:/[a-zA-Z0-9_-]+)?|plugins(?:/[a-zA-Z0-9_-]+(?:/[a-zA-Z0-9_-]+)?)?|global-styles/[0-9]+|(?:widgets|sidebars|menu-locations|block-patterns/patterns)(?:/[a-zA-Z0-9_-]+)?|(?:templates|template-parts)/[a-zA-Z0-9_-]+//[a-zA-Z0-9_-]+)$~D',$a['route']);
+            if($method!=='GET'&&$a['route']==='/wp/v2/plugins/fixvibe/fixvibe')throw new \Exception('Manage FIXVIBE in wp-admin');
             foreach(get_post_types(['show_in_rest'=>true,'_builtin'=>false],'objects') as $type){
                 if(!$type->public||($type->rest_namespace?:'wp/v2')!=='wp/v2'||$type->rest_controller_class!=='WP_REST_Posts_Controller')continue;
                 $base=$type->rest_base?:$type->name;
@@ -64,7 +84,7 @@ function execute($name,$a,$kid){
             }
             if(!$custom&&!preg_match('~^/wp/v2/(posts|pages|categories|tags|comments|media|search|types|taxonomies|statuses|blocks|templates|template-parts|navigation|menu-items|menus)(/[0-9]+(/revisions(/[0-9]+)?)?)?$~D',$a['route'])) throw new \Exception('Unsupported core route');
             $p=$a['params']??[];
-            foreach ($p as $k=>$v) if(str_starts_with($k,'_')||in_array($k,['rest_route','id'])) throw new \Exception('Reserved parameter');
+            foreach ($p as $k=>$v) if((str_starts_with($k,'_')&& !($method==='GET'&&$k==='_fields'))||in_array($k,['rest_route','id'])) throw new \Exception('Reserved parameter');
             $req=new \WP_REST_Request($method,$a['route']);
             if ($method==='GET') $req->set_query_params($p); else $req->set_body_params($p);
             $public=$key['mode']==='read';
@@ -115,7 +135,10 @@ function execute($name,$a,$kid){
         case 'check_approval_status':
             if(!preg_match('/^[a-f0-9]{24}$/D',$a['ticket']))throw new \Exception('Invalid ticket');
             $job=get_option('fxv_job_'.$a['ticket']);
-            return $job&&$job['key']===$kid&&$job['expires']>time()?($job['result']??'pending'):'unknown or expired';
+            if(!$job||$job['key']!==$kid||$job['expires']<=time())return 'unknown or expired';
+            if(isset($job['scope'])&&$job['scope']!==scope_digest($key))return ['status'=>'failed','error'=>'Permissions changed'];
+            if(!empty($job['management'])&&!management($key))return ['status'=>'failed','error'=>'Access revoked'];
+            return $job['result']??'pending';
         case 'content_types':
             $types=[];
             foreach(get_post_types(['show_in_rest'=>true],'objects') as $type){
@@ -135,6 +158,20 @@ function execute($name,$a,$kid){
             return ['content'=>'GET /wp/v2/types. POST /wp/v2/posts with title, content and status draft. Verify ID and preview before publishing.','design'=>'Read additional_css in site_info. Stage full CSS, review preview as administrator, then request publication with identical CSS.','media'=>'Use search_images first, upload original licensed image and set featured_media to returned ID.'][$a['name']]??'Choose content, design or media.';
         case 'run_wp_cli':
             require_once ABSPATH.'wp-admin/includes/plugin.php';
+            if(management($key)){
+                global $wpdb;
+                $result=match(trim($a['command'])){
+                    'theme status'=>['stylesheet'=>get_stylesheet(),'template'=>get_template()],
+                    'plugin status'=>array_map(fn($slug)=>['file'=>$slug,'active'=>is_plugin_active($slug),'version'=>get_plugins()[$slug]['Version']],array_keys(get_plugins())),
+                    'post-type list'=>array_values(get_post_types()),'taxonomy list'=>array_values(get_taxonomies()),
+                    'role list'=>wp_roles()->get_names(),'comment count'=>wp_count_comments(),
+                    'cron event list'=>array_map(fn($hooks)=>array_keys($hooks),_get_cron_array()),
+                    'db size'=>$wpdb->get_var($wpdb->prepare('SELECT SUM(data_length+index_length) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name LIKE %s',$wpdb->esc_like($wpdb->prefix).'%')),
+                    'option get permalink_structure'=>get_option('permalink_structure'),'option get timezone_string'=>get_option('timezone_string'),
+                    default=>null
+                };
+                if($result!==null)return $result;
+            }
             return match(trim($a['command'])){
                 'core version'=>get_bloginfo('version'),'theme list'=>array_keys(wp_get_themes()),'plugin list'=>array_keys(get_plugins()),
                 'post list'=>get_posts(['fields'=>'ids','numberposts'=>100,'post_status'=>'publish']),'user count'=>count_users()['total_users'],'option get blogname'=>get_bloginfo('name'),
@@ -156,7 +193,20 @@ function execute($name,$a,$kid){
                 delete_option('fxv_design');return $id;
             }
             return add_query_arg('fxv_preview',$d['token'],home_url('/'));
-        default:return theme_files($name,$a);
+        case 'activate_theme':
+            if(!management($key)||!current_user_can('switch_themes')||!preg_match('/^[a-zA-Z0-9_-]+$/D',$a['slug']))throw new \Exception('Theme switch denied');
+            $theme=wp_get_theme($a['slug']);
+            if(!$theme->exists()||$theme->errors()||!$theme->is_allowed()||is_wp_error(validate_theme_requirements($a['slug'])))throw new \Exception('Theme unavailable');
+            $old=get_stylesheet();
+            switch_theme($a['slug']);
+            if(get_stylesheet()!==$a['slug'])throw new \Exception('Switch failed');
+            return ['previous'=>$old,'active'=>get_stylesheet()];
+        case 'flush_cache':
+            if(!management($key)||is_multisite()||!current_user_can('manage_options'))throw new \Exception('Cache flush denied');
+            return ['flushed'=>wp_cache_flush()];
+        default:
+            if(!management($key)&&in_array($name,['edit_file','write_file','delete_file'],true)&&!preg_match('~(?:^|/)[\w-]+(?:\.min)?\.(js|css)$~D',$a['path']))throw new \Exception('Requires site management');
+            return theme_files($name,$a);
     }
 }
 add_action('template_redirect',function(){

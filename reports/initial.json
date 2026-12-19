@@ -1,0 +1,139 @@
+{
+  "version": "3.0",
+  "fixture": "scripted Miniflare + R2, mock WordPress, approval submission only; no model, human, WAN or browser; first-use includes tools once",
+  "codec": "o200k_base",
+  "rounds": 21,
+  "schema": 6171,
+  "tool_count": 61,
+  "worker_sha256": "cbdd5523c7f2ec20a2f064020af40b6337ca63e1fd56db19c52a696f93d245f4",
+  "tasks": [
+    {
+      "label": "status",
+      "success": 21,
+      "calls": 1,
+      "wp_calls": 0,
+      "cold_ms": 9.62,
+      "median_ms": 6.31,
+      "p95_ms": 7.88,
+      "warm_tokens": 64,
+      "first_use_tokens": 6235,
+      "rpc_payload_bytes": 255
+    },
+    {
+      "label": "source",
+      "success": 21,
+      "calls": 2,
+      "wp_calls": 2,
+      "cold_ms": 19.77,
+      "median_ms": 17.18,
+      "p95_ms": 19.87,
+      "warm_tokens": 4893,
+      "first_use_tokens": 11064,
+      "rpc_payload_bytes": 13474
+    },
+    {
+      "label": "css_request",
+      "success": 21,
+      "calls": 2,
+      "wp_calls": 2,
+      "cold_ms": 14.59,
+      "median_ms": 15.15,
+      "p95_ms": 18.34,
+      "warm_tokens": 4949,
+      "first_use_tokens": 11120,
+      "rpc_payload_bytes": 13619
+    },
+    {
+      "label": "elementor",
+      "success": 21,
+      "calls": 2,
+      "wp_calls": 2,
+      "cold_ms": 15.48,
+      "median_ms": 14.12,
+      "p95_ms": 18.26,
+      "warm_tokens": 2154,
+      "first_use_tokens": 8325,
+      "rpc_payload_bytes": 8293
+    },
+    {
+      "label": "draft",
+      "success": 21,
+      "calls": 1,
+      "wp_calls": 1,
+      "cold_ms": 7.49,
+      "median_ms": 5.93,
+      "p95_ms": 7.64,
+      "warm_tokens": 50,
+      "first_use_tokens": 6221,
+      "rpc_payload_bytes": 201
+    },
+    {
+      "label": "media",
+      "success": 21,
+      "calls": 1,
+      "wp_calls": 1,
+      "cold_ms": 6.86,
+      "median_ms": 5.97,
+      "p95_ms": 8.1,
+      "warm_tokens": 306,
+      "first_use_tokens": 6477,
+      "rpc_payload_bytes": 1109
+    },
+    {
+      "label": "diagnostics",
+      "success": 21,
+      "calls": 1,
+      "wp_calls": 1,
+      "cold_ms": 6.36,
+      "median_ms": 9.1,
+      "p95_ms": 12.23,
+      "warm_tokens": 4836,
+      "first_use_tokens": 11007,
+      "rpc_payload_bytes": 13338
+    },
+    {
+      "label": "fleet",
+      "success": 21,
+      "calls": 1,
+      "wp_calls": 2,
+      "cold_ms": 13.54,
+      "median_ms": 7.6,
+      "p95_ms": 11.76,
+      "warm_tokens": 99,
+      "first_use_tokens": 6270,
+      "rpc_payload_bytes": 372
+    },
+    {
+      "label": "selective_merge",
+      "unsupported": true
+    },
+    {
+      "label": "undo_only",
+      "unsupported": true
+    },
+    {
+      "label": "restore_file",
+      "success": 21,
+      "calls": 1,
+      "wp_calls": 1,
+      "cold_ms": 8.8,
+      "median_ms": 6.05,
+      "p95_ms": 8.02,
+      "warm_tokens": 121,
+      "first_use_tokens": 6292,
+      "rpc_payload_bytes": 321
+    },
+    {
+      "label": "read_page",
+      "success": 21,
+      "calls": 1,
+      "wp_calls": 1,
+      "cold_ms": 9.08,
+      "median_ms": 5.99,
+      "p95_ms": 7.04,
+      "warm_tokens": 51,
+      "first_use_tokens": 6222,
+      "rpc_payload_bytes": 179
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+assert_true(function_exists('pll_get_post_language'),'Polylang loaded');
+foreach(['en'=>'en_US','fr'=>'fr_FR'] as $slug=>$locale){
+ $lang=PLL()->model->add_language(['name'=>$slug,'slug'=>$slug,'locale'=>$locale,'flag'=>$slug==='en'?'us':'fr','rtl'=>false,'term_group'=>0]);
+ if(is_wp_error($lang))throw new Exception($lang->get_error_message());
+ $posts[$slug]=wp_insert_post(['post_type'=>'post','post_title'=>'Post '.$slug,'post_status'=>'publish']);
+ pll_set_post_language($posts[$slug],$slug);
+}
+$id=$posts['en'];
+$seo=callfx('seo_read',['id'=>$id]);
+assert_true($seo['lang']==='en','English');
+$t=callfx('translation_link',['id'=>$id,'sha256'=>$seo['sha256'],'input'=>$posts]);
+$r=review($t['pending_approval']);
+assert_true($r['status']==='applied'&&pll_get_post($id,'fr')===$posts['fr'],'translation link');
+assert_true(true,'done');

@@ -54,4 +54,3 @@
  el('#reviewtext').hidden=false;el('[name=title]').focus();
  };
 })();
-

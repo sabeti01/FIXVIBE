@@ -9,8 +9,8 @@ add_action('admin_menu',function(){
     $hook=add_menu_page('FIXVIBE','FIXVIBE','manage_options','fixvibe',__NAMESPACE__.'\panel','dashicons-rest-api',59);
     add_action("load-$hook",function(){
         nocache_headers();
-        wp_enqueue_style('fxv',plugins_url('panel.css',__FILE__),[],'2.1.0-beta.1');
-        wp_enqueue_script('fxv',plugins_url('panel.js',__FILE__),[],'2.1.0-beta.1',true);
+        wp_enqueue_style('fxv',plugins_url('panel.css',__FILE__),[],'3.1.0');
+        wp_enqueue_script('fxv',plugins_url('panel.js',__FILE__),[],'3.1.0',true);
     });
 });
 function decide($id,$action){
@@ -19,24 +19,30 @@ function decide($id,$action){
     if(!$job||isset($job['result'])||$job['expires']<=time())throw new \Exception('این درخواست دیگر فعال نیست.');
     $key=get_option('fxv_keys',[])[$job['key']]??null;
     if($action==='approve'&&(!$key||$key['user']!==get_current_user_id()||!owner($key)))throw new \Exception('فقط سازندهٔ کلید فعال می‌تواند تأیید کند.');
-    if(!add_option('fxv_lock_'.$id,time(),'',false))throw new \Exception('در حال بررسی');
+    $lock=lock_mutation();
     try{
-        $job=get_option($opt);
+        $job=raw_option($opt);
         if(!$job||isset($job['result']))throw new \Exception('قبلاً بررسی شده است.');
         $result=['status'=>'rejected'];
         if($action==='approve'){
             try{
+                $key=raw_option('fxv_keys')[$job['key']]??null;
+                if(($job['site']??null)!==site_identity()||!isset($job['request'],$job['scope']))throw new \Exception('این درخواست مربوط به نسخه یا نصب دیگری است. درخواست تازه‌ای ثبت کنید.');
+                if(!owner($key)||$key['user']!==get_current_user_id()||$job['expires']<=time()||(isset($job['scope'])&&scope_digest($key)!==$job['scope']))throw new \Exception('دسترسی یا مقصد تغییر کرده است.');
+                if(!empty($job['management'])&&!management($key))throw new \Exception('دسترسی مدیریت سایت لغو شده است.');
+                if(isset($job['precondition'])&&precondition($job['tool'],$job['args'],$job['key'])!==$job['precondition'])throw new \Exception('تغییر هم‌زمان در داده شناسایی شد.');
                 if(isset($job['theme'])&&$job['theme']!==get_stylesheet())throw new \Exception('قالب فعال تغییر کرده است.');
+                if(!claim_option('fxv_lock_'.$id,time()))throw new \Exception('اجرای قبلی را پیش از هر تلاش مجدد بررسی کنید.');
                 $result=['status'=>'applied','data'=>execute($job['tool'],$job['args'],$job['key'])];
             }
             catch(\Throwable $error){$result=['status'=>'failed','error'=>$error->getMessage()];}
         }
-        unset($job['args']);
+        unset($job['args'],$job['review']);
         $job['result']=$result;
         update_option($opt,$job,false);
         log_event(wp_get_current_user()->user_login,$job['tool'].' • '.$result['status']);
         return $result['error']??($action==='approve'?'درخواست اجرا شد.':'درخواست رد شد.');
-    }finally{delete_option('fxv_lock_'.$id);}
+    }finally{unlock_mutation($lock);}
 }
 function action_form($op,$id=''){
     echo '<form method="post" autocomplete="off">';
@@ -64,9 +70,54 @@ function panel(){
                 if(!update_option('fxv_keys',$keys,false))throw new \Exception('ذخیره نشد.');
                 $token="fxv_{$id}_{$secret}";
                 log_event($label,'ساخت کلید');
+            }elseif($op==='gateway'&&is_ssl()&&!defined('FIXVIBE_GATEWAY')){
+                $origin=rtrim(trim(wp_unslash($_POST['gateway']??'')),'/');
+                if($origin!==''&&!preg_match('~^https://([a-z0-9-]+\.)+[a-z]{2,}$~D',$origin))throw new \Exception('نشانی HTTPS درگاه معتبر نیست.');
+                update_option('fxv_gateway',$origin,false);
+                $notice='نشانی درگاه ذخیره شد.';
+            }elseif($op==='namespaces'&&is_ssl()){
+                $ns=array_filter(array_map('trim',explode(',',sanitize_text_field(wp_unslash($_POST['namespaces']??'')))));
+                foreach($ns as $v)if(!preg_match('~^[a-z0-9_-]+/v[0-9]+$~D',$v)||in_array(explode('/',$v)[0],['wp','fixvibe','wpvibe'],true))throw new \Exception('مسیر مجاز نیست.');
+                update_option('fxv_namespaces',implode(',',array_unique($ns)),false);
+                $notice='مسیرهای افزونه ذخیره شدند.';
+            }elseif($op==='policy'){
+                $entry=$keys[$id]??null;
+                if(!is_ssl()||!owner($entry)||!management($entry)||$entry['user']!==get_current_user_id())throw new \Exception('مدیریت این کلید مجاز نیست.');
+                $available=array_diff(array_keys(managed_catalog()),['connector_status','approval_status','check_approval_status','site_info']);
+                $enabled=$_POST['enabled']??[];
+                if(!is_array($enabled)||array_diff($enabled,$available))throw new \Exception('فهرست مجوز معتبر نیست.');
+                $keys[$id]['enabled']=array_values(array_intersect($available,$enabled));
+                $keys[$id]['quick']=false;
+                $keys[$id]['epoch']=bin2hex(random_bytes(10));
+                if(!update_option('fxv_keys',$keys,false))throw new \Exception('ذخیره نشد.');
+                log_event($entry['name'],'تغییر فهرست مجوزها');
+                $notice='مجوزها ذخیره شدند. درخواست‌های قبلی و ساخت مستقیم پیش‌نویس از اعتبار افتادند.';
+            }elseif(in_array($op,['fast','slow'],true)){
+                $entry=$keys[$id]??null;
+                if(!is_ssl()||!owner($entry)||!management($entry)||$entry['user']!==get_current_user_id())throw new \Exception('کلید معتبر نیست.');
+                $keys[$id]['quick']=$op==='fast';
+                update_option('fxv_keys',$keys,false);
+                $notice='تنظیم پیش‌نویس به‌روز شد.';
+            }elseif(in_array($op,['expand','restrict'],true)){
+                $entry=$keys[$id]??null;
+                if(!is_ssl()||!owner($entry)||empty($entry['product'])||$entry['mode']!=='review'||$entry['user']!==get_current_user_id())throw new \Exception('کلید معتبر نیست.');
+                $keys[$id]['management']=$op==='expand';
+                $keys[$id]['epoch']=bin2hex(random_bytes(10));
+                $keys[$id]['quick']=false;
+                if(!update_option('fxv_keys',$keys,false))throw new \Exception('ذخیره نشد.');
+                $notice=$op==='expand'?'مدیریت سایت با تأیید شما فعال شد.':'دسترسی به محتوا محدود شد.';
+                log_event($entry['name'],$notice);
             }elseif($op==='revoke'&&isset($keys[$id])){
                 log_event($keys[$id]['name'],'لغو کلید');
                 unset($keys[$id]);update_option('fxv_keys',$keys,false);$notice='کلید لغو شد.';
+            }elseif($op==='reverse'&&is_ssl()&&preg_match('/^[a-f0-9]{24}$/D',$id)){
+                $point=get_option('fxv_change_'.$id);
+                $kid=$point['key']??'';
+                $entry=$keys[$kid]??null;
+                if(!owner($entry)||!management($entry)||$entry['user']!==get_current_user_id())throw new \Exception('مجوز بازگردانی فعال نیست.');
+                reverse_args($id,$kid);
+                submit_write('undo_patch',['change_id'=>$id],$kid,$entry,'undo.'.$id,true);
+                $notice='درخواست بازگردانی را در بخش تأیید تغییرات بررسی کنید. نسخهٔ کنونی هنوز تغییر نکرده است.';
             }elseif(in_array($op,['approve','reject'],true)&&preg_match('/^[a-f0-9]{24}$/D',$id)) $notice=decide($id,$op);
         }catch(\Throwable $e){$notice=$e->getMessage();}
     }
@@ -80,8 +131,14 @@ function panel(){
     <div id="fxv" dir="rtl" lang="fa">
     <header><b dir="ltr"><i></i> FIXVIBE</b><span dir="ltr"><?=esc_html(wp_parse_url(home_url(),PHP_URL_HOST))?></span></header>
     <?php if($notice):?><p class="note" role="status"><?=esc_html($notice)?></p><?php endif;?>
+    <?php if(!defined('FIXVIBE_GATEWAY')&&is_ssl()):?>
+    <details <?=gateway()?'':'open'?>><summary>تنظیم درگاه خصوصی FIXVIBE</summary>
+    <?php action_form('gateway');?>
+    <p>نشانی سرور خصوصی خودتان را بدون مسیر وارد کنید. این درگاه مجوز اتصال سایت را دریافت می‌کند.</p>
+    <input type="url" name="gateway" dir="ltr" value="<?=esc_attr(gateway())?>" placeholder="https://gateway.example.org"><button>ذخیره درگاه</button></form></details>
+    <?php endif;?>
     <?php if($draft):?><p class="note">پیش‌نویس ذخیره شد. <a href="<?=esc_url(get_edit_post_link($draft))?>">باز کردن ویرایشگر</a></p><?php endif;?><section class="band">
-    <div><h1>اتصال به ChatGPT</h1><p>سایتت را به حساب خودت وصل کن. تغییر نوشته‌ها و برگه‌ها با تأیید تو انجام می‌شود.</p>
+    <div><h1>اتصال به ChatGPT</h1><p>برای اتصال ابری، درگاه خصوصی خودت را تنظیم کن و دامنه را در پنل تأیید کن. برای اتصال مستقیم به ابزارهای MCP از «کلید برای سایر دستیارها» استفاده کن.</p>
     <?php if(is_ssl()): connect_button();?><button type="button" id="newkey" aria-expanded="false" aria-controls="maker">کلید برای سایر دستیارها</button><?php else:?><strong>ابتدا HTTPS را در سایت فعال کن.</strong><?php endif;?></div>
     <svg viewBox="0 0 310 140" aria-hidden="true"><g fill="none" stroke="#a8f3d9" stroke-width="2"><?php for($i=0;$i<9;$i++):?><path d="M37 70 C105 <?= -85+$i*24 ?> 199 <?= 222-$i*22 ?> 273 70" opacity="<?=0.33+$i*.08?>"/><?php endfor;?></g><g fill="#fff"><circle cx="37" cy="70" r="28"/><circle cx="273" cy="70" r="28"/></g><text x="37" y="81" font-family="Georgia" font-size="32" fill="#164fce" text-anchor="middle">W</text><path d="M273 51Q274 69 291 70Q274 71 273 89Q272 71 255 70Q272 69 273 51" fill="#164fce"/></svg>
     </section>
@@ -108,21 +165,51 @@ bearer_token_env_var = "<?=esc_html($env)?>"</pre>
     <nav><button data-show="keys" aria-pressed="true">کلیدها (<?=count($active)?>)</button><button data-show="requests" aria-pressed="false">تأیید تغییرات (<?=count($pending)?>)</button><button data-show="events" aria-pressed="false">فعالیت‌ها</button><button data-show="backups" aria-pressed="false">نسخه‌های فایل</button></nav>
     <section id="keys" class="view">
     <?php if(!$keys):?><p>هنوز اتصالی ثبت نشده است.</p><?php endif;
-    foreach($keys as $id=>$item):?>
+    action_form('namespaces'); ?>
+    <details><summary>دسترسی به REST افزونه‌ها</summary>
+    <p>فقط مسیرهای مورد اعتماد را با ویرگول جدا کنید. این دسترسی برای همهٔ کلیدهای مدیریت سایت است. خواندن داده‌ها مستقیم و تغییرات با تأیید مدیر انجام می‌شود.</p>
+    <input dir="ltr" name="namespaces" value="<?=esc_attr(get_option('fxv_namespaces',''))?>" placeholder="example/v1"><button>ذخیره مسیرها</button></details></form>
+    <?php foreach($keys as $id=>$item):?>
+    <?php if(management($item)&&owner($item)&&$item['user']===get_current_user_id()):?>
+    <details><summary>مجوز عملیات · <?=esc_html($item['name'])?></summary>
+    <p>فقط ابزارهای انتخاب‌شده برای این کلید فعال می‌مانند. ابزارهای عمومی REST و Abilities ممکن است به چند نوع داده دسترسی داشته باشند. برای محدود کردن دسترسی، این مسیرها را هم بررسی کنید. تغییر فهرست، تأییدهای معلق و ساخت مستقیم پیش‌نویس را غیرفعال می‌کند.</p>
+    <?php action_form('policy',$id);
+    foreach(managed_catalog() as $opname=>$spec):
+        if(in_array($opname,['connector_status','approval_status','check_approval_status','site_info'],true))continue;?>
+        <label style="display:block"><input type="checkbox" name="enabled[]" value="<?=esc_attr($opname)?>" <?php \checked(operation_allowed($item,$opname));?>>
+        <code dir="ltr"><?=esc_html($opname)?></code> · <?=$spec['annotations']['readOnlyHint']?'خواندن':'با تأیید تغییر'?></label>
+    <?php endforeach;?><button>ذخیره مجوزهای این کلید</button></form></details>
+    <?php action_form(!empty($item['quick'])?'slow':'fast',$id);?><button><?=empty($item['quick'])?'اجازهٔ ساخت مستقیم پیش‌نویس جدید':'تأیید دستی پیش‌نویس جدید'?> · <?=esc_html($item['name'])?></button></form>
+    <?php endif;?>
+    <?php if(!empty($item['product'])&&owner($item)&&$item['user']===get_current_user_id()&&$item['mode']==='review'):?>
+    <div><strong><?=esc_html($item['name'])?> · <?=management($item)?'مدیریت سایت':'فقط محتوا'?></strong>
+    <p>با فعال‌سازی، دستیار به فایل‌های قالب و تنظیمات سایت دسترسی خواندن دارد. فایل‌ها ممکن است اطلاعات حساس داشته باشند. تغییرات فایل، افزونه‌ها، تنظیمات و محتوا پس از بررسی و تأیید شما اجرا می‌شوند.</p>
+    <?php action_form(management($item)?'restrict':'expand',$id);?><button><?=management($item)?'محدود کردن به محتوا':'فعال‌سازی مدیریت سایت'?></button></form></div>
+    <?php endif;?>
     <div class="row"><strong><?=esc_html($item['name'])?></strong><span><?=$modes[$item['mode']]?></span><span><?=owner($item)?'فعال تا '.esc_html(wp_date('Y/m/d',$item['until'])):'غیرفعال'?></span><?php action_form('revoke',$id);?><button class="danger">لغو دسترسی</button></form></div>
     <?php endforeach;?></section>
     <section id="requests" class="view" hidden>
     <?php if(!$pending)echo '<p>درخواستی برای بررسی وجود ندارد.</p>';
     foreach($pending as $id=>$j):?>
     <article><strong><?=esc_html(($keys[$j['key']]['name']??'لغوشده').' / '.$j['tool'].' '.($j['theme']??''))?></strong>
-    <pre dir="ltr"><?=esc_html(wp_json_encode($j['args'],JSON_UNESCAPED_UNICODE|JSON_PRETTY_PRINT|JSON_UNESCAPED_SLASHES))?></pre>
+    <pre dir="ltr"><?=esc_html(wp_json_encode($j['review']??$j['args'],JSON_UNESCAPED_UNICODE|JSON_PRETTY_PRINT|JSON_UNESCAPED_SLASHES))?></pre>
     <p>فقط درخواست‌هایی را اجرا کن که محتوا و اثرشان را بررسی کرده‌ای. کد جاوااسکریپت می‌تواند در مرورگر بازدیدکننده اجرا شود.</p>
     <?php action_form('approve',$id);?><button>تأیید و اجرا</button></form> <?php action_form('reject',$id);?><button class="danger">رد درخواست</button></form></article>
     <?php endforeach;?></section>
     <section id="events" class="view" hidden><?php $events=get_option('fxv_events',[]);if(!$events)echo '<p>هنوز فعالیتی ثبت نشده است.</p>';foreach($events as [$time,$label,$event]):?><div class="row"><b><?=esc_html($label)?></b><span><?=esc_html($event)?></span><time dir="ltr"><?=esc_html(wp_date('Y/m/d H:i',$time))?></time></div><?php endforeach;?></section>
-    <section id="backups" class="view" hidden><p>پنج نسخهٔ آخر فایل‌های تغییرکردهٔ قالب در اینجا نگهداری می‌شوند.</p>
+    <section id="backups" class="view" hidden><h3>بازگردانی تغییر انتخابی</h3>
+    <p>تا هفت روز می‌توانید برای بازگردانی همان قطعه درخواست بدهید. در صورت تعارض، فایل فعلی حفظ می‌شود.</p>
+    <?php global $wpdb;
+    $changes=$wpdb->get_col($wpdb->prepare("SELECT option_name FROM $wpdb->options WHERE option_name LIKE %s ORDER BY option_id DESC LIMIT 25",$wpdb->esc_like('fxv_change_').'%'));
+    foreach($changes as $change):
+        $id=substr($change,11);$point=get_option($change);
+        $key=$keys[$point['key']??'']??null;
+        if(!is_ssl()||!owner($key)||!management($key)||$key['user']!==get_current_user_id()||empty($point['applied'])||$point['site']!==site_identity()||$point['theme']!==get_stylesheet()||$point['expires']<=time())continue;?>
+        <details><summary dir="ltr"><?=esc_html($point['reverse']['path'].' · '.$id)?></summary>
+        <pre dir="ltr"><?=esc_html(wp_json_encode($point['reverse'],JSON_PRETTY_PRINT|JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES))?></pre>
+        <?php action_form('reverse',$id);?><button>درخواست بازگردانی این قطعه</button></form></details>
+    <?php endforeach;?>
+    <h3>نسخه‌های کامل فایل‌ها</h3><p>پنج نسخهٔ آخر فایل‌های تغییرکرده در اینجا نگهداری می‌شوند.</p>
     <?php foreach(get_option('fxv_backups',[]) as [$theme,$path,$time,$data]):?><details><summary><?=esc_html($theme.'/'.$path.' — '.wp_date('Y/m/d H:i',$time))?></summary><pre dir="ltr"><?=esc_html(base64_decode($data))?></pre></details><?php endforeach;?></section>
     </div><?php
 }
-
-

@@ -1,0 +1,767 @@
+const enc=new TextEncoder()
+const b64=a=>btoa(String.fromCharCode(...new Uint8Array(a)))
+const un=s=>Uint8Array.from(atob(s),x=>x.charCodeAt(0))
+async function vault(env,user,data){
+ const key=await crypto.subtle.importKey('raw',un(env.FXV_SECRET),'AES-GCM',false,['encrypt','decrypt'])
+ const opt={name:'AES-GCM',additionalData:enc.encode(user),iv:data.iv?un(data.iv):crypto.getRandomValues(new Uint8Array(12))}
+ if(data.iv)return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt(opt,key,un(data.box))))
+ return {iv:b64(opt.iv),box:b64(await crypto.subtle.encrypt(opt,key,enc.encode(JSON.stringify(data))))}
+}
+async function wp(c,name,args={}){
+ const res=await fetch(c.url,{method:'POST',redirect:'manual',signal:AbortSignal.timeout(25000),headers:{Authorization:'Bearer '+c.key,'Content-Type':'application/json',Accept:'application/json, text/event-stream'},body:JSON.stringify({jsonrpc:'2.0',id:1,method:'tools/call',params:{name,arguments:args}})})
+ if(!res.ok)throw Error('HTTP '+res.status)
+ const data=await res.json()
+ if(data.error?.code===-32602)return msg('در وردپرس نسخه ۳ را نصب و از بخش کلیدها مدیریت سایت را فعال کنید. نام و پارامترهای ابزار را نیز بررسی کنید.',true)
+ if(!data.result?.content?.[0]?.text)throw Error('Check tool permissions')
+ return data.result
+}
+const tool=(name,description,props={},required=[],write=false)=>({name,description,inputSchema:{type:'object',properties:Object.fromEntries(Object.entries(props).map(([k,v])=>[k,{type:v}])),required,additionalProperties:false},annotations:{readOnlyHint:!write,destructiveHint:write,openWorldHint:true}})
+const tools=[
+ tool('connection_status','List configured WordPress sites. Use the exact site identifier for all calls. Use site_info to verify live access.'),
+ tool('site_info','Read live WordPress site title, URL, theme and version.'),
+ tool('read_content','GET a supported WordPress core collection or record, including plugins, settings, widgets, menus, themes and global styles with management access. Route example /wp/v2/posts or /wp/v2/pages/42. params is an optional object.',{route:'string',params:'object'},['route']),
+ tool('change_content','Request creation or update of a WordPress post or page. POST to /wp/v2/posts or /wp/v2/pages/42. Default to draft for new content. Confirm target and publication with user. New drafts can be direct if enabled. A ticket is pending, not published.',{route:'string',params:'object'},['route','params'],true),
+ tool('check_approval_status','Check a WordPress approval ticket.',{ticket:'string'},['ticket']),
+ tool('audit_page','Inspect a public page or post.',{id:'integer'},['id']),
+ tool('search_images','Find images in the site media library.',{query:'string'},['query'])
+]
+for(const spec of [
+ [
+  "get_page_html",
+  "Rendered body of a published post or page.",
+  {
+   "id": "integer"
+  },
+  [
+   "id"
+  ],
+  false
+ ],
+ [
+  "upload_media",
+  "Upload a base64 encoded JPEG, PNG, GIF or WebP to the media library.",
+  {
+   "filename": "string",
+   "base64": "string",
+   "alt": "string"
+  },
+  [
+   "filename",
+   "base64"
+  ],
+  true
+ ],
+ [
+  "discover_abilities",
+  "List registered WordPress abilities.",
+  {},
+  [],
+  false
+ ],
+ [
+  "get_ability_info",
+  "Get input schema for a registered ability.",
+  {
+   "name": "string"
+  },
+  [
+   "name"
+  ],
+  false
+ ],
+ [
+  "run_ability",
+  "Request local approval for a WordPress ability with object input.",
+  {
+   "name": "string",
+   "input": "object"
+  },
+  [
+   "name"
+  ],
+  true
+ ],
+ [
+  "load_skill",
+  "Read a workflow guide. Names: content, design, media. Write keys can use list or a saved site guide name.",
+  {
+   "name": "string"
+  },
+  [
+   "name"
+  ],
+  false
+ ],
+ [
+  "save_skill",
+  "Save a plain text site workflow after approval. Name in lowercase ASCII, numbers, underscores or dashes.",
+  {
+   "name": "string",
+   "content": "string"
+  },
+  [
+   "name",
+   "content"
+  ],
+  true
+ ],
+ [
+  "content_types",
+  "Show core and custom post types with their REST collection routes.",
+  {},
+  [],
+  false
+ ],
+ [
+  "run_wp_cli",
+  "Native read-only equivalents only: core version, theme list, plugin list, post list, user count, option get blogname.",
+  {
+   "command": "string"
+  },
+  [
+   "command"
+  ],
+  false
+ ],
+ [
+  "list_files",
+  "Active theme source paths. Optional substring filter.",
+  {
+   "query": "string"
+  },
+  [],
+  false
+ ],
+ [
+  "read_file",
+  "Read a theme text file and its SHA256.",
+  {
+   "path": "string"
+  },
+  [
+   "path"
+  ],
+  false
+ ],
+ [
+  "search_files",
+  "Find literal text in active theme files.",
+  {
+   "query": "string"
+  },
+  [
+   "query"
+  ],
+  false
+ ],
+ [
+  "get_file_outline",
+  "Find declarations in a theme file.",
+  {
+   "path": "string"
+  },
+  [
+   "path"
+  ],
+  false
+ ],
+ [
+  "write_file",
+  "Propose CSS, JS, HTML, JSON or TXT. Use sha256 from read_file or new. Requires approval.",
+  {
+   "path": "string",
+   "sha256": "string",
+   "content": "string"
+  },
+  [
+   "path",
+   "sha256",
+   "content"
+  ],
+  true
+ ],
+ [
+  "edit_file",
+  "Propose one unique exact theme text replacement. Existing PHP goes through the WordPress editor. Requires approval.",
+  {
+   "path": "string",
+   "sha256": "string",
+   "before": "string",
+   "after": "string"
+  },
+  [
+   "path",
+   "sha256",
+   "before",
+   "after"
+  ],
+  true
+ ],
+ [
+  "delete_file",
+  "Propose removal of a non-PHP theme text file. Requires approval.",
+  {
+   "path": "string",
+   "sha256": "string"
+  },
+  [
+   "path",
+   "sha256"
+  ],
+  true
+ ],
+ [
+  "activate_theme",
+  "Request activation of an installed theme by stylesheet slug.",
+  {
+   "slug": "string"
+  },
+  [
+   "slug"
+  ],
+  true
+ ],
+ [
+  "flush_cache",
+  "Request a WordPress object cache flush.",
+  {},
+  [],
+  true
+ ],
+ [
+  "create_draft_theme",
+  "Stage replacement Additional CSS for active theme, not a full theme clone.",
+  {
+   "css": "string"
+  },
+  [
+   "css"
+  ],
+  true
+ ],
+ [
+  "get_preview_url",
+  "Administrator-only preview of staged CSS.",
+  {},
+  [],
+  false
+ ],
+ [
+  "publish_draft_theme",
+  "Submit staged Additional CSS for approval. Supply the entire staged css again.",
+  {
+   "css": "string"
+  },
+  [
+   "css"
+  ],
+  true
+ ],
+ [
+  "delete_draft_theme",
+  "Discard staged CSS.",
+  {},
+  [],
+  true
+ ],
+ [
+  "rest_api",
+  "Request an approved POST, PUT, PATCH or DELETE on supported WordPress core routes including content, plugins, settings, widgets, navigation and global styles. Use read_content for GET. A ticket is not a completed change.",
+  {
+   "route": "string",
+   "method": "string",
+   "params": "object"
+  },
+  [
+   "route",
+   "method"
+  ],
+  true
+ ]
+])tools.push(tool(...spec))
+for(const spec of [
+ [
+  "clone_theme",
+  "Copy active stylesheet directory and theme settings to an isolated installed theme. Single site only.",
+  {},
+  [],
+  true
+ ],
+ [
+  "create_classic_theme",
+  "Create a minimal classic theme as an inactive draft.",
+  {
+   "title": "string"
+  },
+  [
+   "title"
+  ],
+  true
+ ],
+ [
+  "theme_status",
+  "Read live and draft version hashes, Customizer URL and rollback target.",
+  {},
+  [],
+  false
+ ],
+ [
+  "draft_list",
+  "List text files for the exact draft slug.",
+  {
+   "slug": "string",
+   "query": "string"
+  },
+  [
+   "slug"
+  ],
+  false
+ ],
+ [
+  "draft_read",
+  "Read an isolated draft file with hash.",
+  {
+   "slug": "string",
+   "path": "string"
+  },
+  [
+   "slug",
+   "path"
+  ],
+  false
+ ],
+ [
+  "draft_write",
+  "Create or replace non-PHP draft text. Use new or current hash.",
+  {
+   "slug": "string",
+   "path": "string",
+   "sha256": "string",
+   "content": "string"
+  },
+  [
+   "slug",
+   "path",
+   "sha256",
+   "content"
+  ],
+  true
+ ],
+ [
+  "draft_edit",
+  "Replace one exact match in a non-PHP draft text file.",
+  {
+   "slug": "string",
+   "path": "string",
+   "sha256": "string",
+   "before": "string",
+   "after": "string"
+  },
+  [
+   "slug",
+   "path",
+   "sha256",
+   "before",
+   "after"
+  ],
+  true
+ ],
+ [
+  "draft_delete",
+  "Delete a non-PHP draft text file.",
+  {
+   "slug": "string",
+   "path": "string",
+   "sha256": "string"
+  },
+  [
+   "slug",
+   "path",
+   "sha256"
+  ],
+  true
+ ],
+ [
+  "publish_theme",
+  "Switch to the reviewed draft slug and version. Retains previous theme.",
+  {
+   "slug": "string",
+   "version": "string"
+  },
+  [
+   "slug",
+   "version"
+  ],
+  true
+ ],
+ [
+  "restore_theme",
+  "Switch back to previous slug using current live version.",
+  {
+   "slug": "string",
+   "version": "string"
+  },
+  [
+   "slug",
+   "version"
+  ],
+  true
+ ],
+ [
+  "discard_theme",
+  "Remove an unpublished FIXVIBE draft by slug and version.",
+  {
+   "slug": "string",
+   "version": "string"
+  },
+  [
+   "slug",
+   "version"
+  ],
+  true
+ ],
+ [
+  "list_backups",
+  "List saved file versions for the active theme.",
+  {},
+  [],
+  false
+ ],
+ [
+  "restore_file",
+  "Restore a backed up non-PHP file. Supply backup digest and current hash or new.",
+  {
+   "path": "string",
+   "backup": "string",
+   "sha256": "string"
+  },
+  [
+   "path",
+   "backup",
+   "sha256"
+  ],
+  true
+ ],
+ [
+  "package_update",
+  "Update an installed plugin or theme to the release offered by WordPress. Use kind plugin or theme and installed plugin filename or stylesheet slug.",
+  {
+   "kind": "string",
+   "slug": "string"
+  },
+  [
+   "kind",
+   "slug"
+  ],
+  true
+ ],
+ [
+  "install_theme",
+  "Install a theme from WordPress.org by slug without activating.",
+  {
+   "slug": "string"
+  },
+  [
+   "slug"
+  ],
+  true
+ ],
+ [
+  "elementor_read",
+  "Read an Elementor document and its content hash.",
+  {
+   "id": "integer"
+  },
+  [
+   "id"
+  ],
+  false
+ ],
+ [
+  "elementor_edit",
+  "Update settings of one Elementor element by element ID. Supply JSON object input.",
+  {
+   "id": "integer",
+   "element": "string",
+   "sha256": "string",
+   "input": "object"
+  },
+  [
+   "id",
+   "element",
+   "sha256",
+   "input"
+  ],
+  true
+ ],
+ [
+  "elementor_layout",
+  "Replace an existing Elementor layout using input.elements and a current document hash.",
+  {
+   "id": "integer",
+   "sha256": "string",
+   "input": "object"
+  },
+  [
+   "id",
+   "sha256",
+   "input"
+  ],
+  true
+ ],
+ [
+  "elementor_restore",
+  "Restore the last FIXVIBE Elementor layout backup, checking current document digest.",
+  {
+   "id": "integer",
+   "sha256": "string"
+  },
+  [
+   "id",
+   "sha256"
+  ],
+  true
+ ],
+ [
+  "elementor_widgets",
+  "List available Elementor widget names.",
+  {},
+  [],
+  false
+ ],
+ [
+  "snippet_list",
+  "List managed CSS snippets and hashes.",
+  {},
+  [],
+  false
+ ],
+ [
+  "snippet_save",
+  "Store or update an inactive site CSS snippet. Use current hash or new.",
+  {
+   "slug": "string",
+   "css": "string",
+   "sha256": "string"
+  },
+  [
+   "slug",
+   "css",
+   "sha256"
+  ],
+  true
+ ],
+ [
+  "snippet_state",
+  "Enable, disable or delete one CSS snippet.",
+  {
+   "slug": "string",
+   "action": "string",
+   "sha256": "string"
+  },
+  [
+   "slug",
+   "action",
+   "sha256"
+  ],
+  true
+ ],
+ [
+  "search_online",
+  "Search Wikimedia Commons images and license metadata. Check rights before use.",
+  {
+   "query": "string",
+   "limit": "integer"
+  },
+  [
+   "query"
+  ],
+  false
+ ],
+ [
+  "import_image",
+  "Import a Wikimedia Commons image by file title with source metadata.",
+  {
+   "title": "string",
+   "alt": "string"
+  },
+  [
+   "title"
+  ],
+  true
+ ],
+ [
+  "rest_routes",
+  "List core REST routes plus site administrator enabled plugin namespaces.",
+  {},
+  [],
+  false
+ ],
+ [
+  "extension_read",
+  "GET an administrator-enabled plugin REST resource.",
+  {
+   "route": "string",
+   "params": "object"
+  },
+  [
+   "route"
+  ],
+  false
+ ],
+ [
+  "extension_change",
+  "Propose a change on an administrator-enabled REST namespace.",
+  {
+   "route": "string",
+   "method": "string",
+   "params": "object"
+  },
+  [
+   "route",
+   "method"
+  ],
+  true
+ ],
+ [
+  "maintenance",
+  "Request one native operation: rewrite flush, transient clean, comment trash, comment approve, post trash, post restore, revision restore. Supply id for record operations.",
+  {
+   "command": "string",
+   "id": "integer"
+  },
+  [
+   "command"
+  ],
+  true
+ ]
+])tools.push(tool(...spec))
+for(const t of tools)if(t.name!=='connection_status'){
+ t.inputSchema.properties.site={type:'string',description:'Exact site from connection_status. Required for writes and when multiple sites are connected.'}
+ if(!t.annotations.readOnlyHint)t.inputSchema.required.push('site')
+}
+const fleetSites={type:'array',items:{type:'string'},minItems:1,maxItems:8,uniqueItems:true}
+const fleetStatus=tool('fleet_status','Check versions and management access of named sites.',{},['sites'])
+const fleetRequest=tool('fleet_request','Request per-site approvals for package_update, flush_cache or maintenance (rewrite flush or transient clean). Each site returns a separate ticket.',{operation:'string',input:'object'},['sites','operation','input'],true)
+for(const t of [fleetStatus,fleetRequest]){t.inputSchema.properties.sites=fleetSites;tools.push(t)}
+const json=x=>Response.json(x,{headers:{'Cache-Control':'no-store'}})
+const msg=(text,isError=false)=>({content:[{type:'text',text}],isError})
+export default {async fetch(req,env){
+ const u=new URL(req.url), user=req.headers.get('oai-authenticated-user-id')
+ const path=u.pathname
+ if(path==='/'&&req.method==='GET')return new Response(html,{headers:{'Content-Type':'text/html;charset=utf-8','Cache-Control':'no-store','Referrer-Policy':'no-referrer','Content-Security-Policy':"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"}})
+ if(req.method!=='POST')return new Response(null,{status:405})
+ const q=await req.json().catch(()=>({}))
+ const rpc=result=>json({jsonrpc:'2.0',id:q.id??null,result})
+ if(path==='/mcp'){
+ if(q.method==='server/discover')return rpc({supportedVersions:['2026-07-28'],capabilities:{tools:{}}})
+ if(q.method==='initialize')return rpc({protocolVersion:'2025-06-18',capabilities:{tools:{}},serverInfo:{name:'FIXVIBE',version:'3.0.0-beta.1'}})
+ if(q.method==='tools/list')return rpc({tools})
+ if(q.method==='ping')return rpc({})
+ if(q.method?.startsWith('notifications/'))return new Response(null,{status:202})
+ if(q.method!=='tools/call')return json({jsonrpc:'2.0',id:q.id,error:{code:-32601,message:'Unknown method'}})
+ }
+ if(!user)return new Response(null,{status:401})
+ const k='wordpress/'+encodeURIComponent(user)
+ try{
+ const setup=path==='/setup'
+ if(setup && (req.headers.get('X-Fixvibe')!=='setup'||req.headers.get('Origin')!==u.origin))return new Response(null,{status:403})
+ if(!setup&&path!=='/mcp')return new Response(null,{status:404})
+ const item=await env.BUCKET.get(k)
+ const old=item?await vault(env,user,await item.json()):null
+ const sites=old?.sites || (old?[old]:[])
+ const endpoint=url=>{
+   const d=new URL(url)
+   if(d.protocol!=='https:'||d.username||d.password||d.hash||d.port||!/^([a-z0-9-]+\.)+[a-z]{2,}$/.test(d.hostname))throw Error()
+   const path=decodeURIComponent(d.pathname)
+   const suffix=d.search?d.searchParams.get('rest_route'):path
+   if(!/^\/[a-zA-Z0-9_./~-]*$/.test(path)||!suffix?.endsWith('/fixvibe/v1/mcp')||
+     (d.search&&(d.searchParams.size!==1||suffix!=='/fixvibe/v1/mcp'||!(path.endsWith('/')||path.endsWith('/index.php')))))throw Error()
+   return d
+ }
+ const id=c=>{
+   const d=endpoint(c.url)
+   return d.hostname+(d.search?d.pathname.replace(/index[.]php$/,''):d.pathname.replace(/\/wp-json\/fixvibe\/v1\/mcp$/,'/')).replace(/\/$/,'')
+ }
+ const status=()=>({connected:sites.length>0,host:sites.length===1?new URL(sites[0].url).hostname:undefined,
+   sites:sites.map(c=>({site:id(c),mode:c.mode||'legacy',expires:c.expires||null}))})
+ const save=async()=>{
+   const saved=await env.BUCKET.put(k,JSON.stringify(await vault(env,user,{sites})),{onlyIf:item?{etagMatches:item.etag}:{etagDoesNotMatch:'*'}})
+   return saved?json(status()):json({error:'فهرست هم‌زمان تغییر کرد. صفحه را دوباره باز کنید و کلید تازه را در وردپرس بررسی کنید.'})
+ }
+ if(setup){
+   if(q.action==='disconnect'){
+     const idx=sites.findIndex(c=>id(c)===q.site)
+     if(idx<0)return json({error:'سایت پیدا نشد.'})
+     sites.splice(idx,1)
+     return await save()
+   }
+   if(q.action==='connect'||q.action==='pair'){
+     let c
+     if(q.action==='pair'){
+       const parts=/^FX2\.([a-zA-Z0-9_-]{1,2048})\.([a-f0-9]{32})\.([a-f0-9]{48})$/.exec(q.ticket)
+       if(!parts)throw Error()
+       const url=atob(parts[1].replace(/-/g,'+').replace(/_/g,'/'))
+       if(!url.endsWith('/fixvibe/v1/pair'))throw Error()
+       const d=endpoint(url.replace(/pair$/,'mcp'))
+       if(d.href!==url.replace(/pair$/,'mcp')||q.origin!==d.origin)throw Error()
+       const r=await fetch(url,{method:'POST',headers:{'X-Fx-Id':parts[2],'X-Fx-Code':parts[3]},redirect:'manual',signal:AbortSignal.timeout(20000)})
+       if(!r.ok)return json({error:'مجوز اتصال پذیرفته نشد ('+r.status+'). از وردپرس دوباره شروع کنید.'})
+       c={url:d.href,key:(await r.json()).key,expires:new Date(Date.now()+90*86400000).toISOString()}
+     }else c={url:endpoint(q.url).href,key:q.key}
+     if(!/^fxv_[0-9a-f]{16}_[0-9a-f]{64}$/.test(c.key))throw Error()
+     const info=JSON.parse((await wp(c,'site_info')).content[0].text)
+     if(!['review','read'].includes(info.mode)||new URL(info.url).origin!==new URL(c.url).origin)throw Error()
+     c.mode=info.mode
+     const idx=sites.findIndex(v=>id(v)===id(c))
+     if(idx<0)sites.push(c)
+     else sites[idx]=c
+     return await save()
+   }
+   return json(status())
+ }
+ const name=q.params?.name,a={...q.params?.arguments}
+ if(name==='connection_status')return rpc(msg(JSON.stringify(status())))
+ if(name==='fleet_status'||name==='fleet_request'){
+   const targets=a.sites
+   if(!Array.isArray(targets)||!targets.length||targets.length>8||new Set(targets).size!==targets.length)return rpc(msg('Specify 1 to 8 distinct exact sites.',true))
+   const plans=targets.map(target=>sites.find(v=>id(v)===target))
+   if(plans.some(c=>!c))return rpc(msg('Unknown site. Nothing submitted.',true))
+   const write=name==='fleet_request'
+   const op=write?a.operation:'site_info'
+   if(write&&(!['package_update','flush_cache','maintenance'].includes(op)||plans.some(c=>c.mode!=='review')||op==='maintenance'&&!['rewrite flush','transient clean'].includes(a.input?.command)))return rpc(msg('Unsupported fleet operation or permission.',true))
+   if(write&&op==='package_update'&&(!['plugin','theme'].includes(a.input?.kind)||!a.input?.slug))return rpc(msg('Specify kind and slug.',true))
+   const results=await Promise.all(plans.map(async (c,i)=>{
+     const site=targets[i]
+     try{
+       const r=await wp(c,op,write?a.input||{}:{})
+       if(r.isError)return {site,error:r.content[0].text.slice(0,200)}
+       const v=JSON.parse(r.content[0].text)
+       if(!write)return {site,wordpress:v.wordpress,theme:v.theme,access:v.access||'legacy',version:v.fixvibe}
+       return {site,pending_approval:v.pending_approval,error:v.pending_approval?undefined:'Check WordPress before retrying'}
+     }catch{return {site,error:'Status unknown. Check WordPress before retrying.'}}
+   }))
+   return rpc(msg(JSON.stringify(results),results.some(r=>r.error)))
+ }
+
+
+ const selected=tools.find(t=>t.name===name)
+ if(!selected)return rpc(msg('Unknown tool',true))
+ const c=a.site?sites.find(v=>id(v)===a.site):sites.length===1&&selected.annotations.readOnlyHint?sites[0]:null
+ if(!c)return rpc(msg('Specify the exact site from connection_status. Connect missing sites in FIXVIBE.',true))
+ delete a.site
+ if(!selected.annotations.readOnlyHint&&c.mode==='read')return rpc(msg('Read only',true))
+
+
+
+ if(name==='rest_api'&&!['POST','PATCH','PUT','DELETE'].includes(a.method))return rpc(msg('Use read_content for GET. Specify a valid write method.',true))
+ if(name==='change_content'){
+ if(!/^\/wp\/v2\/(posts|pages)(\/\d+)?$/.test(a.route)||!a.params||Object.keys(a.params).some(x=>!['title','content','excerpt','status','slug','featured_media','categories','tags'].includes(x)))return rpc(msg('Unsupported route or fields',true))
+ if(!/\d$/.test(a.route)&&!a.params.status)a.params.status='draft'
+ }
+ if(['read_content','change_content'].includes(name))return rpc(await wp(c,'rest_api',{route:a.route,method:name==='read_content'?'GET':'POST',params:a.params||{}}))
+ return rpc(await wp(c,name,a))
+ }catch(e){const error=/^HTTP [0-9]{3}$/.test(e.message)?e.message:'اتصال برقرار نشد. آدرس، کلید، HTTPS و دسترسی وردپرس را بررسی کن.'
+ return path==='/mcp'?rpc(msg(error,true)):json({error})}
+}}
+const html=''

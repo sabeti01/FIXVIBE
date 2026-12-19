@@ -37,12 +37,12 @@ add_action('rest_api_init',function(){
 });
 
 function gateway(){
-    $origin=defined('FIXVIBE_GATEWAY')?FIXVIBE_GATEWAY:'__GATEWAY__';
+    $origin=defined('FIXVIBE_GATEWAY')?FIXVIBE_GATEWAY:get_option('fxv_gateway','');
     return preg_match('~^https://([a-z0-9-]+\.)+[a-z]{2,}$~D',$origin)?$origin:'';
 }
 function connect_button(){
     if(!gateway()){
-        echo '<button disabled>اتصال به ChatGPT</button><p>نسخهٔ آزمایشی • درگاه عمومی هنوز فعال نشده است.</p>';
+        echo '<button disabled>اتصال به ChatGPT</button><p>ابتدا نشانی درگاه خصوصی خود را ذخیره کنید.</p>';
         return;
     }
     echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'">';
@@ -52,10 +52,8 @@ function connect_button(){
 add_action('admin_post_fxv_start',function(){
     if(!is_ssl()||!current_user_can('manage_options')||!gateway()||($_SERVER['REQUEST_METHOD']??'')!=='POST')wp_die('Access denied','',['response'=>403]);
     check_admin_referer('fxv_start','fxv_start_nonce');
-    $nonce=bin2hex(random_bytes(16));
     nocache_headers();
-    header('Referrer-Policy: strict-origin');
-    header("Content-Security-Policy: default-src 'none'; script-src 'nonce-{$nonce}'; base-uri 'none'; frame-ancestors 'none'");
-    echo '<!doctype html><meta charset="utf-8"><title>FIXVIBE</title><form method="post" action="'.esc_url(gateway().'/start').'"><input type="hidden" name="ticket" value="'.esc_attr(make_pair()).'"><button>ادامه به ChatGPT</button></form><script nonce="'.$nonce.'">document.forms[0].submit()</script>';
+    header('Referrer-Policy: no-referrer');
+    wp_redirect(gateway().'/#pair='.rawurlencode(make_pair()),303);
     exit;
 });

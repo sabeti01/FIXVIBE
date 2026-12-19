@@ -1,0 +1,42 @@
+{
+  "state": "/srv/fxv-private/state",
+  "owners": {
+    "studio": {
+      "bearer_env": "FXV_STUDIO_RUNNER",
+      "notices_enabled": false,
+      "notice_origins": [],
+      "enabled": false,
+      "sites": {
+        "stage.example.test": {
+          "enabled": false,
+          "domain": "stage.example.test",
+          "allow": ["status", "inventory", "health", "history", "snapshot", "restore", "rollback", "deploy", "cache_purge", "db_snapshot", "db_restore"],
+          "root": "/srv/tenant/www",
+          "targets": {
+            "rating": {"kind":"file","path":"wp-content/themes/example/site/article-detail.css"},
+            "connector": {"kind":"plugin","path":"wp-content/plugins/fixvibe","entry":"fixvibe.php"}
+          },
+          "artifacts": {
+            "reviewed": {"target":"connector","source":"/srv/fxv-private/inbox/plugin.zip","sha256":"REPLACE_WITH_OWNER_VERIFIED_SHA256"}
+          },
+          "php_lint":"/usr/bin/php",
+          "health":{"origin":"https://stage.example.test","path":"/health-check/","marker":"stage-ready"},
+          "monitor":{
+            "enabled":false, "interval_seconds":300, "failure_count":2,
+            "tls":false, "tls_warning_days":14,
+            "notice":{"enabled":false,"origin":"https://alerts.example.test","path":"/events","alias":"stage","token_env":"FXV_NOTICE_STAGE"}
+          },
+          "directadmin":{"origin":"https://panel.example.test:2222","user":"demo","token_env":"FXV_DA_KEY","database_inventory":true},
+          "cpanel":{"origin":"https://panel.example.test:2083","user":"demo","token_env":"FXV_CPANEL_TOKEN","php_inventory":true},
+          "sftp":{"host":"sftp.example.test","port":22,"user":"demo","private_key":"/run/secrets/sftp_key","known_hosts":"/etc/fxv-host/known_hosts","root":"/srv/tenant/www","files":["index.php"]},
+          "github":{"repo":"example/site","token_env":"FXV_REPO"},
+          "cloudflare":{"zone":"REPLACE_WITH_ZONE_ID","token_env":"FXV_ZONE","purge_urls":["https://stage.example.test/"]},
+          "php_config":"/etc/php/8.3/fpm/php.ini",
+          "cron":"/etc/cron.d/example",
+          "error_log":"/var/log/example/php-errors.log",
+          "db":{"defaults_file":"/run/secrets/mysql.cnf","mysql":"/usr/bin/mysql","mysqldump":"/usr/bin/mysqldump","source":"demo_stage","recovery":"demo_recovery"}
+        }
+      }
+    }
+  }
+}

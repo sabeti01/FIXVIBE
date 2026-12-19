@@ -1,0 +1,23 @@
+[Unit]
+Description=FIXVIBE opt-in health sampling
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=fxv-runner
+Group=fxv-runner
+WorkingDirectory=/opt/fxv-host
+ExecStart=/opt/fxv-host/venv/bin/python -B monitor.py --config /etc/fxv-host/settings.json
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+ReadWritePaths=/srv/fxv-private/state
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+TimeoutStartSec=180

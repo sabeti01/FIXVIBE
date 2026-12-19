@@ -1,0 +1,82 @@
+{
+  "profiles": {
+    "compact": {
+      "tools": 17,
+      "tokens": 1483
+    },
+    "workflow": {
+      "tools": 26,
+      "tokens": 2382
+    },
+    "content": {
+      "tools": 48,
+      "tokens": 4633
+    },
+    "design": {
+      "tools": 54,
+      "tokens": 5196
+    },
+    "operations": {
+      "tools": 50,
+      "tokens": 4952
+    },
+    "full": {
+      "tools": 107,
+      "tokens": 10595
+    }
+  },
+  "rounds": 42,
+  "comparable": 10,
+  "before_success": 420,
+  "after_success": 420,
+  "median_across_tasks": {
+    "first_use_tokens": {
+      "before": 8451.5,
+      "after": 2502,
+      "saving_pct": 70.4
+    },
+    "warm_tokens": {
+      "before": 2280.5,
+      "after": 120,
+      "saving_pct": 94.74
+    },
+    "cold_ms": {
+      "before": 14.66,
+      "after": 13.9,
+      "saving_pct": 5.18
+    },
+    "median_ms": {
+      "before": 13.57,
+      "after": 11.11,
+      "saving_pct": 18.13
+    },
+    "p95_ms": {
+      "before": 16.24,
+      "after": 21.47,
+      "saving_pct": -32.2
+    },
+    "calls": {
+      "before": 1.5,
+      "after": 1,
+      "saving_pct": 33.33
+    },
+    "wp_calls": {
+      "before": 2,
+      "after": 2,
+      "saving_pct": 0
+    },
+    "rpc_payload_bytes": {
+      "before": 7310.5,
+      "after": 609.5,
+      "saving_pct": 91.66
+    },
+    "wp_payload_bytes": {
+      "before": 13476,
+      "after": 813,
+      "saving_pct": 93.97
+    }
+  },
+  "met_estimated_first_use": true,
+  "met_estimated_warm": true,
+  "met_local_latency": false
+}

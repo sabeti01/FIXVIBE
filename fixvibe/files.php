@@ -1,9 +1,9 @@
 <?php
 namespace Fixvibe;
 defined('ABSPATH') || exit;
-function theme_files($name,$a){
+function theme_files($name,$a,$draft=null,$plugin=null){
     if(!current_user_can('edit_themes')||!wp_is_file_mod_allowed('fixvibe')) throw new \Exception('Theme editor disabled');
-    $root=realpath(get_stylesheet_directory());
+    $root=realpath($plugin??($draft?get_theme_root($draft).'/'.$draft:get_stylesheet_directory()));
     if(!$root)throw new \Exception('No theme directory');
     $root.=DIRECTORY_SEPARATOR;
     $allowed='~^(?:[a-zA-Z0-9_-]+/)*[a-zA-Z0-9_-]+(?:\.[a-zA-Z0-9_-]+)*\.(css|js|php|json|html|txt)$~D';
@@ -39,20 +39,32 @@ function theme_files($name,$a){
         foreach(explode("\n",$content) as $i=>$line)if(preg_match('/\b(function|class|interface|const|trait)\s+\w+|^\s*[^{}]+\{\s*$/',$line))$lines[$i+1]=substr(trim($line),0,180);
         return $lines;
     }
-    if(!in_array($name,['delete_file','edit_file','write_file'])||!preg_match('~(?:^|/)[\w-]+(?:\.min)?\.(js|css)$~D',$path)||$sha256!==$a['sha256'])throw new \Exception('Unsupported file or stale hash');
+    if(!in_array($name,['delete_file','edit_file','write_file'],true)||$sha256!==$a['sha256'])throw new \Exception('Unsupported file or stale hash');
+    $php=str_ends_with($path,'.php');
+    if($php&&(!$exists||$name!=='edit_file'||!current_user_can('edit_themes')))throw new \Exception('PHP requires an existing editable theme file and an exact edit');
     if($name==='delete_file'&&$path==='style.css')throw new \Exception('Theme stylesheet protected');
     $next=$a['content']??'';
     if($name==='edit_file'){
         if($a['before']===''||substr_count($content,$a['before'])!==1)throw new \Exception('Expected exactly one match');
         $next=str_replace($a['before'],$a['after'],$content);
     }
-    if(str_contains($next,'<?'))throw new \Exception('PHP tags are disabled');
+    if(strlen($next)>2097152)throw new \Exception('File exceeds 2 MiB');
+    if(!$php&&str_contains($next,'<?'))throw new \Exception('PHP tags are disabled');
+    if($name!=='delete_file'&&str_ends_with($path,'.json'))json_decode($next,true,512,JSON_THROW_ON_ERROR);
+    if($exists&&hash_file('sha256',$file)!==$sha256)throw new \Exception('File changed');
     if($exists){
         $backup=get_option('fxv_backups',[]);
-        array_unshift($backup,[get_stylesheet(),$path,time(),base64_encode($content)]);
+        array_unshift($backup,[$plugin?'plugin:'.basename($plugin):($draft?:get_stylesheet()),$path,time(),base64_encode($content)]);
         if(!update_option('fxv_backups',array_slice($backup,0,5),false))throw new \Exception('Backup failed');
     }
-    if($name==='delete_file'){
+    if($php){
+        if($plugin||!function_exists('token_get_all'))throw new \Exception('PHP validation unavailable');
+        token_get_all($next,TOKEN_PARSE);
+        require_once ABSPATH.'wp-admin/includes/file.php';
+        $theme=get_stylesheet();
+        checked(wp_edit_theme_plugin_file(['file'=>$path,'theme'=>$theme,'newcontent'=>$next,'nonce'=>wp_create_nonce('edit-theme_'.$theme.'_'.$path)]));
+        if(hash_file('sha256',$file)!==hash('sha256',$next))throw new \Exception('Theme editor did not retain the change');
+    }elseif($name==='delete_file'){
         if(!unlink($file))throw new \Exception('Delete failed');
     }else{
         $tmp=tempnam(dirname($file),'fxv');

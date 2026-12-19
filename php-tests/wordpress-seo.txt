@@ -1,0 +1,7 @@
+assert_true(defined('WPSEO_VERSION'),'Yoast loaded');
+$id=wp_insert_post(['post_type'=>'post','post_title'=>'Test','post_status'=>'publish']);
+$seo=callfx('seo_read',['id'=>$id]);
+$t=callfx('seo_edit',['id'=>$id,'sha256'=>$seo['sha256'],'input'=>['title'=>'Title in search','description'=>'Summary']]);
+$r=review($t['pending_approval']);
+assert_true($r['status']==='applied'&&get_post_meta($id,'_yoast_wpseo_title',true)==='Title in search'&&get_post_meta($id,'_yoast_wpseo_metadesc',true)==='Summary','SEO title and description');
+assert_true(true,'done');

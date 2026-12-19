@@ -1,103 +1,131 @@
-# FIXVIBE — WordPress MCP Server & AI Content Management Plugin
+<div align="center">
 
-[راهنمای فارسی](docs/README.fa.md) · [Download the WordPress ZIP](https://github.com/sabeti01/FIXVIBE/releases/download/v2.1.0-beta.1/FIXVIBE-WordPress-2.1.0-beta.1.zip) · [Publisher guide](docs/PUBLISHER.md) · [Security](SECURITY.md)
+# FIXVIBE
 
-FIXVIBE is a self-hosted **WordPress MCP plugin** by FIXAM. It gives compatible AI assistants a way to inspect WordPress content, prepare posts and pages, search the media library and propose changes for an administrator to approve. The dashboard is in Persian with right-to-left layout.
+**Free, open-source WordPress MCP connector for AI assistants**
 
-> **2.1.0-beta.1** · Direct MCP is available for testing over HTTPS. The public ChatGPT connector is not live. The WordPress ZIP has its ChatGPT button disabled until a publisher supplies a deployed gateway and a valid ChatGPT listing. Installing this ZIP alone will not connect a ChatGPT Plus account.
+[Download the WordPress plugin · 3.1.0](https://github.com/sabeti01/FIXVIBE/releases/download/v3.1.0/FIXVIBE-3.1.0.zip) · [All 107 gateway tools](docs/TOOLS.md) · [Deployment guide](docs/PUBLISHER.md) · [GPL-2.0-or-later](LICENSE)
 
-## Choose a connection
+**افزونهٔ رایگان و متن‌باز اتصال وردپرس به دستیارهای هوش مصنوعی**
 
-| Client | Setup | Status |
+[راهنمای کامل فارسی و مثال‌ها](docs/README.fa.md) · [دانلود مستقیم افزونه](https://github.com/sabeti01/FIXVIBE/releases/download/v3.1.0/FIXVIBE-3.1.0.zip) · [نصب درگاه خصوصی](README.fa.md)
+
+</div>
+
+FIXVIBE lets a compatible AI assistant work with your WordPress site through the **Model Context Protocol (MCP)**. Ask it to find a theme rule, prepare a post, update an Elementor heading or inspect a product. In review mode you can inspect the proposed change in WordPress, approve it and read the saved result back.
+
+The administrator panel is in Persian with a right-to-left layout. Your site can serve MCP directly. A private gateway adds multi-site workflows and a smaller tool list for everyday work. Neither connection needs a remote-control session on the site owner's computer.
+
+## What is free?
+
+| Item | Cost and requirements |
+| --- | --- |
+| WordPress plugin, gateway, recovery and visual QA source | **Free under the GPL.** No FIXVIBE license key, paid feature tier or per-site fee. Install the plugin separately on each site you manage. |
+| Direct MCP | Runs on your existing HTTPS WordPress host. No separate relay, FIXVIBE account or AI provider API key inside the plugin. |
+| AI assistant | Bring an MCP client and model. Your provider's usage limits, subscription or API charges apply. |
+| Private gateway and optional services | You operate the infrastructure, authenticated access, storage and backups. These may cost money. A shared hosted account is not bundled. |
+| WordPress extensions | Integrations use the compatible plugins already installed on the site. Third-party licenses remain separate. |
+
+## A change you can inspect
+
+> Find the CSS that aligns the heading above the article rating stars. Center only the heading. Keep the stars, rating behavior and the rest of the stylesheet intact. Show me the change before applying it.
+
+With management enabled on a paired key, the assistant can do this in four steps.
+
+1. **Find the source.** Verify the site with `site_info`. Use `locate_source` and `read_slice` to find the relevant lines and their digest.
+2. **Propose a small edit.** Send `selective_patch` with a unique match and a stable request ID. Open **تأیید تغییرات** in WordPress to inspect the exact replacement. A pending ticket means the change is waiting for review.
+3. **Check the result.** After approval, `approval_readback` reads the saved target again. Compare the observed text with the proposed value and check the rendered layout separately.
+4. **Undo just that edit.** Keep the change ID. For an eligible patch, `undo_patch` can reverse it within seven days under the same site, key and theme, preserving unrelated edits when the reverse match is unique. If it conflicts, reread the file.
+
+## What can I do with FIXVIBE?
+
+| Job | Examples | What you need |
 | --- | --- | --- |
-| Codex or a compatible HTTP MCP client | WordPress endpoint and a bearer key | Direct protocol tested locally |
-| Claude web | Custom connector with a fixed request header where available | Live account test pending |
-| ChatGPT in Chrome | Public plugin, OAuth and a WordPress administrator account | Gateway beta tested locally with simulated sites. Public review and live connection pending |
+| Editorial work | Find content, draft posts and pages, update selected fields, inspect headings, links and missing image descriptions | Direct MCP or gateway with the relevant key |
+| Site inspection | Check the active theme, versions and REST routes. Request just the inventory fields that changed | Basic site information is available directly. Detailed inventory needs management |
+| Design and CSS | Search theme source, stage Additional CSS, preview it, manage CSS snippets and request a precise patch | Write-capable key and file permissions. Advanced tools need management |
+| Themes and recovery | Clone an active stylesheet directory, edit a draft, check versions, switch themes, restore a supported file | Management and a compatible single-site filesystem. A theme copy excludes the database and parent theme |
+| Page builders | Change a Gutenberg text fragment, edit an Elementor element by ID or restore its last saved layout | Management and compatible content or builder |
+| Images | Search and upload media, inspect dimensions, create a WebP copy, attach a featured image, search Wikimedia Commons | Advanced tools need management and image support. Check licensing before importing |
+| SEO and languages | Edit supported Yoast or Rank Math metadata, connect existing Polylang translations, manage local 302 redirects | Management and the corresponding integrations |
+| WooCommerce | Check stock and price, propose a product change, inspect a limited order summary or add an internal note | Management and WooCommerce |
+| Administration | Inspect roles, request an eligible role change, update an installed package, review registered abilities and allowed REST extensions | Explicit permissions and compatible WordPress APIs |
+| Reusable site context | Keep approved brand, language and design notes per site, save repeatable workflows | Management for site notes. Never store secrets or customer records |
+| Agency maintenance | Check selected sites and stage supported plugin or theme updates, cache flushes and selected maintenance one site at a time | Private gateway, 1–8 explicit sites per batch and separate approvals |
+| Independent recovery | Inspect registered host assets, request snapshots, stage an approved plugin package or restore a protected target | Separately deployed [recovery service](host/README.fa.md) with operator authorization |
+| Visual checks | Compare a registered article rating component at 390 and 1440 pixels before, after or following rollback | Separately deployed [Playwright service](qa/README.md) with restricted test pages |
 
-Direct mode runs on the existing WordPress host. It requires no separate FIXVIBE subscription or OpenAI API key. Your AI provider's plan, site permissions and hosting limits still apply. The optional publisher gateway runs on Cloudflare Workers and KV and can incur usage fees.
+The [full tool reference](docs/TOOLS.md) lists the purpose and discovery profiles of every gateway tool. Available actions depend on the connection, administrator policy, WordPress capabilities and installed extensions. The command adapter maps selected requests to WordPress APIs. There is no arbitrary shell or automatic hosting access.
 
-## Install the WordPress plugin
+## Install on WordPress
 
-Use a staging site first. You need WordPress 6.4 or newer, PHP 8.0 or newer, HTTPS, WordPress REST API access and permission to install plugins. Use a currently supported PHP release. Multisite network activation has not been tested.
+Start on a staging copy with independent backups. The plugin declares WordPress 6.4+, PHP 8.0+, HTTPS and access to the REST API. Use a supported PHP version and an administrator account. Network-wide activation is untested.
 
-1. Download the **FIXVIBE-WordPress** asset from [Releases](https://github.com/sabeti01/FIXVIBE/releases). GitHub's automatic source archive also contains the gateway and developer files.
-2. In WordPress, open **Plugins → Add New Plugin → Upload Plugin**, select the ZIP and activate FIXVIBE.
-3. Open **FIXVIBE → کلید برای سایر دستیارها**. Name the client, select **فقط خواندن** (read only), choose an expiry and create the key.
-4. Save the key in a password manager immediately. Copy the exact MCP URL displayed by WordPress. It may use a query string when pretty permalinks are off.
-5. Connect a compatible client. Ask it to run `site_info` and check that the returned domain and active theme match your site.
+1. Download **[FIXVIBE-3.1.0.zip](https://github.com/sabeti01/FIXVIBE/releases/download/v3.1.0/FIXVIBE-3.1.0.zip)** from [Releases](https://github.com/sabeti01/FIXVIBE/releases/tag/v3.1.0). This is the WordPress installer. GitHub's automatic source archives are for development.
+2. Open **Plugins → Add New Plugin → Upload Plugin**, select the ZIP and activate FIXVIBE.
+3. Choose a connection below. Start with read-only access and verify your exact domain before enabling writes.
 
-### Connect Codex to WordPress
+**Upgrading an existing site?** Resolve pending tickets and back up first. Replace the plugin in place. Deactivation revokes keys and clears pending changes and staged CSS. Upgrade an older gateway alongside the plugin. For the previous OAuth gateway, use a separate deployment and pair again. See [migration guidance](docs/PUBLISHER.md).
 
-Store the key in a local environment variable named `FIXVIBE_TOKEN` on a trusted device. Replace the sample endpoint with the URL shown in the dashboard.
+### A. Connect Codex or a compatible HTTP MCP client directly
+
+In FIXVIBE, select **کلید برای سایر دستیارها** and choose **فقط خواندن** (read only). Create a separate key per client. Store it privately when shown and copy the exact MCP URL. Use a client that supports HTTP POST and bearer authentication. A subdirectory or plain-permalink installation can have a different URL.
+
+For Codex, put the key in the local environment variable the dashboard suggests. Here is an example using `FIXVIBE_TOKEN`.
 
 ```sh
 codex mcp add fixvibe --url "https://example.com/wp-json/fixvibe/v1/mcp" --bearer-token-env-var FIXVIBE_TOKEN
 ```
 
-Restart the client after setting the variable. Use a separate server name and environment variable per site. The WordPress dashboard also generates a site-specific command.
+Restart the client if needed. Run `tools/list` and `site_info` and confirm the site, active theme and key mode. For proposed edits, issue a review key (**نوشتن با تأیید من**). Direct content mode can change publication state immediately. Never paste secrets into chat. Other clients, including compatible Claude configurations, must support the endpoint's authentication and transport.
 
-### Connect Claude web
+### B. Connect through a private gateway
 
-In [Claude Connectors](https://claude.ai/settings/connectors), add a custom connector and enter the MCP URL. If the interface offers fixed request headers, select **No sign in** for OAuth and set **X-Fixvibe-Key** to the raw key. Authentication is still required. Never paste the key into a conversation. See [Claude’s connector instructions](https://support.claude.com/en/articles/11176164-use-connectors-to-extend-claude-s-capabilities).
+Use this route for an authenticated ChatGPT integration, advanced management or several independent installations. The operator first configures a trusted HTTPS gateway, private storage, authenticated identity and the client integration. Installing the plugin alone does not provision a public ChatGPT app.
 
-## What can the assistant do?
+1. Save your trusted gateway origin under **تنظیم درگاه خصوصی FIXVIBE**. Open **اتصال به ChatGPT** and check the destination account and domain before confirming.
+2. The single-use pairing ticket lasts ten minutes. Pairing issues a 90-day review key. Enable site management separately in WordPress only when needed.
+3. Run `connection_status` to list registered sites. Then call `site_info` or `diagnose` with the exact site ID for a live check. Repeat for each site.
 
-The direct server defines up to 25 tools. The key mode, WordPress capabilities and installed APIs determine which tools work.
+The [operator guide](docs/PUBLISHER.md) covers deployment and service isolation. [راهنمای استقرار فارسی](README.fa.md) covers configuration and migration.
 
-| Workflow | Tools |
+## Smaller requests, measured
+
+FIXVIBE can send a short file excerpt, selected content fields or a page of results. Six gateway profiles control which tools are introduced to the assistant. The default `workflow` advertises **26** tools, `compact` advertises **17**, and `full` advertises **107**. Permissions are enforced independently.
+
+| Median across 10 comparable tasks | 3.0 reference | 3.1.0 workflow | Reduction |
+| --- | ---: | ---: | ---: |
+| Estimated first-use tokens including tool discovery | 8,451.5 | 2,502 | 70.40% |
+| Estimated tool exchange tokens after discovery | 2,280.5 | 120 | 94.74% |
+| MCP request and response body bytes | 7,310.5 | 609.5 | 91.66% |
+
+We ran each task 42 times per version against simulated WordPress responses in Miniflare. Both versions completed 420 of 420 comparable runs. Estimates use `o200k_base` on tool JSON. They exclude conversation, model output, network delays, actual PHP execution and billing. Some writes took longer and the full catalog costs more to introduce. Your speed and bill will vary. See [raw results](reports/comparison.json), [method and per-task results](reports/benchmark.fa.md) and [test coverage](reports/tests.fa.md).
+
+## If something goes wrong
+
+| Symptom | Next check |
 | --- | --- |
-| Inspect the site and content | `site_info`, `content_types`, `get_page_html`, `audit_page`, `rest_api` |
-| Manage media | `search_images`, `upload_media` |
-| Inspect or request registered WordPress abilities | `discover_abilities`, `get_ability_info`, `run_ability` |
-| Review and reuse workflows | `check_approval_status`, `load_skill`, `save_skill` |
-| Inspect the active theme | `list_files`, `read_file`, `search_files`, `get_file_outline` |
-| Propose CSS or JavaScript changes | `write_file`, `edit_file`, `delete_file` |
-| Stage Additional CSS | `create_draft_theme`, `get_preview_url`, `publish_draft_theme`, `delete_draft_theme` |
-| Run six read-only WordPress queries | `run_wp_cli` |
+| 401 or 403 | Check HTTPS, key scope, expiry and forwarded authorization. Direct calls reject browser Origin headers. Restart an expired pairing in WordPress and verify live access before replacing a working connection. |
+| 404 or 405 | Use the exact URL from the panel. Submit JSON-RPC by POST. Opening the endpoint in a browser sends GET. |
+| A tool is missing | Refresh discovery, inspect the gateway profile, check the key's management scope and confirm the extension is present. |
+| A write timed out | Look up `approval_status` with the original request ID and reread the target before retrying. Reuse that ID only for the identical change. |
+| A change is waiting | Review the ticket in WordPress within 24 hours. File changes and managed operations have approval requirements even when quick drafts are enabled. |
 
-The audit examines saved content. It does not measure live Core Web Vitals. Theme drafts cover Additional CSS only. The command tool uses native WordPress APIs and does not provide shell access. [Technical limits and data retention](fixvibe/readme.txt).
+## Build and contribute
 
-### Example editorial workflow
-
-> Check the connected site's domain. Find the published page titled “Services” and report headings and missing image alt attributes. Do not edit the page.
-
-> Prepare a new draft explaining our services. Submit it for review, give me the ticket and wait for approval.
-
-For the second request, create a **review** key. Open **FIXVIBE → تأیید تغییرات** and inspect the exact arguments before approving. Ask the assistant to check the ticket and reread the saved draft. A pending ticket does not mean WordPress has changed.
-
-## ChatGPT OAuth gateway for publishers
-
-The optional gateway exposes seven scoped tools for connection status, site information, reading content, proposing post or page changes, checking approvals, inspecting a page and searching images. It does not expose theme file editing. The intended browser flow transfers a short-lived pairing ticket automatically. ChatGPT may still require sign-in, installation and consent.
-
-```mermaid
-flowchart LR
-  A[WordPress admin] -->|Start pairing| B[FIXVIBE gateway]
-  B -->|Open listing| C[ChatGPT]
-  C -->|OAuth with PKCE| B
-  B -->|HTTPS MCP| D[WordPress plugin]
-  D -->|Review requested changes| A
-```
-
-Developers can run the gateway tests with Node.js 24.
+Use Node.js 22.14 or newer. From a clean checkout run the following commands.
 
 ```sh
-npm ci
+npm ci --ignore-scripts --no-audit --no-fund
+npm run build
 npm test
+npm run reference
+npm run benchmark
+npm run release
 ```
 
-Tests use Miniflare and simulated WordPress origins. A rejected replay produces an expected invalid_grant message. See the [deployment checklist](docs/PUBLISHER.md) and [OpenAI review requirements](https://developers.openai.com/plugins/deploy/app-review). This project is independent of OpenAI, Anthropic and WordPress.
+The build produces the plugin ZIP and the gateway under `dist/`. Packaging verifies the benchmarked gateway digest and writes five ZIPs with `SHA256SUMS.txt`. See the [WordPress fixtures](php-tests/README.md), [host tests](host/README.fa.md) and [visual checks](qa/README.md) for additional requirements.
 
-## Troubleshooting
+[Report a bug](https://github.com/sabeti01/FIXVIBE/issues) using synthetic data. Report sensitive issues privately as described in [SECURITY.md](SECURITY.md). Review [technical limits and retention](fixvibe/readme.txt) before enabling write access.
 
-| Symptom | Check |
-| --- | --- |
-| 401 or 403 | Key expiry, HTTPS, the authorization header, security plugins and key permissions. Direct MCP rejects browser Origin headers. |
-| 404 or 405 | Use the dashboard URL. MCP calls use POST. Opening the endpoint in a browser sends GET. |
-| Changes still pending | Check the WordPress approval queue and the 24-hour review window. |
-| ChatGPT button disabled | The standalone beta has no configured public gateway. A new key cannot enable it. |
-
-Report reproducible bugs in [Issues](https://github.com/sabeti01/FIXVIBE/issues) without credentials, private URLs or customer content. Follow [SECURITY.md](SECURITY.md) for sensitive reports.
-
-## License
-
-FIXVIBE is distributed under [GPL-2.0-or-later](LICENSE). The bundled Vazirmatn font uses the [SIL Open Font License](fixvibe/font-license.txt).
+Built by **FIXAM**. Independent of WordPress, OpenAI and Anthropic. Distributed under [GPL-2.0-or-later](LICENSE). The Vazirmatn font uses the [SIL Open Font License](fixvibe/font-license.txt).

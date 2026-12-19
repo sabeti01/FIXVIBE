@@ -1,1 +1,28 @@
-{"name":"fixvibe-gateway","private":true,"type":"module","scripts":{"test":"node test.mjs","deploy":"wrangler deploy"},"dependencies":{"@cloudflare/workers-oauth-provider":"1.4.2"},"devDependencies":{"miniflare":"4.20260730.0","wrangler":"4.175.0"}}
+{
+  "name": "fixvibe-connector",
+  "description": "Free and open-source WordPress MCP connector with administrator review, selective edits and a private multi-site gateway",
+  "license": "GPL-2.0-or-later",
+  "version": "3.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.14"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "reference": "node tool-reference.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "benchmark": "node tests/paired.mjs",
+    "release": "node package-source.mjs",
+    "integration": "node tests/wordpress.mjs",
+    "elementor": "node tests/wordpress.mjs --elementor"
+  },
+  "devDependencies": {
+    "miniflare": "4.20260730.0",
+    "@php-wasm/node": "3.1.71",
+    "@php-wasm/universal": "3.1.71",
+    "fflate": "0.8.2",
+    "esbuild": "0.28.2",
+    "gpt-tokenizer": "3.4.0"
+  }
+}
