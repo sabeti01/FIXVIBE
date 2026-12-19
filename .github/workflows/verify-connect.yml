@@ -1,0 +1,45 @@
+name: Check public FIXVIBE Connect
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/verify-connect.yml
+      - src/central*.js
+      - src/connect.html
+permissions: {}
+jobs:
+  public-endpoints:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Check public discovery, OAuth registration and authorization boundary
+        shell: bash
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict'
+          const origin='https://fixvibe-connect.fixam01.chatgpt.site'
+          const problems=[]
+          async function check(path,status,verify,body){
+            try{
+              const response=await fetch(origin+path,{
+                signal:AbortSignal.timeout(12000),redirect:'manual',
+                ...(body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})
+              })
+              const text=await response.text()
+              console.log(path,response.status,response.headers.get('content-type'),text.includes('Attention Required! | Cloudflare')?'Edge block':'')
+              assert.equal(response.status,status)
+              const doc=response.headers.get('content-type')?.includes('application/json')?JSON.parse(text):text
+              assert.ok(verify(doc,response))
+            }catch{problems.push(path)}
+          }
+          await check('/health',200,r=>r.ready&&r.mcp===origin+'/api/mcp')
+          await check('/',200,r=>r.includes('signin-with-chatgpt')&&r.includes('FIXVIBE'))
+          await check('/privacy',200,r=>r.includes('FIXVIBE'))
+          await check('/.well-known/oauth-authorization-server',200,r=>r.issuer===origin&&r.code_challenge_methods_supported.includes('S256'))
+          await check('/.well-known/oauth-protected-resource/api/mcp',200,r=>r.resource===origin+'/api/mcp')
+          await check('/oauth/register',201,r=>!!r.client_id&&!r.client_secret,{redirect_uris:['https://chatgpt.com/connector_platform_oauth_redirect'],token_endpoint_auth_method:'none'})
+          await check('/api/mcp',200,r=>r.result.tools.length===5,{jsonrpc:'2.0',id:1,method:'tools/list'})
+          await check('/api/mcp',401,(_,r)=>r.headers.get('www-authenticate')?.includes('oauth-protected-resource'),{jsonrpc:'2.0',id:2,method:'tools/call',params:{name:'connection_status',arguments:{}}})
+          assert.deepEqual(problems,[])
+          JS
