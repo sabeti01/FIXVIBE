@@ -51,7 +51,8 @@ export async function authorize(req,env,owner,render){
   const claim=await seal(env,'consent',{sub:owner,cid,state:a.state,pkce:a.code_challenge,scope:selected.join(' '),links,epoch:state.consentVersion||'first'},now()+300)
   return render('اجازهٔ دسترسی به ChatGPT', '<p>دسترسی به محتوای منتشرشده و ثبت پیشنهاد ویرایش یا پیش‌نویس برای این سایت‌ها تا ۳۰ روز. هر تغییر به تأیید شما در وردپرس نیاز دارد.</p><ul dir="ltr">'+state.sites.map(c=>'<li>'+esc(id(c))+'</li>').join('')+'</ul><p>سایت‌های جدید به این مجوز اضافه نمی‌شوند. از پنل FIXVIBE Connect می‌توانید دسترسی را لغو کنید. <a href="/privacy" target="_blank" rel="noopener">حریم خصوصی</a></p><form method="post" action="/oauth/authorize"><input type="hidden" name="flow" value="'+esc(claim)+'"><button name="choice" value="allow">تأیید دسترسی</button> <button class="minor" name="choice" value="deny">لغو</button></form>')
  }
- if(!owner||req.headers.get('Origin')!==origin)fail(403,'login_required')
+ if(!owner)fail(403,'login_required')
+ if(req.headers.get('Origin')!==origin)fail(403,'invalid_origin')
  const q=await body(req,form,12000)
  const v=await open(env,'consent',q.flow)
  if(!v||v.sub!==owner)fail(403,'consent_expired')

@@ -88,6 +88,7 @@ function authorization(client_id) {
 const authorize = (params, user) => send('/oauth/authorize?' + new URLSearchParams(params), identity(user))
 async function consent(params, user) {
   const page = await authorize(params, user)
+  assert.equal(page.headers.get('Referrer-Policy'), 'strict-origin')
   assert.equal(page.status, 200)
   const html = await page.text()
   const flow = html.match(/name="flow" value="([^"]+)"/)?.[1]
@@ -160,6 +161,9 @@ test('Authorization requires signed-in same-user consent, exact origin, resource
   const { flow, html } = await consent(params, accounts[0])
   assert.ok(html.includes(a) && !html.includes(b))
   assert.equal((await choose(flow, accounts[1])).status, 403)
+  const opaque = await choose(flow, accounts[0], 'allow', 'null')
+  assert.equal(opaque.status, 403)
+  assert.match(await opaque.text(), /invalid_origin/)
   assert.equal((await choose(flow, accounts[0], 'allow', 'https://other.example.org')).status, 403)
   returned(await choose(flow, accounts[0], 'deny'), params.state, 'access_denied')
   returned(await choose(flow, accounts[0]), params.state, 'invalid_request')

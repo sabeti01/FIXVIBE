@@ -37,7 +37,9 @@ async function handle(req,env){
    const nonce=crypto.randomUUID().replaceAll('-','')
    const account=owner?'<div id="account"><bdi>'+esc(req.headers.get('oai-authenticated-user-email')||owner.slice(0,12))+'</bdi> · <a href="/signout-with-chatgpt?return_to=%2F" target="_top">خروج</a></div>':''
    const html=shell.replace(/__(TITLE|CONTENT|ACCOUNT|REGULAR|BOLD|NONCE|VERSION)__/g,(_,k)=>({TITLE:title,CONTENT:content,ACCOUNT:account,REGULAR:regular,BOLD:bold,NONCE:nonce,VERSION:version})[k])
-   return new Response(html,{headers:{'Content-Type':'text/html;charset=UTF-8','Cache-Control':'private, no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff',
+   // Consent form POST needs Origin. Keep OAuth query parameters out of Referer.
+   const policy=p==='/oauth/authorize'?'strict-origin':'no-referrer'
+   return new Response(html,{headers:{'Content-Type':'text/html;charset=UTF-8','Cache-Control':'private, no-store','Referrer-Policy':policy,'X-Content-Type-Options':'nosniff',
     'Content-Security-Policy':"default-src 'none'; script-src 'nonce-"+nonce+"'; style-src 'nonce-"+nonce+"'; font-src data:; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self' https://chatgpt.com"}})
  }
  if(get&&Object.hasOwn(pages,p))return render(...pages[p])
