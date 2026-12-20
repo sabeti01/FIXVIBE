@@ -13,7 +13,7 @@ for(const [file,hash] of Object.entries(meta.hashes))assert.equal(sha(read(dir+f
 assert.equal(JSON.parse(read('reports/candidate.json')).worker_sha256,meta.hashes['server/index.js'])
 const exclude=(process.env.FXV_EXCLUDE||'').split(',').filter(Boolean)
 const approved={
- src:/^(?:catalog\.js|core\.js|dashboard\.html|legacy\.json|resources\.js|worker\.js|central(?:-store|-tools|-oauth|-catalog)?\.js|connect\.html)$/,
+ src:/^(?:catalog\.js|core\.js|dashboard\.html|legacy\.json|resources\.js|worker\.js|central(?:-store|-tools|-oauth|-catalog|-grant)?\.js|v4-[a-z-]+\.(?:js|json|mjs)|connect\.html)$/,
  chatgpt:/^(?:plugin\.json|mcp\.json|build\.mjs|README\.md)$/,
  'chatgpt/assets':/^fixvibe\.svg$/,
  'chatgpt/skills/get-started':/^SKILL\.md$/,
@@ -47,6 +47,13 @@ function pack(label,items){
 }
 const source=Object.fromEntries(files.map(file=>[name+'/'+file,clean(file)]))
 pack('source',source)
+// Standalone publisher artifact. Do not mix it with the private gateway.
+pack('central',{
+ 'dist/central/index.js':clean('dist/central/index.js'),
+ 'dist/manifest.json':clean('dist/manifest.json'),
+ 'docs/V4.fa.md':clean('docs/V4.fa.md'),
+ 'LICENSE':clean('LICENSE')
+})
 // The standalone gateway does not ship every linked source file.
 function gatewayGuide(file){
  const base='https://github.com/sabeti01/FIXVIBE/blob/v'+ver+'/'+file

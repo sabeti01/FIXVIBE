@@ -1,0 +1,146 @@
+
+// The simulated adapter operates only on the synthetic catalog files written
+// by v4-packages.mjs. Its attestations never leave this disposable WordPress VM.
+$password=wp_generate_password(24,true);
+wp_install('Packages','owner','owner@example.org',false,'',$password);
+wp_installing(false);
+wp_set_current_user(1);
+require_once ABSPATH.'wp-content/plugins/fixvibe/fixvibe.php';
+function package_ok($ok,$label){
+    if(!$ok)throw new \RuntimeException('Failed '.$label);
+    echo 'PASS '.$label."\n";
+}
+function package_denied($fn,$label){
+    try{$fn();}catch(\Throwable $e){package_ok(true,$label);return;}
+    package_ok(false,$label);
+}
+add_filter('pre_http_request',function($pre,$args,$url){
+    if($url!==CENTRAL_GATEWAY.'/api/grant/check')return new \WP_Error('fixture_blocked');
+    $body=json_decode($args['body'],true);
+    if($body['proof']!=='package-proof')return new \WP_Error('revoked');
+    unset($body['proof']);
+    return ['response'=>['code'=>200],'body'=>wp_json_encode(['valid'=>true]+$body),'headers'=>[]];
+},10,3);
+add_filter('send_auth_cookies','__return_false');
+add_action('set_logged_in_cookie',function($cookie){$_COOKIE[LOGGED_IN_COOKIE]=$cookie;});
+$_COOKIE[LOGGED_IN_COOKIE]=wp_generate_auth_cookie(1,time()+600,'logged_in');
+$demo='fx-demo/fx-demo.php';
+$dependent='fx-dependent/fx-dependent.php';
+$catalog='fx-catalog/fx-catalog.php';
+$activate=['kind'=>'plugin','slug'=>$demo,'action'=>'activate'];
+$inventory=v4_inventory('plugin_inventory',['limit'=>1]);
+$rows=array_column(v4_inventory('plugin_inventory',[])['items'],null,'slug');
+package_ok(count($inventory['items'])===1&&$inventory['next']===1&&$rows[$demo]['version']==='1.0.0'&&!$rows[$demo]['active'],'inventory versions, active state and paging');
+$themes=array_column(v4_inventory('theme_status',[])['items'],null,'slug');
+$original_theme=get_stylesheet();
+$alternate=null;
+foreach($themes as $name=>$theme)if(!$theme['active']&&str_starts_with($name,'twenty')&&!wp_get_theme($name)->errors()){$alternate=$name;break;}
+package_ok($themes[$original_theme]['active']&&$alternate!==null,'installed and active themes');
+package_ok(in_array('independent_recovery_required',v4_preflight($activate)['issues'],true)&&!v4_available('plugin_activate',1),'missing provider blocks execution');
+package_denied(fn()=>v4_preflight(array_replace($activate,['slug'=>'fixvibe/fixvibe.php'])),'FIXVIBE cannot change itself');
+package_denied(fn()=>v4_preflight(array_replace($activate,['slug'=>'sqlite-database-integration/load.php'])),'database helper protected');
+package_denied(fn()=>v4_preflight(array_replace($activate,['slug'=>'../plugin.php'])),'unregistered path');
+package_ok(in_array('requirements_not_met',v4_preflight(array_replace($activate,['slug'=>'fx-unavailable/fx-unavailable.php']))['issues'],true),'plugin incompatible with PHP');
+package_ok(in_array('requirements_not_met',v4_preflight(['kind'=>'theme','slug'=>'fx-incompatible','action'=>'activate'])['issues'],true),'theme incompatible with PHP');
+package_ok(in_array('missing_dependencies',v4_preflight(array_replace($activate,['slug'=>$dependent]))['issues'],true),'activation dependency missing');
+$prepared=[];$stages=[];$fault='';$version=['plugin_install'=>'2.0.0','package_update'=>'1.1.0'];
+add_filter('fixvibe_v4_recovery',function($initial,$stage,$binding)use(&$prepared,&$stages,&$fault,$demo,$catalog,$alternate,$original_theme,$version){
+    $stages[]=$stage;
+    if($stage==='available')return $fault!=='absent';
+    if($binding['site']!==site_identity()||$binding['installation']!==v4_current_policy(1)['installation_id'])return false;
+    if($binding['owner']!==1||!v4_uuid_ok($binding['request_id']))return false;
+    $kind=$binding['kind'];$slug=$binding['slug'];$tool=$binding['tool'];
+    if($kind==='plugin'&&!in_array($slug,[$demo,$catalog],true))return false;
+    if($kind==='theme'&&!in_array($slug,[$alternate,$original_theme],true))return false;
+    $result=['binding'=>v4_obj_hash($binding),'healthy'=>true,'verified'=>true,'expires'=>time()+300];
+    $ref=$slug.'|'.$tool.'|'.$binding['sha256'].'|'.$binding['request_id'];
+    $source=$tool==='plugin_install'?'/fx-fixture-catalog':'/fx-fixture-demo';
+    if($stage==='prepared'){
+        $prepared[$ref]??=['snapshot_id'=>wp_generate_uuid4(),'restore_tested'=>true,'owner_approved'=>true,'space_ok'=>true,
+            'digest'=>hash_file('sha256',$source),'target_version'=>$version[$tool]??null];
+        $result+=$prepared[$ref];
+        if($fault==='missing_restore')$result['restore_tested']=false;
+        if($fault==='space')$result['space_ok']=false;
+        if($fault==='binding')$result['binding']=hash('sha256','other');
+        if($fault==='expired')$result['expires']=time()-1;
+        if($fault==='invalid_expiry')$result['expires']='tomorrow';
+        if($fault==='owner')$result['owner_approved']=false;
+        if($fault==='changed')$result['digest']=hash('sha256','alternate');
+        return $result;
+    }
+    if(!isset($prepared[$ref])||$prepared[$ref]['snapshot_id']!==$binding['snapshot_id']||$prepared[$ref]['digest']!==$binding['digest'])return false;
+    if($stage==='apply_registered_package'){
+        if(!hash_equals(hash_file('sha256',$source),$binding['digest']))return false;
+        if($tool==='package_update'&&$slug===$demo)copy('/fx-fixture-demo',WP_PLUGIN_DIR.'/fx-demo/fx-demo.php');
+        elseif($tool==='plugin_install'&&$slug===$catalog)copy('/fx-fixture-catalog',WP_PLUGIN_DIR.'/fx-catalog/fx-catalog.php');
+        elseif($tool==='plugin_uninstall'&&$slug===$catalog)unlink(WP_PLUGIN_DIR.'/fx-catalog/fx-catalog.php');
+        else return false;
+    }
+    return $result;
+},10,3);
+$selected=['operation_status'=>'read','operation_rollback'=>'review','plugin_activate'=>'review','plugin_deactivate'=>'review','activate_theme'=>'review',
+    'package_update'=>'review','plugin_install'=>'review','plugin_uninstall'=>'review'];
+$kid='abcdef0123456789';
+v4_set_policy($selected);
+$key=['name'=>'fixture','user'=>1,'until'=>time()+DAY_IN_SECONDS,'mode'=>'review','central'=>true,
+    'product'=>true,'hash'=>hash('sha256','example'),'profile'=>'public_v4','v4'=>v4_current_policy(1)];
+update_option('fxv_keys',[$kid=>$key],false);
+$ctx=['actor'=>hash('sha256','person'),'grant'=>wp_generate_uuid4(),'proof'=>'package-proof','direct'=>false];
+$submit=function($kind,$action,$slug)use($ctx,$kid,$key){
+    $preflight=v4_preflight(compact('kind','action','slug'));
+    if($preflight['issues'])throw new \RuntimeException(implode(',',$preflight['issues']));
+    $args=['slug'=>$slug,'sha256'=>$preflight['sha256']];
+    if($action==='update')$args['kind']=$kind;
+    return v4_submit($preflight['tool'],$args,$kid,$key,wp_generate_uuid4(),$ctx);
+};
+$approve=function($proposal,$expect='verified')use($password){
+    if($proposal['risk']!=='R3'||$proposal['status']!=='awaiting_approval')throw new \Exception('missing R3 review');
+    $op=$proposal['operation_id'];
+    v4_decide($op,'reauth',v4_review_nonce($op,'reauth'));
+    $_POST['redirect_to']=v4_review_url($op);
+    $user=wp_signon(['user_login'=>'owner','user_password'=>$password],true);
+    unset($_POST['redirect_to']);
+    if(is_wp_error($user))throw new \Exception('fixture login failed');
+    $out=v4_decide($op,'approve',v4_review_nonce($op,'approve'));
+    if($out['status']!==$expect)throw new \Exception('unexpected '.$out['action'].' state '.wp_json_encode($out));
+    return $out;
+};
+foreach(['missing_restore','space','expired','invalid_expiry','binding','owner'] as $fault){
+    package_denied(fn()=>$submit('plugin','activate',$demo),'invalid attestation '.$fault);
+}
+$fault='';
+$proposal=$submit('plugin','activate',$demo);
+$fault='changed';
+$approve($proposal,'denied');
+package_ok(!is_plugin_active($demo),'provider changed between approval and execution');
+$fault='';
+$proposal=$submit('plugin','activate',$demo);
+$fault='absent';
+$approve($proposal,'denied');
+package_ok(!is_plugin_active($demo),'provider unavailable at execution');
+$fault='';
+$proposal=$submit('plugin','activate',$demo);
+package_ok(!is_plugin_active($demo),'no activation before separate local approval');
+$done=$approve($proposal);
+package_ok(is_plugin_active($demo)&&$done['verification']['active']&&$done['verification']['healthy']&&!$done['rollback_available'],'real WordPress plugin activation and readback');
+package_denied(fn()=>v4_submit('operation_rollback',['original_id'=>$done['request_id']],$kid,$key,wp_generate_uuid4(),$ctx),'local rollback cannot replace provider recovery');
+checked(activate_plugin($dependent));
+$blocked=v4_preflight(['kind'=>'plugin','action'=>'deactivate','slug'=>$demo]);
+package_ok(in_array('has_dependents',$blocked['issues'],true)&&$blocked['active_dependents']===[$dependent],'active dependency prevents deactivation');
+deactivate_plugins($dependent);
+$done=$approve($submit('plugin','deactivate',$demo));
+package_ok(!is_plugin_active($demo)&&!$done['verification']['active'],'real WordPress plugin deactivation');
+$done=$approve($submit('theme','activate',$alternate));
+package_ok(get_stylesheet()===$alternate&&$done['verification']['active'],'theme switched');
+$approve($submit('theme','activate',$original_theme));
+package_ok(get_stylesheet()===$original_theme,'theme returned via separately reviewed switch');
+$done=$approve($submit('plugin','install',$catalog));
+package_ok($done['verification']['version']==='2.0.0'&&!$done['verification']['active'],'simulated catalog install does not activate');
+$done=$approve($submit('plugin','delete',$catalog));
+package_ok(!$done['verification']['installed'],'simulated inactive plugin deletion');
+$approve($submit('plugin','activate',$demo));
+$done=$approve($submit('plugin','update',$demo));
+package_ok($done['verification']['version']==='1.1.0'&&$done['verification']['active'],'simulated catalog upgrade preserves active state');
+package_ok(in_array('armed',$stages,true)&&in_array('apply_registered_package',$stages,true)&&in_array('readback',$stages,true),'separate provider guards exercised');
+update_option('fxv_host_preserve','keep');
+echo "PASS fixture packages\n";

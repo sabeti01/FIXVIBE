@@ -1,0 +1,141 @@
+$ok=activate_plugin('fixvibe/fixvibe.php');
+if(is_wp_error($ok))throw new Exception($ok->get_error_message());
+require_once WP_PLUGIN_DIR.'/fixvibe/v4-actions.php';
+function ensure_v4($yes,$label){
+    if(!$yes)throw new Exception('Failed '.$label);
+    echo "PASS $label\n";
+}
+function v4_refuse($cb,$label){
+    try{$cb();}catch(Exception $e){ensure_v4(true,$label);return;}
+    throw new Exception('Should refuse '.$label);
+}
+function exercise_v4($name,$payload,$check,$undo=true){
+    ensure_v4(Fixvibe\v4_validate(json_decode(wp_json_encode($payload)),Fixvibe\v4_registry()[$name]['schema_in']),"$name input schema");
+    $correlation=wp_generate_uuid4();
+    $snapshot=Fixvibe\v4_action_plan($name,$payload,$correlation);
+    $plan=json_decode(wp_json_encode($snapshot),true);
+    ensure_v4($plan===$snapshot&&$plan===Fixvibe\v4_action_plan($name,$payload,$correlation),"$name immutable plan");
+    $result=Fixvibe\v4_action_apply($name,$payload,$plan);
+    $verified=Fixvibe\v4_action_verify($name,$payload,$plan,$result);
+    ensure_v4($verified===Fixvibe\v4_action_verify($name,$payload,$plan,[])&&$check($verified['receipt'],$plan),"$name readback");
+    $rollback=function()use($name,$payload,$plan,$result,$verified,$correlation){
+        $reverse=Fixvibe\v4_rollback_plan($name,$payload,$plan,$result,$verified['after']);
+        $args=['original_id'=>$correlation];
+        $saved=Fixvibe\v4_action_apply('operation_rollback',$args,$reverse);
+        $recovered=Fixvibe\v4_action_verify('operation_rollback',$args,$reverse,$saved);
+        ensure_v4($reverse['risk']==='R3'&&!$reverse['rollback']&&Fixvibe\v4_obj_hash($recovered['after']['value'])===Fixvibe\v4_obj_hash($reverse['expected']),"$name guarded restore");
+    };
+    if($undo)$rollback();
+    return $rollback;
+}
+$draft=['title'=>'نوشته آزمایشی','content'=>"نمونه\nآزمایشی",'type'=>'post'];
+exercise_v4('draft_create',$draft,function($receipt,$plan)use($draft){
+    return $plan['risk']==='R1'&&get_post($receipt['id'])->post_content===$draft['content']&&get_post_status($receipt['id'])==='draft';
+});
+$save=function(){};
+add_action('save_post',$save);
+ensure_v4(Fixvibe\v4_action_plan('draft_create',$draft,wp_generate_uuid4())['risk']==='R2','third-party handler escalates draft');
+remove_action('save_post',$save);
+v4_refuse(fn()=>Fixvibe\v4_action_plan('draft_create',$draft+['post_status'=>'publish'],wp_generate_uuid4()),'cannot publish via draft');
+$member=wp_insert_user(['user_login'=>'test_author','role'=>'author','user_pass'=>wp_generate_password()]);
+$role=['id'=>$member,'role'=>'editor','sha256'=>Fixvibe\v4_member_read($member)['sha256']];
+exercise_v4('member_role',$role,fn($receipt,$plan)=>$receipt['role']==='editor'&&$plan['risk']==='R3'&&in_array('edit_others_posts',$plan['preview']['grant'],true));
+v4_refuse(fn()=>Fixvibe\v4_member_read(1),'connection owner protected');
+v4_refuse(fn()=>Fixvibe\v4_action_plan('member_role',array_replace($role,['role'=>'administrator'])),'administrator excluded');
+get_role('editor')->add_cap('manage_options');
+v4_refuse(fn()=>Fixvibe\v4_action_plan('member_role',array_replace($role,['sha256'=>Fixvibe\v4_member_read($member)['sha256']])),'contaminated editor excluded');
+get_role('editor')->remove_cap('manage_options');
+$custom=['slug'=>'fxv_writer','label'=>'دبیر','input'=>['read'=>true,'edit_posts'=>true]];
+exercise_v4('role_create',$custom,fn()=>get_role('fxv_writer')->has_cap('edit_posts'));
+v4_refuse(fn()=>Fixvibe\v4_action_plan('role_create',array_replace($custom,['input'=>['read'=>true,'activate_plugins'=>true]])),'unapproved role capability denied');
+add_role('fxv_writer','دبیر',['read'=>true]);
+exercise_v4('role_patch',['slug'=>'fxv_writer','input'=>$custom['input']],fn()=>get_role('fxv_writer')->has_cap('edit_posts'));
+exercise_v4('role_delete',['slug'=>'fxv_writer'],fn()=>!get_role('fxv_writer'));
+get_user_by('id',$member)->set_role('fxv_writer');
+v4_refuse(fn()=>Fixvibe\v4_action_plan('role_delete',['slug'=>'fxv_writer']),'role in use protected');
+exercise_v4('settings_patch',['input'=>['blogname'=>'عنوان جدید','start_of_week'=>5,'posts_per_page'=>12,'timezone_string'=>'Asia/Tehran']],fn()=>get_option('blogname')==='عنوان جدید');
+v4_refuse(fn()=>Fixvibe\v4_action_plan('settings_patch',['input'=>['siteurl'=>'https://invalid.test']]),'site URL protected');
+$style=['selector'=>'.post-title','input'=>['color'=>'#aa1234','padding_px'=>12]];
+exercise_v4('custom_css_patch',$style,fn()=>Fixvibe\v4_css_read()['rules']['.post-title']===$style['input']);
+exercise_v4('custom_css_patch',$style+['viewport'=>'mobile'],function()use($style){
+    $rules=Fixvibe\v4_css_read()['rules'];
+    return !isset($rules['.post-title'])&&$rules['mobile:.post-title']===$style['input']
+        &&Fixvibe\v4_design_rule('mobile:.post-title',$style['input'])==='@media (max-width:767px){.post-title{color:#aa1234;padding:12px;}}';
+});
+v4_refuse(fn()=>Fixvibe\v4_action_plan('custom_css_patch',['selector'=>'.x','input'=>['color'=>'url(https://invalid.test/)']]),'CSS grammar excludes URLs');
+$conflict=exercise_v4('settings_patch',['input'=>['blogname'=>'First change']],fn()=>true,false);
+update_option('blogname','Another administrator');
+v4_refuse($conflict,'third-party edit prevents undo');
+ensure_v4(get_option('blogname')==='Another administrator','preserve unrelated changes');
+$src='<!-- wp:paragraph --><p>سلام old English متن</p><!-- /wp:paragraph -->'
+    .'<table><tr><td>Keep table</td></tr></table> [sample label="unchanged"]';
+$id=wp_insert_post(['post_type'=>'post','post_status'=>'publish','post_title'=>'Post','post_content'=>$src]);
+$readSource=fn()=>get_post_field('post_content',$id,'raw');
+$edit=['id'=>$id,'sha256'=>hash('sha256',$src),'before'=>'سلام old','after'=>'سلام new'];
+exercise_v4('text_edit',$edit,fn()=>$readSource()===str_replace('سلام old','سلام new',$src));
+exercise_v4('block_edit',$edit+['path'=>'0'],fn()=>$readSource()===str_replace('سلام old','سلام new',$src));
+v4_refuse(fn()=>Fixvibe\v4_action_plan('text_edit',array_replace($edit,['before'=>'unchanged'])),'protect shortcode');
+exercise_v4('link_edit',['id'=>$id,'sha256'=>hash('sha256',$src),'before'=>'','after'=>'/guide/','anchor'=>'English'],
+    fn()=>$readSource()===str_replace('English','<a href="/guide/">English</a>',$src));
+ensure_v4($src===$readSource(),'document round trip exact');
+$revise=['id'=>$id,'sha256'=>Fixvibe\v4_post_summary($id)['sha256'],'input'=>['title'=>'به‌روزرسانی','excerpt'=>'Excerpt']];
+exercise_v4('post_revise',$revise,fn()=>$readSource()===$src&&get_post($id)->post_title==='به‌روزرسانی');
+ensure_v4(get_post($id)->post_title==='Post'&&get_post($id)->post_excerpt===''&&$src===$readSource(),'restore title and excerpt independently');
+$emails=0;
+$noMail=function()use(&$emails){$emails++;return true;};
+add_filter('pre_wp_mail',$noMail);
+$comment=['comment_post_ID'=>$id,'comment_type'=>'comment','comment_content'=>'Pending comment','comment_author_email'=>'private@example.org','comment_approved'=>'0'];
+$cid=wp_insert_comment($comment);
+$projection=Fixvibe\v4_comment_read($cid);
+ensure_v4(array_keys($projection)===['id','post_id','status','sha256']&&$projection['status']==='unapproved','private comment fields excluded');
+$moderate=['id'=>$cid,'status'=>'approved','sha256'=>$projection['sha256']];
+exercise_v4('comment_moderate',$moderate,fn($receipt)=>get_comment($cid)->comment_approved==='1'&&$receipt['status']==='approved');
+ensure_v4(!$emails&&get_comment($cid)->comment_approved==='0','comment status restored without notification');
+wp_update_comment(['comment_ID'=>$cid,'comment_content'=>'Edited by a moderator']);
+v4_refuse(fn()=>Fixvibe\v4_action_plan('comment_moderate',$moderate),'stale moderation rejected');
+foreach([['comment_type'=>'note'],['comment_type'=>'order_note'],['comment_approved'=>'spam'],['comment_approved'=>'trash']] as $excluded){
+    $other=wp_insert_comment(array_replace($comment,$excluded));
+    v4_refuse(fn()=>Fixvibe\v4_comment_read($other),'note, spam or trash unavailable');
+}
+remove_filter('pre_wp_mail',$noMail);
+foreach([301,302,307,308,410] as $status){
+    $args=['path'=>'/نمونه/','target'=>$status===410?'':'/guide/','sha256'=>Fixvibe\redirect_op('redirect_list',[])['sha256'],'input'=>['status'=>$status]];
+    exercise_v4('redirect_save',$args,fn()=>Fixvibe\redirect_op('redirect_list',[])['statuses']['/نمونه/']===$status);
+    ensure_v4(!Fixvibe\redirect_op('redirect_list',[])['count'],'redirect removed cleanly');
+}
+v4_refuse(fn()=>Fixvibe\v4_action_plan('redirect_save',array_replace($args,['target'=>'/نمونه/','input'=>['status'=>301]])),'block redirect loop');
+$file=wp_upload_bits('photo.png',null,base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRVoAAAAASUVORK5CYII='));
+$image=wp_insert_attachment(['post_mime_type'=>'image/png','post_title'=>'Photo','post_status'=>'inherit'],$file['file']);
+wp_update_attachment_metadata($image,['width'=>1,'height'=>1,'file'=>'photo.png','sizes'=>[]]);
+exercise_v4('media_edit',['id'=>$image,'sha256'=>Fixvibe\media_digest($image),'input'=>['title'=>'Fresh','alt'=>'Alternative','caption'=>'Caption']],
+    fn()=>get_post_meta($image,'_wp_attachment_image_alt',true)==='Alternative');
+ensure_v4(!metadata_exists('post',$image,'_wp_attachment_image_alt')&&get_the_title($image)==='Photo','restore absent media field');
+add_post_type_support('post','thumbnail');
+exercise_v4('media_attach',['id'=>$image,'sha256'=>Fixvibe\media_digest($image),'input'=>['post_id'=>$id,'previous_id'=>0]],
+    fn()=>get_post_thumbnail_id($id)===$image);
+ensure_v4(Fixvibe\v4_upload_ready(),'image library available');
+$canvas=imagecreatetruecolor(30,18);
+imagefill($canvas,0,0,imagecolorallocate($canvas,10,20,30));
+foreach(['imagepng','imagejpeg','imagewebp'] as $format){
+    ob_start();$format($canvas);$bytes=ob_get_clean();
+    $bytes.='PRIVATE_TRAILER';
+    $upload=['base64'=>base64_encode($bytes),'sha256'=>hash('sha256',$bytes),'alt'=>'Fixture'];
+    $proof=function($receipt,$plan)use($upload){
+        $file=get_attached_file($receipt['id']);
+        return is_file($file)&&getimagesize($file)[2]===IMAGETYPE_PNG&&hash_file('sha256',$file)===$receipt['sha256']
+            &&!str_contains(file_get_contents($file),'PRIVATE_TRAILER')&&str_contains(Fixvibe\v4_upload_preview($plan),'data:image/png;base64,')
+            &&!str_contains(wp_json_encode($receipt),$upload['base64'])&&get_post_meta($receipt['id'],'_wp_attachment_image_alt',true)==='Fixture';
+    };
+    exercise_v4('upload_media',$upload,$proof);
+}
+$svg='<svg xmlns="http://www.w3.org/2000/svg"></svg>';
+v4_refuse(fn()=>Fixvibe\v4_action_plan('upload_media',['base64'=>base64_encode($svg),'sha256'=>hash('sha256',$svg)],wp_generate_uuid4()),'reject vector');
+v4_refuse(fn()=>Fixvibe\v4_action_plan('upload_media',array_replace($upload,['sha256'=>str_repeat('0',64)]),wp_generate_uuid4()),'reject mismatched media digest');
+v4_refuse(fn()=>Fixvibe\v4_action_plan('upload_media',$upload+['filename'=>'external.png'],wp_generate_uuid4()),'reject caller paths');
+$large=str_repeat('x',163841);
+v4_refuse(fn()=>Fixvibe\v4_action_plan('upload_media',['base64'=>base64_encode($large),'sha256'=>hash('sha256',$large)],wp_generate_uuid4()),'reject payload over 160 KiB');
+$held=exercise_v4('upload_media',$upload,function($receipt)use(&$attachment){$attachment=$receipt['id'];return true;},false);
+update_post_meta($id,'_thumbnail_id',$attachment);
+v4_refuse($held,'do not remove a referenced image');
+ensure_v4(is_file(get_attached_file($attachment)),'preserve referenced image');
+echo "PASS actions\n";

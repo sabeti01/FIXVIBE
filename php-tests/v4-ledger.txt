@@ -1,0 +1,138 @@
+function ok4($condition,$name){
+    if(!$condition)throw new \RuntimeException('Failed '.$name);
+    echo 'PASS '.$name."\n";
+}
+function denied4($call,$name){
+    try{$call();}catch(\Throwable $e){ok4(true,$name);return;}
+    ok4(false,$name);
+}
+function login4($op=null){
+    global $fixture_password;
+    if($op){
+        $_POST['redirect_to']=v4_review_url($op);
+        $user=wp_signon(['user_login'=>'owner','user_password'=>$fixture_password],true);
+        if(is_wp_error($user))throw new \Exception('fixture login failed');
+    }else $_COOKIE[LOGGED_IN_COOKIE]=wp_generate_auth_cookie(1,time()+600,'logged_in');
+    unset($_POST['redirect_to']);
+}
+function decide4($op,$decision='approve'){
+    return v4_decide($op,$decision,v4_review_nonce($op,$decision));
+}
+function approve4($op){
+    decide4($op,'reauth');
+    login4($op);
+    return decide4($op);
+}
+global $wpdb;
+add_filter('send_auth_cookies','__return_false');
+add_action('set_logged_in_cookie',function($cookie){$_COOKIE[LOGGED_IN_COOKIE]=$cookie;});
+login4();
+v4_ledger_install();
+v4_ledger_install();
+ok4(get_option('fxv_v4_schema')==1,'repeatable schema migration');
+$kid='abcdef0123456789';
+$selected=['draft_create'=>'direct_low_risk','settings_patch'=>'review','operation_rollback'=>'review','operation_status'=>'read'];
+v4_set_policy($selected,60);
+$key=['name'=>'fixture','user'=>1,'until'=>time()+DAY_IN_SECONDS,'mode'=>'review','central'=>true,
+    'product'=>true,'hash'=>hash('sha256','example'),'profile'=>'public_v4','v4'=>v4_current_policy(1)];
+update_option('fxv_keys',[$kid=>$key],false);
+$ctx=['actor'=>hash('sha256','person'),'grant'=>wp_generate_uuid4(),'proof'=>'test-proof','direct'=>true];
+$review=array_replace($ctx,['direct'=>false]);
+$draft=['type'=>'post','title'=>'Private draft fixture','content'=>'Sensitive body stays local'];
+$id=wp_generate_uuid4();
+$online=true;
+$nested=[];
+add_filter('pre_http_request',function($pre,$args,$url)use(&$online,&$nested,$kid,$key,$ctx,$draft,$id){
+    if($url!==CENTRAL_GATEWAY.'/api/grant/check')return new \WP_Error('fixture_blocked');
+    $body=json_decode($args['body'],true);
+    if($body['request_id']===$id&&!$nested){
+        for($i=0;$i<19;$i++)$nested[]=v4_submit('draft_create',$draft,$kid,$key,$id,$ctx)['operation_id'];
+    }
+    if(!$online||$body['proof']!=='test-proof')return new \WP_Error('revoked');
+    unset($body['proof']);
+    return ['response'=>['code'=>200],'body'=>wp_json_encode(['valid'=>true]+$body),'headers'=>[]];
+},10,3);
+$a=v4_submit('draft_create',$draft,$kid,$key,$id,$ctx);
+ok4($a['status']==='verified'&&$a['verification']['status']==='draft'&&$a['rollback_available'],'opt-in draft verified');
+ok4(count($nested)===19&&array_unique($nested)===[$a['operation_id']]&&(int)wp_count_posts()->draft===1,'20 interleaved calls one operation one draft');
+ok4(v4_submit('draft_create',$draft,$kid,$key,$id,$ctx)===$a,'idempotent receipt');
+denied4(fn()=>v4_submit('draft_create',array_replace($draft,['title'=>'Conflict']),$kid,$key,$id,$ctx),'same UUID changed payload');
+denied4(fn()=>v4_status($id,$kid,$key,array_replace($ctx,['grant'=>wp_generate_uuid4()])),'another grant cannot read');
+denied4(fn()=>v4_status($id,$kid,$key,array_replace($ctx,['actor'=>hash('sha256','second')])),'another actor cannot read');
+$sealed=$wpdb->get_var("SELECT sealed FROM {$wpdb->prefix}fxv_operations");
+ok4($sealed&&!str_contains($sealed,'test-proof')&&!str_contains($sealed,$draft['content'])&&!str_contains(wp_json_encode($a),'test-proof'),'protected snapshot and receipt');
+$b=v4_submit('operation_rollback',['original_id'=>$id],$kid,$key,wp_generate_uuid4(),$review);
+$op=$b['operation_id'];
+ok4($b['status']==='awaiting_approval'&&$b['risk']==='R3','rollback independent R3');
+denied4(fn()=>decide4($op),'R3 requires separate login');
+denied4(fn()=>v4_decide($op,'approve','invalid'),'invalid nonce');
+decide4($op,'reauth');
+login4();
+denied4(fn()=>decide4($op),'unbound fresh session denied');
+$_POST['redirect_to']=v4_review_url($op);
+login4();
+denied4(fn()=>decide4($op),'cookie refresh without authentication denied');
+ok4(approve4($op)['status']==='verified'&&get_post_status($a['verification']['id'])==='trash'&&v4_status($id,$kid,$key,$review)['status']==='rolled_back','rollback and source verified');
+denied4(fn()=>decide4($op),'approval consumed once');
+$settings=['input'=>['blogname'=>'Fixture after review']];
+$plan=v4_submit('settings_patch',$settings,$kid,$key,wp_generate_uuid4(),$review,'dry_run');
+ok4($plan['status']==='planned'&&get_option('blogname')==='Ledger','immutable dry run');
+denied4(fn()=>v4_submit('settings_patch',['input'=>['blogname'=>'Other']],$kid,$key,wp_generate_uuid4(),$review,'commit',$plan['plan_id'],$plan['plan_hash']),'commit other payload denied');
+$commit=v4_submit('settings_patch',$settings,$kid,$key,wp_generate_uuid4(),$review,'commit',$plan['plan_id'],$plan['plan_hash']);
+ok4($commit['status']==='awaiting_approval'&&$commit['plan_hash']===$plan['plan_hash'],'fresh commit ID');
+denied4(fn()=>v4_submit('settings_patch',$settings,$kid,$key,wp_generate_uuid4(),$review,'commit',$plan['plan_id'],$plan['plan_hash']),'commit consumes plan');
+ob_start();v4_review_panel();$html=ob_get_clean();
+ok4(str_contains($html,'Fixture after review')&&!str_contains($html,$ctx['proof']),'local review preview');
+ok4(decide4($commit['operation_id'])['status']==='verified'&&get_option('blogname')==='Fixture after review','R2 local review');
+update_option('blogname','Human edit');
+denied4(fn()=>v4_submit('operation_rollback',['original_id'=>$commit['request_id']],$kid,$key,wp_generate_uuid4(),$review),'rollback stale target');
+$c=v4_submit('settings_patch',$settings,$kid,$key,wp_generate_uuid4(),$review);
+update_option('blogname','Race');
+ok4(decide4($c['operation_id'])['status']==='denied'&&get_option('blogname')==='Race','intervening edit preserved');
+$d=v4_submit('settings_patch',$settings,$kid,$key,wp_generate_uuid4(),$review);
+$online=false;
+ok4(decide4($d['operation_id'])['status']==='denied'&&get_option('blogname')==='Race','revoked or offline grant blocked');
+$online=true;
+$e=v4_submit('settings_patch',$settings,$kid,$key,wp_generate_uuid4(),$review);
+ok4(v4_cancel($e['request_id'],$kid,$key,$review)['status']==='cancelled','cancel review');
+$f=v4_submit('settings_patch',$settings,$kid,$key,wp_generate_uuid4(),$review);
+ok4(decide4($f['operation_id'],'reject')['status']==='rejected','reject review');
+$g=v4_submit('settings_patch',$settings,$kid,$key,wp_generate_uuid4(),$review);
+$exp=v4_record($g['operation_id'],true);
+$exp['expires']=time()-1;
+v4_save_record($exp);
+ok4(v4_status($g['request_id'],$kid,$key,$review)['status']==='expired','expiry');
+$h=v4_submit('settings_patch',$settings,$kid,$key,wp_generate_uuid4(),$review);
+$op=$h['operation_id'];$nonce=v4_review_nonce($op,'approve');
+$wpdb->update($wpdb->prefix.'fxv_operations',['sealed'=>'damaged'],['operation_id'=>$op]);
+denied4(fn()=>v4_decide($op,'approve',$nonce),'damaged backup prevents approval');
+ok4(get_option('blogname')==='Race','no effect with damaged snapshot');
+$old='v4:'.(time()-1).':'.bin2hex(random_bytes(16));
+claim_option('fxv_mutation_lock',$old);
+$lease=v4_lock();
+denied4(fn()=>v4_fence($old),'lost lease fenced');
+v4_unlock($old);
+v4_fence($lease);
+denied4(fn()=>v4_lock(),'active lease excludes second writer');
+v4_unlock($lease);
+$crash=function(){throw new \Exception('fixture after effect');};
+add_action('wp_after_insert_post',$crash);
+$j=v4_submit('draft_create',$draft,$kid,$key,wp_generate_uuid4(),$review);
+ok4(decide4($j['operation_id'])['status']==='unknown','post-effect failure persisted');
+remove_action('wp_after_insert_post',$crash);
+$fixed=v4_status($j['request_id'],$kid,$key,$review);
+ok4($fixed['status']==='verified'&&(int)wp_count_posts()->draft===1,'readback without second apply');
+$no_effect=function(){throw new \Exception('fixture before effect');};
+add_filter('wp_insert_post_data',$no_effect);
+$k=v4_submit('draft_create',$draft,$kid,$key,wp_generate_uuid4(),$review);
+ok4(decide4($k['operation_id'])['status']==='unknown','adapter interruption persisted');
+remove_filter('wp_insert_post_data',$no_effect);
+$held=v4_status($k['request_id'],$kid,$key,$review);
+ok4($held['status']==='manual_recovery'&&(int)wp_count_posts()->draft===1,'unproven effect held without replay');
+$deep=[];
+for($i=0;$i<65;$i++)$deep=[$deep];
+denied4(fn()=>v4_seal_record(['identity_hash'=>hash('sha256','deep'),'data'=>$deep]),'excess nesting rejected before persistence');
+$pending=v4_submit('settings_patch',$settings,$kid,$key,wp_generate_uuid4(),$review);
+v4_set_policy(['operation_status'=>'read']);
+ok4(decide4($pending['operation_id'])['status']==='denied'&&get_option('blogname')==='Race','policy epoch reduction blocked pending effect');
+echo "PASS ledger complete\n";

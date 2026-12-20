@@ -1,6 +1,7 @@
 // Public deployment only. The Sites edge authenticates the visitor, not the browser.
 import {hash,un,vault,wp,remote,unpack,id,Problem} from './core.js'
 import {EncryptJWT,jwtDecrypt} from 'jose'
+import {registry,revision} from './v4-catalog.js'
 
 export const origin='https://fixvibe-connect.fixam01.chatgpt.site'
 export const audience=origin+'/api/mcp'
@@ -59,17 +60,51 @@ export async function open(env,kind,token){
   return payload.kind===kind?payload:null
  }catch{return null}
 }
-export const profiles={read:'فقط خواندن عمومی',content:'محتوای عمومی',editor:'ویرایش محتوا و رسانه',seo:'سئو و محتوا',design:'طراحی و رسانه',shop:'فروشگاه',operations:'عملیات وردپرس',full:'همهٔ امکانات مجاز درگاه مرکزی'}
+export const profiles={read:'فقط خواندن عمومی',content:'محتوای عمومی',editor:'ویرایش محتوا و رسانه',seo:'سئو و محتوا',design:'طراحی و رسانه',shop:'فروشگاه',operations:'عملیات وردپرس',full:'همهٔ امکانات مجاز نسخهٔ ۳',public_v4:'مجوزهای انتخابی نسخهٔ ۴'}
+// Pairing freezes an upper bound. Unknown names, disabled adapters and risk
+// downgrades must not be accepted, even when a site advertises them.
+export function validMode(name,mode){
+ if(!Object.hasOwn(registry,name))return false
+ const row=registry[name]
+ if(row.disabled_reason||row.route!=='public_v4')return false
+ if(mode==='read')return row.min_risk==='R0'
+ if(mode==='review')return ['R1','R2','R3'].includes(row.min_risk)
+ return mode==='direct_low_risk'&&row.min_risk==='R1'&&row.direct_allowed===true
+}
+export function dependentScopes(modes){
+ const result={...modes}
+ if(result.operation_status!=='read')for(const [k,v] of Object.entries(result))if(v!=='read')delete result[k]
+ if(result.seo_read!=='read')delete result.seo_batch
+ return result
+}
+function pairingV4(p,live,url,others){
+ const {installation_id,epoch,rest_url,tools,direct_until}=live
+ if(live.revision!==revision||p.revision!==undefined&&p.revision!==revision)fail(409,'contract_changed')
+ if(typeof installation_id!=='string'||!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(installation_id)||
+    !Number.isSafeInteger(epoch)||epoch<1||rest_url!==url||
+    p.installation_id!==installation_id||p.epoch!==epoch||p.rest_url!==url||
+    !tools||typeof tools!=='object'||Array.isArray(tools)||!Object.keys(tools).length||
+    !Object.entries(tools).every(([k,v])=>validMode(k,v))||
+    !Number.isSafeInteger(direct_until)||direct_until<0||direct_until>8640000000000)fail(403,'invalid_scope')
+ if(others.some(other=>other.v4?.installation_id===installation_id&&other.url!==url))fail(409,'installation_conflict')
+ return {installation_id,epoch,rest_url,tools:dependentScopes(tools),direct_until,revision}
+}
 export function visible(sites,grants=[]){
  return {connected:sites.length>0,sites:sites.map(c=>{
    const times=grants.filter(g=>g.refresh&&g.links.includes(c.link)).map(g=>g.until*1000)
-   return {site:id(c),mode:c.profile==='read'?'read':'review',profile:c.profile||'content',expires:c.expires,version:c.version,
+   const modes=c.v4&&Object.values(c.v4.tools)
+   const mode=modes?(modes.every(v=>v==='read')?'read':modes.includes('direct_low_risk')&&c.v4.direct_until>now()?'direct_low_risk':'review'):c.profile==='read'?'read':'review'
+   return {site:id(c),mode,profile:c.profile||'content',expires:c.expires,version:c.version,
+     ...(c.v4?{policy_epoch:c.v4.epoch,permitted_count:modes.length}:{}),
      grant_expires:times.length?new Date(Math.min(Date.parse(c.expires),Math.max(...times))).toISOString():c.grant_expires||null}
  })}
 }
 function unlink(state,link){
  state.consentVersion=crypto.randomUUID()
- for(const grant of state.grants)grant.links=grant.links.filter(v=>v!==link)
+ for(const grant of state.grants){
+   grant.links=grant.links.filter(v=>v!==link)
+   if(grant.permissions)delete grant.permissions[link]
+ }
  state.grants=state.grants.filter(g=>g.links.length)
 }
 export async function account(env,sub){
@@ -123,16 +158,39 @@ export async function setup(req,env,sub){
  if(!sub)fail(401,'login_required')
  if(req.headers.get('Origin')!==origin||req.headers.get('X-Fixvibe')!=='setup')fail(403)
  const q=await body(req,'application/json',4800)
- if(!['pair','status','disconnect','revoke','revoke_site'].includes(q.action))fail()
+ if(!['pair','status','disconnect','revoke','revoke_site','revoke_tool'].includes(q.action))fail()
  throttle('setup/'+sub,30)
  const {state,save}=await account(env,sub)
  const i=state.sites.findIndex(c=>id(c)===q.site)
- if(q.action==='status')return json({...visible(state.sites,state.grants),clients:state.grants.filter(g=>g.refresh).length})
+ const dashboard=()=>{
+   const status=visible(state.sites,state.grants)
+   state.sites.forEach((c,n)=>{
+     if(c.v4)status.sites[n].granted_tools=[...new Set(state.grants.filter(g=>g.refresh&&g.links.includes(c.link))
+       .flatMap(g=>Object.keys(g.permissions?.[c.link]||{})))].sort()
+   })
+   return {...status,clients:state.grants.filter(g=>g.refresh).length}
+ }
+ if(q.action==='status')return json(dashboard())
+ if(q.action==='revoke_tool'){
+   const c=state.sites[i]
+   if(!c?.v4||typeof q.tool!=='string'||!Object.hasOwn(c.v4.tools,q.tool))fail(404,'unknown_tool')
+   for(const g of state.grants){
+     const allowed=g.permissions?.[c.link]
+     if(!allowed)continue
+     delete allowed[q.tool]
+     g.permissions[c.link]=dependentScopes(allowed)
+     if(!Object.keys(g.permissions[c.link]).length)g.links=g.links.filter(v=>v!==c.link)
+   }
+   state.grants=state.grants.filter(g=>g.links.length)
+   state.consentVersion=crypto.randomUUID()
+   await save()
+   return json(dashboard())
+ }
  if(q.action==='revoke_site'){
    if(i<0)fail(404,'unknown_site')
    unlink(state,state.sites[i].link)
    await save()
-   return json(visible(state.sites,state.grants))
+   return json(dashboard())
  }
  if(q.action==='revoke'){
    state.grants=[]
@@ -145,7 +203,7 @@ export async function setup(req,env,sub){
    const [old]=state.sites.splice(i,1)
    unlink(state,old.link)
    await save()
-   return json({...visible(state.sites,state.grants),revoked:await revoke(old)})
+   return json({...dashboard(),revoked:await revoke(old)})
  }
  throttle('pair/'+sub,6)
  const profile=q.profile??'content'
@@ -163,7 +221,11 @@ export async function setup(req,env,sub){
    if(result.isError||live.site!==q.site||live.central!==true||!live.read||!live.review||live.management||live.draft_direct)fail(403,'invalid_scope')
    if((p.profile??'content')!==profile||(live.profile??'content')!==profile)fail(403,'invalid_scope')
    c.profile=profile
-   c.allowed=Array.isArray(live.allowed_tools)?live.allowed_tools.filter(k=>typeof k==='string'&&/^[a-z_]{1,48}$/.test(k)).slice(0,120):[]
+   if(profile==='public_v4'){
+     c.v4=pairingV4(p,live,mcp,state.sites)
+   }else{
+     c.allowed=Array.isArray(live.allowed_tools)?[...new Set(live.allowed_tools.filter(k=>typeof k==='string'&&/^[a-z_]{1,48}$/.test(k)))]:[]
+   }
    c.version=String(live.fixvibe||'').slice(0,30)
    if(old){unlink(state,old.link);state.sites[i]=c}
    else state.sites.push(c)
@@ -174,5 +236,5 @@ export async function setup(req,env,sub){
    if(!check.state.sites.some(v=>v.link===c.link)){await revoke(c);throw err}
  }
  const revoked=old?await revoke(old):true
- return json({...visible(state.sites,state.grants),revoked,paired:q.site})
+ return json({...dashboard(),revoked,paired:q.site})
 }

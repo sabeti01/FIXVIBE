@@ -23,7 +23,8 @@ const origin = 'https://fixvibe-connect.fixam01.chatgpt.site'
 const ext = manifest.extensions['com.openai']
 const ui = ext.interface
 assert.equal(manifest.name, 'fixvibe')
-assert.match(manifest.version, /^\d+\.\d+\.\d+$/)
+assert.match(manifest.version, /^\d+\.\d+\.\d+(?:-(?:alpha|beta|rc)\.\d+)?$/)
+assert.equal(manifest.version,JSON.parse(readFileSync(join(dir,'..','package.json'),'utf8')).version)
 assert.equal(manifest.$schema, 'https://agent-plugins.org/schemas/1.0.0/plugin.schema.json')
 assert.equal(mcp.$schema, 'https://agent-plugins.org/schemas/1.0.0/mcp.schema.json')
 assert.deepEqual(Object.keys(mcp.mcpServers), ['fixvibe'])
@@ -52,12 +53,13 @@ assert.equal(ui.logo, './assets/fixvibe.svg')
 assert.equal(ui.composerIcon, ui.logo)
 assert.match(files[paths[3]].toString(), /viewBox="0 0 128 128"/)
 const {positive, negative} = ext.review.test_cases
-assert.equal(positive.length, 5)
-assert.equal(negative.length, 3)
+assert.equal(positive.length, 9)
+assert.equal(negative.length, 4)
 assert.ok([...positive, ...negative].every(c => c.description.trim() && c.prompt.trim()))
 assert.ok(positive.every(c => c.expected_behavior.trim()))
 assert.deepEqual(new Set(positive.flatMap(c => c.tools_triggered.split(/,\s*/))),
-  new Set(['connection_status','site_info','read_content','change_content','check_approval_status']))
+  new Set(['connection_status','site_info','read_content','change_content','check_approval_status',
+    'capabilities','draft_create','member_read','member_role','operation_status','operation_rollback','plugin_inventory','package_preflight']))
 
 const zip = zipSync(files, {level: 8, mtime: new Date(2026, 0, 1)})
 const unpacked = unzipSync(zip)

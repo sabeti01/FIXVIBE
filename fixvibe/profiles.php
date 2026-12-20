@@ -16,6 +16,11 @@ function central_profiles(){
     ];
 }
 function central_names($key){
+    if(isset($key['v4'])){
+        // Only the small public read projection can reuse execute(). No writes.
+        return array_values(array_intersect(['audit_page','document_slice','elementor_read','seo_read','media_summary','redirect_list','elementor_widgets'],
+            array_keys($key['v4']['tools'])));
+    }
     $profile=$key['profile']??'content';
     if(empty($key['central'])||!owner($key)||!content_only($key)||$key['mode']!=='review'||!isset(central_profiles()[$profile]))return [];
     $names=['site_info','rest_api','check_approval_status','connector_status','approval_status'];

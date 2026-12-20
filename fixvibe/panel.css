@@ -1,5 +1,16 @@
 @font-face{font-family:FxV;src:url(regular.woff2);font-display:swap}
 @font-face{font-family:FxV;src:url(bold.woff2);font-weight:700;font-display:swap}
+#fxv .v4grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(345px,100%),1fr));gap:8px;max-height:520px;overflow:auto;padding:3px}
+#fxv .v4grid label{display:flex;align-items:center;justify-content:space-between;margin:0;padding:12px;gap:8px;background:#f4f7fb;border-radius:12px;flex-wrap:wrap}
+#fxv .v4grid label[hidden]{display:none}
+#fxv .v4grid select{margin:0;width:auto;max-width:100%;font-size:13px}
+#fxv .v4grid small{display:block;color:#465977;font-size:12px;overflow-wrap:anywhere;text-align:right}
+#fxv .v4controls{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+#fxv .v4controls input,#fxv .v4controls select{width:auto;max-width:100%;margin:0}
+#fxv .v4 :focus-visible{outline:2px solid #164fce;outline-offset:2px}
+#fxv .v4 form{display:block}
+#fxv .v4 input[type=checkbox]{width:18px;height:18px}
+#fxv .v4 summary{font-weight:bold;font-size:16px}
 #fxv{max-width:980px;margin:26px auto 60px;padding:0 20px;font:15px/1.9 FxV,Arial,sans-serif;color:#132d46;text-align:right;--blue:#164fce;--line:#dce5ec}
 #fxv *{box-sizing:border-box}
 #fxv [hidden]{display:none!important}

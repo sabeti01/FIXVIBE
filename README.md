@@ -2,6 +2,10 @@
 
 # FIXVIBE
 
+**Public v4 alpha branch** · [Setup and recovery](docs/V4.fa.md) · [Coverage and limitations](docs/v4-coverage.md) · [Test evidence](docs/v4-validation.md)
+
+The public download links below refer to the current 3.3.0 release. This branch builds a separate 4.0.0-alpha.1 test package. The new profile requires a matching gateway build and fresh consent.
+
 **Free, open-source WordPress MCP connector for AI assistants**
 
 [Download the WordPress plugin · 3.3.0](https://github.com/sabeti01/FIXVIBE/releases/download/v3.3.0/FIXVIBE-3.3.0.zip) · [110 private gateway tools](docs/TOOLS.md) · [Deployment guide](docs/PUBLISHER.md) · [GPL-2.0-or-later](LICENSE)

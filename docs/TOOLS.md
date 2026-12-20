@@ -1,4 +1,4 @@
-# FIXVIBE 3.3.0 · 110 MCP gateway tools
+# FIXVIBE 4.0.0-alpha.1 · 110 MCP gateway tools
 
 [Getting started](../README.md) · [راهنمای فارسی](README.fa.md) · [Operator guide](PUBLISHER.md)
 

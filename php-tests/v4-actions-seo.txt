@@ -1,0 +1,20 @@
+$yoast=defined('WPSEO_VERSION');
+ensure_v4($yoast xor defined('RANK_MATH_VERSION'),'one SEO provider');
+update_option('blog_public','1');
+if(!$yoast)add_option('rank_math_registration_skip',true);
+$id=wp_insert_post(['post_type'=>'post','post_title'=>'Test','post_status'=>'publish','post_content'=>'Test paragraph']);
+file_put_contents('/seo.id',(string)$id);
+$read=fn()=>Fixvibe\seo_op('seo_read',['id'=>$id]);
+$fields=['title'=>'Search fixture','description'=>'Summary fixture','focus_keyword'=>'primary',
+    'canonical'=>'https://fixture.test/preferred/','robots'=>'index,follow','og_title'=>'Social title','og_description'=>'Social description',
+    'twitter_title'=>'Twitter title','twitter_description'=>'Twitter description'];
+if(!$yoast)$fields['twitter_use_facebook']='off';
+$initial=$read();
+$input=['id'=>$id,'sha256'=>$initial['sha256'],'input'=>$fields];
+$check=fn()=>$read()['fields']['title']==='Search fixture'&&$read()['fields']['description']==='Summary fixture';
+exercise_v4('seo_edit',$input,$check);
+ensure_v4($read()===$initial,'exact SEO restoration');
+v4_refuse(fn()=>Fixvibe\v4_action_plan('seo_edit',array_replace($input,['input'=>['canonical'=>'https://invalid.test/x']])),'deny cross-site canonical');
+exercise_v4('seo_edit',$input,$check,false);
+v4_refuse(fn()=>Fixvibe\v4_action_plan('seo_edit',$input),'deny stale SEO');
+echo "PASS extension actions\n";

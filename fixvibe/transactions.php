@@ -40,12 +40,10 @@ function claim_option($option,$value){
     return (bool)$ok;
 }
 function lock_mutation(){
-    $id=bin2hex(random_bytes(12));
-    if(!claim_option('fxv_mutation_lock',$id))throw new \Exception('Another operation may be in progress. Inspect its result before retrying.');
-    return $id;
+    return v4_lock();
 }
 function unlock_mutation($id){
-    if(raw_option('fxv_mutation_lock')===$id)delete_option('fxv_mutation_lock');
+    v4_unlock($id);
 }
 function request_lookup($kid,$key,$id){
     $rec=raw_option('fxv_req_'.request_token($kid,$id));

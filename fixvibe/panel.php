@@ -9,8 +9,8 @@ add_action('admin_menu',function(){
     $hook=add_menu_page('FIXVIBE','FIXVIBE','manage_options','fixvibe',__NAMESPACE__.'\panel','dashicons-rest-api',59);
     add_action("load-$hook",function(){
         nocache_headers();
-        wp_enqueue_style('fxv',plugins_url('panel.css',__FILE__),[],'3.3.0');
-        wp_enqueue_script('fxv',plugins_url('panel.js',__FILE__),[],'3.3.0',true);
+        wp_enqueue_style('fxv',plugins_url('panel.css',__FILE__),[],'4.0.0-alpha.1');
+        wp_enqueue_script('fxv',plugins_url('panel.js',__FILE__),[],'4.0.0-alpha.1',true);
     });
 });
 function decide($id,$action){
@@ -58,6 +58,9 @@ function action_form($op,$id=''){
 }
 function panel(){
     if(!current_user_can('manage_options'))return;
+    ob_start();
+    v4_panel();
+    $public_v4=ob_get_clean();
     $url=rest_url('fixvibe/v1/mcp');
     $site='fixvibe_'.trim(preg_replace('/[^a-z0-9]+/','_',strtolower(wp_parse_url(home_url(),PHP_URL_HOST))),'_').'_'.substr(hash('sha256',$url),0,6);
     $env=strtoupper($site).'_TOKEN';
@@ -155,7 +158,7 @@ function panel(){
     <div><h1>اتصال به ChatGPT</h1>
     <?php if(gateway()===CENTRAL_GATEWAY):?>
     <p>با زدن دکمه، نشانی سایت و مجوز یک‌بارمصرف به درگاه رایگان <bdi dir="ltr"><?=esc_html(wp_parse_url(CENTRAL_GATEWAY,PHP_URL_HOST))?></bdi> منتقل می‌شود. حساب و دامنه را در درگاه تأیید کنید.</p>
-    <p>اعتبار کلید ۹۰ روز است. حالت پیش‌فرض فقط محتوای عمومی را می‌خواند و ویرایش یا پیش‌نویس پیشنهاد می‌دهد. هر تغییر را باید در وردپرس تأیید کنید. برای تغییر سطح دسترسی، اتصال جدید بسازید و مجوز قبلی را لغو کنید. <a href="<?=esc_url(CENTRAL_GATEWAY.'/privacy')?>" target="_blank" rel="noopener noreferrer">حریم خصوصی</a></p>
+    <p>اعتبار کلید ۹۰ روز است. پیش‌فرض اتصال تازه فقط خواندن است. برای مدیریت، مجوزهای نسخهٔ ۴ را پایین صفحه انتخاب کنید. تغییرات عمومی به تأیید شما نیاز دارند. <a href="<?=esc_url(CENTRAL_GATEWAY.'/privacy')?>" target="_blank" rel="noopener noreferrer">حریم خصوصی</a></p>
     <p>دسترسی تخصصی می‌تواند اطلاعات رسانه، تنظیمات طراحی، داده‌های سئو، وضعیت سفارش و مبلغ آن یا اطلاعات فنی را با دستیار به اشتراک بگذارد. فقط موارد لازم را انتخاب کنید.</p>
     <?php elseif(gateway()):?>
     <p>درگاه خصوصی <bdi dir="ltr"><?=esc_html(gateway())?></bdi> مجوز اتصال را دریافت می‌کند. دامنه و حساب مقصد را تأیید کنید.</p>
@@ -163,6 +166,7 @@ function panel(){
     <?php if(is_ssl()): connect_button();?><button type="button" id="newkey" aria-expanded="false" aria-controls="maker">کلید برای سایر دستیارها</button><?php else:?><strong>ابتدا HTTPS را در سایت فعال کن.</strong><?php endif;?></div>
     <svg viewBox="0 0 310 140" aria-hidden="true"><g fill="none" stroke="#a8f3d9" stroke-width="2"><?php for($i=0;$i<9;$i++):?><path d="M37 70 C105 <?= -85+$i*24 ?> 199 <?= 222-$i*22 ?> 273 70" opacity="<?=0.33+$i*.08?>"/><?php endfor;?></g><g fill="#fff"><circle cx="37" cy="70" r="28"/><circle cx="273" cy="70" r="28"/></g><text x="37" y="81" font-family="Georgia" font-size="32" fill="#164fce" text-anchor="middle">W</text><path d="M273 51Q274 69 291 70Q274 71 273 89Q272 71 255 70Q272 69 273 51" fill="#164fce"/></svg>
     </section>
+    <?php echo $public_v4;?>
     <div id="maker" hidden><?php action_form('create');?>
     <label>نام اتصال<input name="label" required maxlength="55" placeholder="مثلاً Codex لپ‌تاپ"></label>
     <label>دسترسی<select name="mode"><?php foreach($modes as $k=>$v):?><option value="<?=$k?>"><?=$v?></option><?php endforeach;?></select></label>
@@ -203,7 +207,7 @@ bearer_token_env_var = "<?=esc_html($env)?>"</pre>
     <?php action_form(!empty($item['quick'])?'slow':'fast',$id);?><button><?=empty($item['quick'])?'اجازهٔ ساخت مستقیم پیش‌نویس جدید':'تأیید دستی پیش‌نویس جدید'?> · <?=esc_html($item['name'])?></button></form>
     <?php endif;?>
     <?php if(!empty($item['central'])):?>
-    <p>درگاه مرکزی · <?=esc_html(central_profiles()[$item['profile']??'content']??'غیرفعال')?></p>
+    <p>درگاه مرکزی · <?=esc_html(isset($item['v4'])?'نسخهٔ ۴ · سیاست '.$item['v4']['epoch']:(central_profiles()[$item['profile']??'content']??'غیرفعال'))?></p>
     <?php if(owner($item)):?><details><summary>ابزارهای مجاز این کلید</summary><p dir="ltr"><?=esc_html(implode(', ',central_names($item)))?></p></details><?php endif;?>
     <?php elseif(!empty($item['product'])&&owner($item)&&$item['user']===get_current_user_id()&&$item['mode']==='review'):?>
     <div><strong><?=esc_html($item['name'])?> · <?=management($item)?'مدیریت سایت':'فقط محتوا'?></strong>

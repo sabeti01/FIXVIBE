@@ -1,0 +1,25 @@
+ensure_v4(function_exists('pll_get_post_language'),'Polylang '.POLYLANG_VERSION);
+foreach(['en'=>'en_US','fr'=>'fr_FR','de'=>'de_DE'] as $slug=>$locale){
+    $lang=PLL()->model->add_language(['name'=>$slug,'slug'=>$slug,'locale'=>$locale,'flag'=>$slug==='en'?'us':$slug,'rtl'=>false,'term_group'=>0]);
+    if(is_wp_error($lang))throw new Exception($lang->get_error_message());
+    $posts[$slug]=wp_insert_post(['post_type'=>'post','post_title'=>'Post '.$slug,'post_status'=>'publish','post_content'=>'Source '.$slug]);
+    pll_set_post_language($posts[$slug],$slug);
+}
+ensure_v4(Fixvibe\v4_polylang_ready(),'supported isolated Polylang');
+$sha=fn($id)=>Fixvibe\v4_seo_summary($id)['sha256'];
+$pair=fn($one,$two)=>['id'=>$one,'sha256'=>$sha($one),'other_id'=>$two,'other_sha256'=>$sha($two)];
+$en=$posts['en'];$fr=$posts['fr'];$de=$posts['de'];
+$payload=$pair($en,$fr);
+$check=fn()=>pll_get_post($en,'fr')===$fr&&pll_get_post($fr,'en')===$en&&get_post($fr)->post_content==='Source fr'&&!pll_get_post($de,'fr');
+exercise_v4('translation_link',$payload,$check);
+ensure_v4($payload===$pair($en,$fr)&&!pll_get_post($fr,'en')&&!pll_get_post($en,'fr'),'restore disconnected language posts');
+v4_refuse(fn()=>Fixvibe\v4_action_plan('translation_link',array_replace($payload,['other_sha256'=>str_repeat('0',64)])),'second stale translation refused');
+v4_refuse(fn()=>Fixvibe\v4_action_plan('translation_link',$pair($en,$en)),'same translation refused');
+$restore=exercise_v4('translation_link',$pair($en,$fr),$check,false);
+v4_refuse(fn()=>Fixvibe\v4_action_plan('translation_link',$pair($en,$de)),'existing group refused');
+pll_save_post_translations($posts);
+v4_refuse($restore,'restore must not detach a third language');
+ensure_v4(pll_get_post($en,'de')===$de&&pll_get_post($fr,'en')===$en,'preserve expanded language group');
+wp_update_post(['ID'=>$de,'post_status'=>'private']);
+ensure_v4(!in_array($de,Fixvibe\v4_seo_summary($en)['translations'],true),'private translation ID removed from public projection');
+echo "PASS extension actions\n";

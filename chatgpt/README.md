@@ -1,5 +1,7 @@
 # FIXVIBE for ChatGPT
 
+This checkout builds **4.0.0-alpha.1** for testing with a matching central Worker. Follow [the public v4 setup guide](../docs/V4.fa.md). The published 3.3.0 links below remain the legacy path. The v4 client uses explicit site and tool consent. Only eligible drafts can be direct, and WordPress approvals are independent of chat.
+
 The shared connector lets a WordPress administrator pair a site, read public posts and pages, propose drafts or edits, and check review tickets. Drafts, private content and password-protected items stay out of public reads. No separate server or FIXVIBE subscription is required for the site owner. ChatGPT availability, account costs and workspace permissions still apply.
 
 **Use the [WordPress installer](../README.md) in WordPress.** The ZIP built here packages a separate [Agent Plugin](https://developers.openai.com/plugins/build/plugins) for ChatGPT. Building it does not install it in anyone's account or establish directory approval.

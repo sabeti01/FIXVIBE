@@ -1,0 +1,220 @@
+<?php
+namespace Fixvibe;
+defined('ABSPATH')||exit;
+require_once __DIR__.'/v4-registry.php';
+require_once __DIR__.'/v4-ledger.php';
+require_once __DIR__.'/v4-actions.php';
+require_once __DIR__.'/v4-packages.php';
+require_once __DIR__.'/v4-projections.php';
+require_once __DIR__.'/v4-panel.php';
+
+// This is a distinct, opt-in protocol. No v3 product key becomes a v4 key.
+function v4_location(){
+    return ['site'=>site_identity(),'rest_url'=>rest_url('fixvibe/v1/mcp'),'blog_id'=>(int)get_current_blog_id(),
+        'network_id'=>is_multisite()?(int)get_current_network_id():0];
+}
+function v4_enabled(){
+    return is_ssl()&&gateway()===CENTRAL_GATEWAY&&!(defined('FIXVIBE_DISABLE_PUBLIC_V4')&&FIXVIBE_DISABLE_PUBLIC_V4)
+        &&!empty(get_option('fxv_v4_policies',[])[get_current_user_id()]['tools']);
+}
+function v4_current_policy($uid){
+    $local=raw_option('fxv_v4_installation');
+    $policy=raw_option('fxv_v4_policies')[$uid]??null;
+    v4_require(is_ssl()&&gateway()===CENTRAL_GATEWAY&&!(defined('FIXVIBE_DISABLE_PUBLIC_V4')&&FIXVIBE_DISABLE_PUBLIC_V4)
+      &&!empty($policy['tools'])&&$policy['revision']===V4_REVISION&&$local&&$local['location']===v4_location()
+      &&$policy['installation_id']===$local['id']&&user_can($uid,'manage_options'),'reconnect_required');
+    return $policy+v4_location();
+}
+function v4_available($name,$uid){
+    $item=v4_registry()[$name]??null;
+    if(!$item||$item['disabled_reason'])return false;
+    foreach($item['required_wp_caps'] as $cap){
+        if($cap==='edit_post')continue; // checked against the exact object
+        if(!user_can($uid,$cap))return false;
+    }
+    if($item['min_risk']!=='R0'&&(!function_exists('openssl_encrypt')||!function_exists('openssl_decrypt')))return false;
+    if(is_multisite()&&($item['min_risk']==='R3'||$item['domain']==='users'))return false;
+    if(in_array($name,['text_edit','link_edit','block_edit'],true)&&(!method_exists('WP_HTML_Tag_Processor','next_token')||!method_exists('WP_HTML_Tag_Processor','get_modifiable_text')))return false;
+    foreach($item['prerequisites'] as $dep){
+        if(!match($dep){
+            'one_seo_provider'=>defined('WPSEO_VERSION')!==defined('RANK_MATH_VERSION'),
+            'elementor'=>did_action('elementor/loaded')&&class_exists('\Elementor\Plugin'),
+            'woocommerce'=>function_exists('wc_get_product'),
+            'polylang'=>function_exists(__NAMESPACE__.'\v4_polylang_ready')&&v4_polylang_ready(),
+            'abilities'=>function_exists('wp_get_abilities'),
+            'image_decode'=>function_exists(__NAMESPACE__.'\v4_upload_ready')&&v4_upload_ready(),
+            'independent_recovery'=>v4_recovery_ready($name),
+            default=>false
+        })return false;
+    }
+    return true;
+}
+function v4_set_policy($selected,$minutes=0,$expected=null){
+    $uid=get_current_user_id();
+    v4_require(is_ssl()&&current_user_can('manage_options')&&gateway()===CENTRAL_GATEWAY&&is_array($selected),'policy_denied');
+    $tools=[];
+    foreach($selected as $name=>$mode){
+        if($mode==='off')continue;
+        $item=v4_registry()[$name]??null;
+        v4_require($item&&v4_available($name,$uid)&&($item['min_risk']==='R0'?$mode==='read':
+            ($mode==='review'||($item['direct_allowed']&&$mode==='direct_low_risk'))),'policy_denied');
+        $tools[$name]=$mode;
+    }
+    $direct=in_array('direct_low_risk',$tools,true);
+    v4_require(!$direct||in_array($minutes,[15,60,240],true),'direct_expiry_required');
+    if($tools&&array_diff($tools,['read']))v4_require(isset($tools['operation_status']),'status_required');
+    $token=v4_lock();
+    try{
+        $policies=raw_option('fxv_v4_policies')??[];
+        $epoch=(int)($policies[$uid]['epoch']??0);
+        v4_require($expected===null||$expected===$epoch,'stale_policy');
+        $local=raw_option('fxv_v4_installation');
+        if(!$local||$local['location']!==v4_location()){
+            $local=['id'=>wp_generate_uuid4(),'location'=>v4_location()];
+            v4_require(update_option('fxv_v4_installation',$local,false),'installation_error');
+            $policies=[];
+        }
+        ksort($tools);
+        $policies[$uid]=['epoch'=>$epoch+1,'tools'=>$tools,'installation_id'=>$local['id'],'revision'=>V4_REVISION,
+            'direct_until'=>$direct?time()+$minutes*60:0];
+        v4_fence($token);
+        v4_require(update_option('fxv_v4_policies',$policies,false),'save_failed');
+        return $policies[$uid];
+    }finally{v4_unlock($token);}
+}
+function v4_live_key($kid,$key){
+    $live=raw_option('fxv_keys')[$kid]??null;
+    v4_require($live&&$live===$key&&owner($live)&&!empty($live['central'])&&content_only($live)&&$live['mode']==='review'
+        &&$live['profile']==='public_v4'&&$live['v4']===v4_current_policy($live['user']),'reconnect_required');
+    return $live['v4'];
+}
+function v4_guard($kid,$key,$name,$ctx,$request_id,$effect=false){
+    $v=v4_live_key($kid,$key);
+    $mode=$v['tools'][$name]??null;
+    v4_require($mode&&get_current_user_id()===(int)$key['user']&&v4_available($name,$key['user']),'tool_denied');
+    v4_require(is_string($ctx['actor']??null)&&preg_match('/^[a-f0-9]{64}$/D',$ctx['actor'])&&v4_uuid_ok($ctx['grant']??null)
+        &&is_bool($ctx['direct']??null)&&is_string($ctx['proof']??null)&&strlen($ctx['proof'])<=6000,'invalid_grant');
+    if($mode==='direct_low_risk'&&$v['direct_until']<=time())$mode='review';
+    if($effect){
+        v4_require($mode!=='read'&&v4_uuid_ok($request_id)&&$ctx['proof']!==''&&(!$ctx['direct']||$mode==='direct_low_risk'),'grant_denied');
+        $expected=['tool'=>$name,'request_id'=>$request_id,'installation_id'=>$v['installation_id'],'epoch'=>$v['epoch'],
+            'actor'=>$ctx['actor'],'grant'=>$ctx['grant'],'direct'=>$ctx['direct']];
+        $reply=wp_safe_remote_post(CENTRAL_GATEWAY.'/api/grant/check',['method'=>'POST','redirection'=>0,'timeout'=>8,'sslverify'=>true,
+            'headers'=>['Content-Type'=>'application/json'],'limit_response_size'=>4096,'body'=>wp_json_encode($expected+['proof'=>$ctx['proof']])]);
+        v4_require(!is_wp_error($reply)&&wp_remote_retrieve_response_code($reply)===200,'grant_unavailable');
+        $body=json_decode(wp_remote_retrieve_body($reply),true,8);
+        v4_require(is_array($body)&&stable_args($body)===stable_args($expected+['valid'=>true]),'grant_denied');
+        v4_live_key($kid,$key);
+    }
+    return $mode;
+}
+function v4_validate($value,$s){
+    if(isset($s['enum'])&&!in_array($value,$s['enum'],true))return false;
+    switch($s['type']??''){
+        case 'integer':return is_int($value)&&$value>=($s['minimum']??-9007199254740991)&&$value<=($s['maximum']??9007199254740991);
+        case 'boolean':return is_bool($value);
+        case 'string':
+            if(!is_string($value)||str_contains($value,"\0"))return false;
+            $length=function_exists('mb_strlen')?mb_strlen($value,'UTF-8'):preg_match_all('/./us',$value);
+            return $length!==false&&$length>=($s['minLength']??0)&&$length<=($s['maxLength']??65536)
+                &&(!isset($s['pattern'])||preg_match('~'.$s['pattern'].'~uD',$value)===1);
+        case 'array':
+            if(!is_array($value)||count($value)<($s['minItems']??0)||count($value)>($s['maxItems']??100))return false;
+            foreach($value as $item)if(!v4_validate($item,$s['items']))return false;
+            return empty($s['uniqueItems'])||count(array_unique($value,SORT_REGULAR))===count($value);
+        case 'object':
+            if(!$value instanceof \stdClass)return false;
+            $props=(array)$value;
+            if(count($props)<($s['minProperties']??0)||array_diff($s['required']??[],array_keys($props)))return false;
+            foreach($props as $k=>$val)if(!isset($s['properties'][$k])||!v4_validate($val,$s['properties'][$k]))return false;
+            return true;
+    }
+    return false;
+}
+function v4_status_live($kid,$key){
+    $v=v4_live_key($kid,$key);
+    $tools=[];
+    foreach($v['tools'] as $name=>$mode)if(v4_available($name,$key['user'])){
+        $tools[$name]=$mode==='direct_low_risk'&&$v['direct_until']<=time()?'review':$mode;
+    }
+    return ['profile'=>'public_v4','central'=>true,'review'=>true,'read'=>true,'management'=>false,'draft_direct'=>false,
+        'tools'=>(object)$tools,'fixvibe'=>'4.0.0-alpha.1','expires'=>gmdate('c',$key['until'])]+$v;
+}
+function v4_read($name,$args,$kid,$key,$ctx){
+    switch($name){
+        case 'site_info':return ['site'=>site_identity(),'url'=>home_url(),'title'=>wp_strip_all_tags(get_bloginfo('name')),'wordpress'=>get_bloginfo('version'),'fixvibe'=>'4.0.0-alpha.1','profile'=>'public_v4'];
+        case 'capabilities':return v4_status_live($kid,$key);
+        case 'diagnose':return ['site'=>site_identity(),'https'=>is_ssl(),'permalinks'=>(bool)get_option('permalink_structure'),'multisite'=>is_multisite(),
+            'recovery'=>v4_recovery_ready('package_update'),'wordpress'=>get_bloginfo('version'),'php'=>PHP_MAJOR_VERSION.'.'.PHP_MINOR_VERSION,'cron_disabled'=>defined('DISABLE_WP_CRON')&&DISABLE_WP_CRON];
+        case 'operation_status':return v4_status($args['original_id'],$kid,$key,$ctx);
+        case 'post_summary':return v4_post_summary($args['id']);
+        case 'recent_activity':case 'list_backups':return v4_history($name,$args,$kid,$key,$ctx);
+        case 'rest_routes':case 'discover_abilities':case 'get_ability_info':case 'get_page_html':return v4_projection($name,$args);
+        case 'member_read':return v4_member_read($args['id']);
+        case 'comment_state':return v4_comment_read($args['id']);
+        case 'roles_read':return v4_roles_read();
+        case 'settings_read':return v4_settings_read();
+        case 'custom_css_read':return v4_css_read();
+        case 'plugin_inventory':case 'theme_status':return v4_inventory($name,$args);
+        case 'package_preflight':return v4_preflight($args);
+        case 'shop_read':return v4_shop_read($args);
+        case 'site_inventory':return inventory($args,$kid,$key);
+        case 'content_types':return array_values(get_post_types(['public'=>true,'show_in_rest'=>true]));
+        case 'read_content':
+            wp_set_current_user(0);
+            try{return central_read($args);}finally{wp_set_current_user($key['user']);}
+        case 'seo_batch':
+            v4_guard($kid,$key,'seo_read',$ctx,null);
+            $rows=[];
+            foreach($args['ids'] as $id)$rows[]=v4_seo_summary($id);
+            return ['rows'=>$rows];
+        case 'seo_read':return v4_seo_summary($args['id']);
+        case 'audit_page':case 'document_slice':case 'elementor_read':
+            central_post($args['id']);
+            // No generic REST, file, ability or private management dispatch.
+        case 'media_summary':case 'redirect_list':case 'elementor_widgets':
+            $data=execute($name,$args,$kid);
+            return central_result($name,$data,$key);
+    }
+    throw new \RuntimeException('tool_denied');
+}
+function v4_rpc($r,$kid,$key){
+    $prev=get_current_user_id();$failed=false;
+    $base=['jsonrpc'=>'2.0','id'=>null];
+    try{
+        wp_set_current_user($key['user']);
+        $q=json_decode($r->get_body(),false,24,JSON_THROW_ON_ERROR);
+        v4_require(($q->jsonrpc??null)==='2.0'&&($q->method??null)==='tools/call'&&($q->params->site_id??null)===site_identity(),'invalid_request');
+        $base['id']=$q->id??null;$p=$q->params;$name=$p->name??'';
+        $request=$p->request_id??null;
+        if($name==='connector_status'&&!isset($p->v4)&&$request===null&&v4_validate($p->arguments??null,['type'=>'object','properties'=>[]])){
+            $out=v4_status_live($kid,$key);
+        }else{
+            $item=is_string($name)?(v4_registry()[$name]??null):null;
+            v4_require(($item['executor']??null)!=='fleet_coordinator','gateway_only');
+            $auth=(array)($p->v4??[]);
+            v4_require($item&&($auth['revision']??null)===V4_REVISION&&($auth['epoch']??null)===$key['v4']['epoch']
+                &&($auth['installation_id']??null)===$key['v4']['installation_id'],'contract_mismatch');
+            $ctx=array_intersect_key($auth,array_flip(['actor','grant','proof','direct']));
+            v4_require(v4_validate($p->arguments??null,$item['schema_in']),'invalid_arguments');
+            $args=$r->get_json_params()['params']['arguments'];
+            $policy=v4_guard($kid,$key,$name,$ctx,$request);
+            if($item['min_risk']==='R0'){
+                v4_require($request===null&&$policy==='read'&&!$ctx['direct'],'invalid_request');
+                $out=v4_read($name,$args,$kid,$key,$ctx);
+            }else{
+                $mode=$auth['mode']??'submit';
+                v4_require($r->get_route()==='/fixvibe/v1/intent'&&v4_uuid_ok($request)&&$policy!=='read'&&$ctx['proof']!==''
+                    &&in_array($mode,['dry_run','submit','commit'],true),'invalid_request');
+                v4_require($mode==='commit'?v4_uuid_ok($auth['plan_id']??null)&&preg_match('/^[a-f0-9]{64}$/D',$auth['plan_hash']??''):
+                    !isset($auth['plan_id'])&&!isset($auth['plan_hash']),'invalid_plan');
+                $out=v4_submit($name,$args,$kid,$key,$request,$ctx,$mode,$auth['plan_id']??'',$auth['plan_hash']??'');
+            }
+        }
+    }catch(\Throwable $error){
+        $failed=true;
+        $code=$error->getMessage();
+        $out=['error'=>preg_match('/^[a-z][a-z_]{2,46}$/D',$code)?$code:'request_denied'];
+    }finally{wp_set_current_user($prev);}
+    return $base+['result'=>['isError'=>$failed,'content'=>[['type'=>'text','text'=>wp_json_encode($out,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_INVALID_UTF8_SUBSTITUTE)]]]];
+}

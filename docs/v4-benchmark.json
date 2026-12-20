@@ -1,0 +1,61 @@
+{
+  "method": "Local Miniflare R2 and synthetic WordPress transport. OAuth PKCE. Sequential, no network or PHP. Includes cold calls.",
+  "runs": [
+    {
+      "fixvibe": "3.3.0",
+      "sha256": "8d4780da365ba35685954ed8aad896bfc4ebbfef6c7c7b4cb145d0f5dd072473",
+      "list": {
+        "samples": 4,
+        "p50_ms": 19.77,
+        "p95_ms": 25.33,
+        "max_bytes": 5116
+      },
+      "site_info": {
+        "samples": 20,
+        "p50_ms": 24.19,
+        "p95_ms": 31.01,
+        "max_bytes": 249
+      },
+      "read_content": {
+        "samples": 20,
+        "p50_ms": 23.03,
+        "p95_ms": 30.27,
+        "max_bytes": 172
+      },
+      "proposal": {
+        "samples": 10,
+        "p50_ms": 20.08,
+        "p95_ms": 30.48,
+        "max_bytes": 196
+      }
+    },
+    {
+      "fixvibe": "4.0.0-alpha.1",
+      "sha256": "9bd3ddf3c743417c2e3537a8f5d0453493a5e3d3e55c45a07d4d3906d6177732",
+      "list": {
+        "samples": 4,
+        "p50_ms": 20.87,
+        "p95_ms": 21.66,
+        "max_bytes": 3836
+      },
+      "site_info": {
+        "samples": 20,
+        "p50_ms": 55.96,
+        "p95_ms": 65.09,
+        "max_bytes": 250
+      },
+      "read_content": {
+        "samples": 20,
+        "p50_ms": 64.37,
+        "p95_ms": 79.11,
+        "max_bytes": 172
+      },
+      "proposal": {
+        "samples": 10,
+        "p50_ms": 100.92,
+        "p95_ms": 149.6,
+        "max_bytes": 265
+      }
+    }
+  ]
+}

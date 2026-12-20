@@ -1,8 +1,8 @@
 {
   "name": "fixvibe-connector",
-  "description": "Free and open-source WordPress MCP connector with administrator review, selective edits and a private multi-site gateway",
+  "description": "WordPress MCP connector with public OAuth, per-site permissions, local review and verified change receipts",
   "license": "GPL-2.0-or-later",
-  "version": "3.3.0",
+  "version": "4.0.0-alpha.1",
   "private": true,
   "type": "module",
   "engines": {
@@ -13,11 +13,15 @@
     "reference": "node tool-reference.mjs",
     "test": "node --test tests/*.test.mjs",
     "benchmark": "node tests/paired.mjs",
+    "benchmark:public": "node tests/v4-bench.mjs",
     "release": "node package-source.mjs",
     "integration": "node tests/wordpress.mjs",
     "central": "node tests/central-wordpress.mjs",
     "chatgpt": "node chatgpt/build.mjs",
-    "elementor": "node tests/wordpress.mjs --elementor"
+    "elementor": "node tests/wordpress.mjs --elementor",
+    "test:v4": "node php-tests/v4-ledger.mjs && node php-tests/v4-packages.mjs && node php-tests/v4-actions.mjs",
+    "test:v4:plugins": "node php-tests/v4-actions.mjs wordpress-seo && node php-tests/v4-actions.mjs seo-by-rank-math && node php-tests/v4-actions.mjs elementor && node php-tests/v4-actions.mjs polylang && node php-tests/v4-actions.mjs woocommerce",
+    "test:v4:browser": "node tests/consent-browser.mjs && node tests/v4-grant-browser.mjs && node tests/v4-panel.mjs"
   },
   "devDependencies": {
     "@php-wasm/node": "3.1.71",

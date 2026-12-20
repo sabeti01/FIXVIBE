@@ -1,9 +1,11 @@
 === FIXVIBE ===
-Version: 3.3.0
+Version: 4.0.0-alpha.1
 Requires at least: 6.4
 Requires PHP: 8.0
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/old-licenses/gpl-2.0.html
+
+Experimental public v4 profile. Requires a matching central service version and a new OAuth grant. Existing keys do not gain permissions. Local review requires an authenticated WordPress administrator. Only draft creation is eligible for a time-limited direct opt-in. Package changes remain unavailable without an independent recovery adapter. Test on a disposable site before deployment. See docs/V4.fa.md in the source package.
 
 Direct, stateless HTTP MCP endpoint for a single HTTPS WordPress installation.
 Install on each site individually. Open FIXVIBE in wp-admin as an administrator.

@@ -1,6 +1,9 @@
 import {wp,id,msg,unpack,hash} from './core.js'
 import {extended,eligible,diagnostic} from './central-catalog.js'
-import {visible,throttle,body,json,account} from './central-store.js'
+import {visible,throttle,body,json} from './central-store.js'
+import {nativeContext} from './central-grant.js'
+import {discovery,publicCall} from './v4-public.js'
+import {isFleet,fleetCall} from './v4-fleet.js'
 import {authorized,challenge} from './central-oauth.js'
 import {version} from '../package.json'
 
@@ -108,9 +111,16 @@ export async function mcp(req,env,owner,external){
  if(q.method==='ping')return rpc({})
  if(q.method?.startsWith?.('notifications/'))return new Response(null,{status:202})
  if(!['tools/call','tools/list'].includes(q.method))return json({...base,error:{code:-32601,message:'Method not found'}})
- const ctx=external?await authorized(req,env):owner?{sub:owner,sites:(await account(env,owner)).state.sites}:null
+ const ctx=external?await authorized(req,env):await nativeContext(env,owner)
  if(q.method==='tools/list'){
-   const available=ctx?.sites.length?[...tools.filter(t=>t.annotations.readOnlyHint||ctx.sites.some(c=>eligible(c,t.name))),...extended.filter(t=>ctx.sites.some(c=>eligible(c,t.name)))]:tools
+   const legacy=ctx?.sites.filter(c=>!c.v4)||[]
+   const available=legacy.length?[...tools.filter(t=>t.annotations.readOnlyHint||legacy.some(c=>eligible(c,t.name))),...extended.filter(t=>legacy.some(c=>eligible(c,t.name)))]:ctx?.sites.length?[tools[0]]:tools
+   if(ctx?.sites.some(c=>c.v4)){
+     throttle('list/'+ctx.sub,30)
+     const page=await discovery(env,ctx,available,q.params?.cursor)
+     return page?rpc(page):json({...base,error:{code:-32602,message:'Invalid or expired cursor'}})
+   }
+   if(q.params?.cursor!==undefined)return json({...base,error:{code:-32602,message:'Invalid cursor'}})
    return rpc({tools:external?available:available.map(({securitySchemes,_meta,...t})=>t)})
  }
  if(!ctx){
@@ -119,6 +129,10 @@ export async function mcp(req,env,owner,external){
    if(external)failure._meta={'mcp/www_authenticate':[challenge]}
    return json({...base,result:failure},401,headers)
  }
+ const args=q.params?.arguments??{}
+ if(isFleet(q.params?.name))return rpc(await fleetCall(env,ctx,q.params.name,args))
+ const dest=ctx.sites.find(c=>id(c)===args.site)
+ if(dest?.v4)return rpc(await publicCall(env,ctx,dest,q.params?.name,args))
  const spec=[...tools,...extended].find(t=>t.name===q.params?.name)
  return rpc(spec?await call(ctx,spec,q.params.arguments??{}):invalid())
 }

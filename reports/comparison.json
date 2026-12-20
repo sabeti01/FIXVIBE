@@ -32,28 +32,28 @@
   "median_across_tasks": {
     "first_use_tokens": {
       "before": 8451.5,
-      "after": 2502,
-      "saving_pct": 70.4
+      "after": 2506,
+      "saving_pct": 70.35
     },
     "warm_tokens": {
       "before": 2280.5,
-      "after": 120,
-      "saving_pct": 94.74
+      "after": 124,
+      "saving_pct": 94.56
     },
     "cold_ms": {
-      "before": 16.51,
-      "after": 13.11,
-      "saving_pct": 20.59
+      "before": 25.2,
+      "after": 26.54,
+      "saving_pct": -5.32
     },
     "median_ms": {
-      "before": 13.95,
-      "after": 11.54,
-      "saving_pct": 17.28
+      "before": 20.99,
+      "after": 21.95,
+      "saving_pct": -4.57
     },
     "p95_ms": {
-      "before": 18.92,
-      "after": 16.66,
-      "saving_pct": 11.95
+      "before": 28.88,
+      "after": 27.14,
+      "saving_pct": 6.02
     },
     "calls": {
       "before": 1.5,
@@ -67,13 +67,13 @@
     },
     "rpc_payload_bytes": {
       "before": 7310.5,
-      "after": 609.5,
-      "saving_pct": 91.66
+      "after": 613.5,
+      "saving_pct": 91.61
     },
     "wp_payload_bytes": {
       "before": 13476,
-      "after": 1046.5,
-      "saving_pct": 92.23
+      "after": 1050.5,
+      "saving_pct": 92.2
     }
   },
   "met_estimated_first_use": true,

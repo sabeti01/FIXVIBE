@@ -1,0 +1,135 @@
+{
+  "schema_version": 1,
+  "product": "FIXVIBE",
+  "target": "4.0.0",
+  "default_gateway": "public",
+  "customer_managed_gateway_required": false,
+  "baseline": {
+    "repo": "sabeti01/FIXVIBE",
+    "commit": "eb84d55a7cce2b417fe13a22362d40df93efc16f",
+    "version": "3.3.0",
+    "private_names": 110,
+    "central_max_names": 37,
+    "anonymous_discovery": 5
+  },
+  "inventory": {
+    "central_extend": ["connection_status","site_info","check_approval_status","approval_status","capabilities","read_content","change_content","audit_page","get_page_html","content_types","elementor_read","elementor_edit","elementor_restore","elementor_widgets","link_edit","document_slice","block_edit","text_edit","upload_media","media_edit","media_summary","media_webp","media_attach","seo_read","seo_edit","shop_read","shop_edit","redirect_list","redirect_save","translation_link","snippet_list","snippet_save","snippet_state","run_wp_cli","flush_cache","rest_routes","maintenance"],
+    "wordpress_adapter": ["site_inventory","connector_status","elementor_layout","search_images","search_online","import_image","media_import","member_read","member_role","list_files","read_file","search_files","get_file_outline","write_file","edit_file","delete_file","activate_theme","create_draft_theme","get_preview_url","publish_draft_theme","delete_draft_theme","clone_theme","create_classic_theme","theme_status","draft_list","draft_read","draft_write","draft_edit","draft_delete","publish_theme","restore_theme","discard_theme","list_backups","restore_file","install_theme","read_slice","selective_patch","undo_patch","discover_abilities","get_ability_info","run_ability","load_skill","save_skill","rest_api","package_update","extension_read","extension_change","memory_read","memory_write","plugin_slice","plugin_patch"],
+    "gateway_composite": ["diagnose","approval_readback","result_page","recent_activity","locate_source"],
+    "fleet_coordinator": ["fleet_status","fleet_request","fleet_progress","fleet_continue","fleet_cancel"],
+    "host_provider": ["host_status","host_inventory","host_history","host_health","host_snapshot","host_restore","host_deploy","host_rollback","host_db_snapshot","host_db_restore","host_cache_purge"],
+    "visual_provider": ["visual_check"]
+  },
+  "required_registry_fields": ["id","canonical_action","aliases","version","domain","route","schema_in","schema_out","target_selector","required_wp_caps","field_mask","site_scope","grant_scope","min_risk","risk_escalators","direct_allowed","approval","backup_strategy","precondition","executor","readback","health_check","rollback_strategy","sensitivity","redaction","prerequisites","disabled_reason","quota","ttl","audit_fields","example_fa","tests","owner_module"],
+  "proposed_actions": {
+    "plugin": ["inventory","inspect","install","activate","deactivate","update","rollback","uninstall","autoupdate","settings.patch"],
+    "theme": ["inspect","install","update","activate","child.create","preview","publish","restore","delete_inactive"],
+    "identity": ["user.get","user.invite","user.reassign_content","user.remove","role.diff","role.assign","role.remove","role.create","role.patch","role.delete","membership.revoke"],
+    "core": ["health","upgrade.preflight","upgrade.apply","settings.patch","cron.inspect","cache.purge","menus.patch","widgets.patch","comment.moderate"],
+    "data": ["post.raw","post.revise","post.schedule","post.publish","post.trash","post.restore","taxonomy.patch","acf.patch","meta.patch","media.replace","link.audit","redirect.import_preview","redirect.apply","product.variation.patch","order.transition"],
+    "recovery": ["snapshot.create","snapshot.verify","snapshot.restore_plan","snapshot.restore","recovery.probe"],
+    "operations": ["plan","commit","status","cancel","reconcile","verify","rollback_plan","rollback_commit"]
+  },
+  "policy": {
+    "fallback": "deny",
+    "deny_overrides": true,
+    "old_grant_auto_upgrade": false,
+    "default_new_connection": "public_read",
+    "modes": ["off","read","review","direct_low_risk"],
+    "direct_risk_max": "R1",
+    "direct_requires_explicit_opt_in": true,
+    "approval_per_action": ["R3"],
+    "risk_order": ["R0","R1","R2","R3"],
+    "checks": ["discover","invoke","plan","approve","execute","resume","readback","rollback","page"]
+  },
+  "bind_approval_to": ["tenant_id","actor_id","approver_id","installation_id","canonical_site","blog_id","client_id","grant_id","key_id","policy_epoch","action","object_id","intent_hash","before_hash","snapshot_id","plan_hash","expiry","nonce_id"],
+  "result_fields": ["operation_id","request_id","site_id","action","status","risk","policy_version","expires_at","changed_fields","ticket_id","backup_id","verification","rollback_available","reason_code","retry_after","trace_id"],
+  "outcomes": ["denied","needs_input","planned","awaiting_approval","rejected","expired","queued","executing","applied","verified","verification_failed","unknown","reconciling","failed","cancelled","rollback_pending","rolled_back","rollback_failed","manual_recovery"],
+  "targets": {
+    "provisional": true,
+    "basis": "isolated staging, healthy upstream, fixed fixtures, no human or model time",
+    "p95_gateway_overhead_ms": 250,
+    "p95_small_read_ms": 2000,
+    "p95_queue_receipt_ms": 1500,
+    "first_discovery_budget_bytes": 24576,
+    "max_parallel_writes_per_resource": 1,
+    "tenant_leaks": 0,
+    "duplicate_mutations": 0,
+    "unauthorized_side_effects": 0,
+    "required_critical_test_pass_percent": 100
+  },
+  "release_gates": ["legacy_permissions_frozen","all_baseline_names_mapped","all_supported_actions_have_typed_contracts","no_generic_bypass","public_install_no_private_infra","critical_live_and_restore_tests_pass","network_reachability_verified","independent_chatgpt_account_verified","no_unresolved_critical_or_high_defects","permission_and_receipt_migration_tested","revert_drill_passed","artifacts_reproducible","publisher_authorization"],
+  "phase_graph": [
+    {
+      "id": "P0",
+      "depends_on": [],
+      "acceptance": ["T01","T02"]
+    },
+    {
+      "id": "P1",
+      "depends_on": ["P0"],
+      "acceptance": ["T03","T04"]
+    },
+    {
+      "id": "P2",
+      "depends_on": ["P1"],
+      "acceptance": ["T05","T06","T07","T08","T09","T10","T11"]
+    },
+    {
+      "id": "P3",
+      "depends_on": ["P2"],
+      "acceptance": ["T12","T13","T14","T15","T16"]
+    },
+    {
+      "id": "P4",
+      "depends_on": ["P3"],
+      "acceptance": ["T17","T18"]
+    },
+    {
+      "id": "P5",
+      "depends_on": ["P4"],
+      "acceptance": ["T19","T20","T21","T22","T23"]
+    },
+    {
+      "id": "P6",
+      "depends_on": ["P5"],
+      "acceptance": ["T24","T25","T26","T27","T28","T29","T30"]
+    },
+    {
+      "id": "P7",
+      "depends_on": ["P6"],
+      "acceptance": ["T31","T32"]
+    },
+    {
+      "id": "P8",
+      "depends_on": ["P7"],
+      "acceptance": ["T33","T34","T35"]
+    },
+    {
+      "id": "P9",
+      "depends_on": ["P8"],
+      "acceptance": ["T36"]
+    }
+  ],
+  "route_guards": {
+    "host_provider": ["separate_provider_identity","explicit_target_binding","out_of_band_authority","no_wp_runtime_dependency_for_restore"],
+    "visual_provider": ["registered_target_only","separate_qa_authorization","redacted_evidence"],
+    "fleet_coordinator": ["authorized_job_owner","per_installation_recheck","canary_first","stop_on_failure"],
+    "gateway_composite": ["authorize_each_child","bounded_fanout","filter_each_result"],
+    "wordpress_adapter": ["live_wp_capability","local_key_scope","field_allowlist"],
+    "central_extend": ["preserve_v33_ceiling","explicit_v4_consent","bound_target"]
+  },
+  "transitions": {
+    "planned": ["awaiting_approval","queued","cancelled","denied","expired"],
+    "awaiting_approval": ["queued","rejected","cancelled","expired","denied"],
+    "queued": ["executing","cancelled","expired","denied","failed"],
+    "executing": ["applied","unknown","failed"],
+    "unknown": ["reconciling"],
+    "reconciling": ["applied","failed","manual_recovery"],
+    "applied": ["verified","verification_failed","unknown"],
+    "verification_failed": ["rollback_pending","manual_recovery","reconciling"],
+    "verified": ["rollback_pending"],
+    "rollback_pending": ["rolled_back","rollback_failed","manual_recovery"],
+    "rollback_failed": ["manual_recovery"]
+  }
+}

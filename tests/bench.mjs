@@ -10,7 +10,7 @@ const token=v=>encode(JSON.stringify(v)).length
 const css=Array.from({length:280},(_,i)=>'.label-'+i+' { display: flex; padding: 2rem; }').join('\n')+'\n.rating { color: red }'
 const elements=Array.from({length:90},(_,i)=>({id:'el'+i,elType:'widget',settings:{title:'Heading number '+i}}))
 const media=elements.slice(0,8).map((_,id)=>({id,title:'asset '+id,url:'https://one.test/assets/'+id+'.png',alt:'Poster',width:680,height:400}))
-const info={url:'https://one.test',mode:'review',access:'management',theme:'sample',wordpress:'7.1',fixvibe:baseline?'3.0.0-beta.1':'3.3.0',additional_css:css}
+const info={url:'https://one.test',mode:'review',access:'management',theme:'sample',wordpress:'7.1',fixvibe:baseline?'3.0.0-beta.1':'4.0.0-alpha.1',additional_css:css}
 const digest=s=>createHash('sha256').update(s).digest('hex')
 const sha256=digest(css),docHash=digest(JSON.stringify(elements))
 const state={...info,site,read:true,management:true,review:true,scope_epoch:'a'.repeat(64)};delete state.additional_css
@@ -116,7 +116,7 @@ try{
  const median=x=>x.sort((a,b)=>a-b)[Math.floor(x.length/2)]
  tasks.push({label,success:times.length,samples_ms:times.map(x=>+x.toFixed(3)),calls:steps.length,wp_calls:median(trips),cold_ms:+times[0].toFixed(2),median_ms:pct(.5),p95_ms:pct(.95),warm_tokens:median(cost),tool_params_tokens:median(outputs),tool_result_tokens:median(inputs),first_use_tokens:schema+median(cost),rpc_payload_bytes:median(httpBytes),wp_payload_bytes:median(providerBytes)})
  }
- const report={version:baseline?'3.0':'3.3',fixture:'Miniflare + R2. Simulated WP with synthetic approval and readback. No model, human wait, WAN or browser. First use includes schema once. Cold = first iteration per task in shared instance.',codec:'o200k_base',rounds,schema,tool_count:catalog.length,worker_sha256:createHash('sha256').update(script).digest('hex'),tasks}
+ const report={version:baseline?'3.0':'4.0.0-alpha.1',fixture:'Miniflare + R2. Simulated WP with synthetic approval and readback. No model, human wait, WAN or browser. First use includes schema once. Cold = first iteration per task in shared instance.',codec:'o200k_base',rounds,schema,tool_count:catalog.length,worker_sha256:createHash('sha256').update(script).digest('hex'),tasks}
  fs.writeFileSync('reports/'+(baseline?'baseline':'candidate')+'.json',JSON.stringify(report,null,2))
  console.log(report.version,schema,tasks.map(t=>[t.label,t.median_ms,t.warm_tokens]))
 }finally{await mf.dispose()}

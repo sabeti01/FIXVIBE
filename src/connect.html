@@ -24,6 +24,15 @@ footer{display:flex;justify-content:center;flex-wrap:wrap;gap:.3rem 1.2rem;margi
 .scope:has(input[name^=site_]:checked){background:#f4f8ff;border-color:#789be6}
 .scope input{width:1.15rem;height:1.15rem;vertical-align:middle;accent-color:#1548c1}
 .scope label{cursor:pointer}.scope bdi{font:bold 1rem Arial,sans-serif}.scope small{color:#425a7a}#choice-error{color:#98242b}
+.scope,.scope>*{min-width:0}.tool-choices .fine{margin:.65rem 0;padding-top:.65rem}
+.tool-choices button,#sites details button{font-size:.875rem;padding:.3rem .6rem}
+.scope-tools{max-height:min(56vh,32rem);overflow:auto;border-block:1px solid #dfe7fc;margin-top:.7rem;overscroll-behavior:contain}
+.scope-tool{padding:.65rem 0;display:grid;gap:.12rem;text-align:right}
+.scope-tool+.scope-tool{border-top:1px solid #e4e9f4}.scope-tool bdi{font:.86rem/1.6 monospace;overflow-wrap:anywhere}
+.scope-tool small{padding-inline-start:1.75rem}.scope-tool .direct{color:#794600;padding:.3rem;background:#fff2db;border-radius:.5rem}
+.scope-tool:has(input:disabled){color:#566a86}
+#sites details{width:100%;margin-top:.25rem}summary{cursor:pointer;color:#1048be}
+#sites details>div{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.35rem;padding:.3rem 0}
 </style>
 <main><header><a dir="ltr" href="/">FIXVIBE <small>CONNECT</small></a>
 <svg viewBox="0 0 330 130" aria-hidden="true" fill="none" stroke="#90eedb" stroke-width="1.6">
@@ -35,11 +44,57 @@ footer{display:flex;justify-content:center;flex-wrap:wrap;gap:.3rem 1.2rem;margi
 <script nonce="__NONCE__">
 if(location.pathname==='/oauth/authorize'){
  const form=document.getElementById('consent')
+ for(const list of form?.querySelectorAll('.tool-choices')||[]){
+   const row=list.closest('.scope'),site=row.querySelector('input[name^=site_]'),readonly=row.querySelector('input[name^=read_]')
+   const tools=[...list.querySelectorAll('input[name^=tool_]')]
+   function refresh(){
+     list.hidden=!site.checked
+     for(const tool of tools){
+       const entry=tool.closest('.scope-tool'),direct=entry.querySelector('input[name^=direct_]')
+       tool.disabled=!site.checked||readonly.checked&&entry.dataset.mode!=='read'
+       if(tool.disabled&&readonly.checked)tool.checked=false
+       if(direct){
+         direct.disabled=tool.disabled||!tool.checked
+         if(direct.disabled)direct.checked=false
+       }
+     }
+   }
+   for(const button of list.querySelectorAll('[data-select]')){
+     button.hidden=false
+     button.onclick=()=>{
+       for(const tool of tools)tool.checked=!tool.disabled&&button.dataset.select==='all'
+       for(const direct of list.querySelectorAll('input[name^=direct_]'))direct.checked=false
+       refresh()
+     }
+   }
+   row.addEventListener('change',refresh)
+   refresh()
+ }
  form?.addEventListener('submit',e=>{
-   if(e.submitter?.value!=='deny'&&!form.querySelector('input[name^=site_]:checked')){
-     e.preventDefault()
-     document.getElementById('choice-error').hidden=false
-     form.querySelector('input[name^=site_]').focus()
+   if(e.submitter?.value==='deny')return
+   const issue=document.getElementById('choice-error')
+   const selected=[...form.querySelectorAll('input[name^=site_]:checked')]
+   const empty=selected.map(box=>box.closest('.scope').querySelector('.tool-choices')).find(list=>list&&!list.querySelector('input[name^=tool_]:checked:enabled'))
+   if(!selected.length||empty){
+     e.preventDefault();issue.hidden=false
+     issue.textContent=empty?'برای هر سایت حداقل یک ابزار انتخاب کنید.':'حداقل یک سایت را انتخاب کنید.'
+     const focus=empty?empty.querySelector('input:enabled'):form.querySelector('input[name^=site_]')
+     focus?.focus()
+     return
+   }
+   for(const box of selected){
+     const list=box.closest('.scope').querySelector('.tool-choices')
+     if(!list)continue
+     const status=list.querySelector('input[name$="_operation_status"]'),seo=list.querySelector('input[name$="_seo_read"]')
+     const write=list.querySelector('.scope-tool:not([data-mode="read"]) input:enabled:checked')
+     const batch=list.querySelector('input[name$="_seo_batch"]:enabled:checked')
+     if(write&&!status?.checked||batch&&!seo?.checked){
+       e.preventDefault();issue.hidden=false
+       const missing=write&&!status?.checked?status:seo
+       issue.textContent=missing===status?'برای ثبت تغییر، ابزار پیگیری درخواست را انتخاب کنید.':'برای سئوی گروهی، ابزار خواندن سئو را هم انتخاب کنید.'
+       missing?.focus()
+       return
+     }
    }
  })
 }
@@ -48,7 +103,7 @@ if(location.pathname==='/'){
  const key='fxv_pending'
  const fragment=new URLSearchParams(location.hash.slice(1))
  const fresh=fragment.get('pair')
- const labels={read:'فقط خواندن عمومی',content:'محتوای عمومی',editor:'ویرایش محتوا و رسانه',seo:'سئو و محتوا',design:'طراحی و رسانه',shop:'فروشگاه',operations:'عملیات وردپرس',full:'همهٔ امکانات مجاز درگاه مرکزی'}
+ const labels={read:'فقط خواندن عمومی',content:'محتوای عمومی',editor:'ویرایش محتوا و رسانه',seo:'سئو و محتوا',design:'طراحی و رسانه',shop:'فروشگاه',operations:'عملیات وردپرس',full:'همهٔ امکانات مجاز نسخهٔ ۳',public_v4:'مجوزهای انتخابی نسخهٔ ۴'}
  if(location.hash)history.replaceState(null,'','/')
  let pending
  try{
@@ -94,6 +149,8 @@ if(location.pathname==='/'){
        if(!r.ok||!Array.isArray(d.sites)){
          info.textContent=r.status===429?'لطفاً یک دقیقه دیگر تلاش کنید.':r.status===401?'ورود حساب یا کلید سایت معتبر نیست.':d.error==='site_limit'?'حداکثر ۱۲ سایت قابل اتصال است.':r.status===409?'وضعیت تغییر کرده است. صفحه را دوباره بارگذاری کنید.':'اتصال تأیید نشد. وضعیت سایت را در این پنل بررسی کنید و در صورت نیاز از وردپرس دوباره شروع کنید.'
          if(d.reference)info.textContent+=' شناسهٔ پیگیری '+d.reference
+         if(d.error==='contract_changed')info.textContent='نسخهٔ ابزارها با درگاه سازگار نیست. افزونه را به‌روز کنید و از پیشخوان دوباره وصل شوید.'
+         if(d.error==='installation_conflict')info.textContent='این نصب با نشانی دیگری ثبت شده است. پیش از اتصال مجدد، وضعیت کپی سایت و نشانی اصلی را در وردپرس بررسی کنید.'
          return
        }
        if(action==='pair'){ticket=null;$('pairing').hidden=true}
@@ -102,6 +159,7 @@ if(location.pathname==='/'){
        $('sites').replaceChildren()
        info.textContent=action==='revoke'?'مجوز دستیارهای متصل لغو شد.':action==='pair'?'اتصال وردپرس تأیید شد.':action==='disconnect'?'سایت از درگاه حذف شد.':d.connected?'سایت‌های متصل':'برای شروع، در پیشخوان وردپرس بخش FIXVIBE دکمهٔ «اتصال به ChatGPT» را بزنید.'
        if(action==='revoke_site')info.textContent='مجوز OAuth این دامنه لغو شد. اتصال وردپرس باقی است.'
+       if(action==='revoke_tool')info.textContent='مجوز ابزار برای دستیارهای متصل به این سایت لغو شد.'
        if(d.revoked===false)info.textContent+=' لغو کلید قبلی تأیید نشد. آن را در پیشخوان وردپرس لغو کنید.'
        for(const entry of d.sites){
          const row=document.createElement('div'),desc=document.createElement('div'),name=document.createElement('bdi'),expiry=document.createElement('small'),remove=document.createElement('button')
@@ -118,7 +176,22 @@ if(location.pathname==='/'){
            cancel.onclick=()=>{if(confirm('مجوز OAuth همهٔ دستیارها فقط برای '+entry.site+' لغو شود؟'))run('revoke_site',{site:entry.site})}
            row.append(cancel)
          }
-         row.append(remove);$('sites').append(row)
+         row.append(remove)
+         if(entry.granted_tools?.length){
+           const details=document.createElement('details'),summary=document.createElement('summary')
+           summary.textContent='مدیریت مجوز '+entry.granted_tools.length+' ابزار'
+           details.append(summary)
+           for(const tool of entry.granted_tools){
+             const line=document.createElement('div'),label=document.createElement('bdi'),cancel=document.createElement('button')
+             label.dir='ltr';label.textContent=tool
+             cancel.textContent='لغو این ابزار';cancel.className='minor'
+             const effect=tool==='operation_status'?' مجوزهای تغییر هم لغو می‌شوند.':tool==='seo_read'?' مجوز سئوی گروهی هم لغو می‌شود.':''
+             cancel.onclick=()=>{if(confirm('دسترسی همهٔ دستیارهای متصل به ابزار '+tool+' برای '+entry.site+' لغو شود؟'+effect))run('revoke_tool',{site:entry.site,tool})}
+             line.append(label,cancel);details.append(line)
+           }
+           row.append(details)
+         }
+         $('sites').append(row)
        }
      }catch{info.textContent='پاسخ نرسید. پیش از تلاش دوباره، وضعیت سایت را از صفحهٔ اصلی بررسی کنید.'}
      finally{busy=false;document.querySelectorAll('button').forEach(b=>b.disabled=false)}

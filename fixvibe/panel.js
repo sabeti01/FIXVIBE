@@ -1,6 +1,21 @@
 (()=>{
  const root=document.querySelector('#fxv');
  if(!root)return;
+ const policy=root.querySelector('#fxv-permissions')
+ if(policy){
+   const rows=[...policy.querySelectorAll('[data-topic]')]
+   const search=policy.querySelector('[type=search]'),domain=policy.querySelector('[data-domain]')
+   const filter=()=>rows.forEach(row=>row.hidden=(domain.value&&row.dataset.topic!==domain.value)||!row.textContent.toLowerCase().includes(search.value.trim().toLowerCase()))
+   search.oninput=domain.onchange=filter
+   for(const row of rows)row.querySelector('select').onchange=()=>row.dataset.manual='1'
+   for(const b of policy.querySelectorAll('button[data-set]'))b.onclick=()=>{
+     for(const row of rows){
+       const s=row.querySelector('select')
+       if(s.disabled||row.hidden||row.dataset.manual)continue
+       s.value=b.dataset.set==='off'||(b.dataset.set==='read'&&s.dataset.mode==='review')?'off':s.dataset.mode
+     }
+   }
+ }
  const $=s=>root.querySelector(s),all=s=>root.querySelectorAll(s);
  $('#newkey')?.addEventListener('click',e=>{
    const box=$('#maker'); box.hidden=!box.hidden;
@@ -22,7 +37,7 @@
     for(const t of all('nav button'))t.setAttribute('aria-pressed',String(t===b));
     for(const v of all('.view'))v.hidden=v.id!==b.dataset.show;
  };
- for(const b of all('.danger'))b.closest('form').onsubmit=()=>confirm(b.textContent+'؟');
+ for(const b of all('.danger'))b.closest('form').addEventListener('submit',e=>{if(e.submitter===b&&!confirm(b.textContent+'؟'))e.preventDefault()});
  if($('#token'))history.replaceState(null,'',location.href);
  $('#test')?.addEventListener('click',async()=>{
    const out=$('#feedback');out.textContent='در حال بررسی…';

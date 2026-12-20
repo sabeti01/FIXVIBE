@@ -69,7 +69,7 @@ async function call(ctx,name,a){
  const alias=['read_content','change_content'].includes(name)
  const args=alias?{route:a.route,method:write?'POST':'GET',params:a.params||{}}:a
  // Prevent automatic writes through a legacy endpoint without retry receipts.
- if(write&&!/^3\.[12]\./.test(c.version)){
+ if(write){
    const check=await wp(c,'connector_status')
    const state=unpack(check)
    if(check.isError||state?.site!==ctx.site||!state.scope_epoch||!state.review)throw new Problem('upgrade','نسخهٔ ۳.۱ و مجوز بازبینی وردپرس را بررسی کنید.')
@@ -91,7 +91,7 @@ async function call(ctx,name,a){
    if(info?.additional_css?.length>300){
      info.css_length=info.additional_css.length
      delete info.additional_css
-     if(!/^3\.[12]\./.test(info.fixvibe))return msg({...info,detail:'CSS omitted on legacy version'})
+     return msg({...info,detail:'CSS omitted. Use a scoped read for design work.'})
    }
  }
  return compact(ctx,result)

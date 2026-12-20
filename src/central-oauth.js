@@ -1,7 +1,9 @@
 // Sites handles all user sign-in. These grants authorize only the external MCP client.
 // Client registration is stateless and limited to ChatGPT's issuer-aware callback.
 import {hash,id} from './core.js'
-import {origin,audience,callback,esc,seal,open,fields,body,json,fail,account,now,throttle,profiles} from './central-store.js'
+import {origin,audience,callback,esc,seal,open,fields,body,json,fail,account,now,throttle,profiles,validMode,dependentScopes} from './central-store.js'
+import {scopedV4} from './central-grant.js'
+import {registry,revision} from './v4-catalog.js'
 
 const scopes=['wordpress','offline_access']
 const form='application/x-www-form-urlencoded'
@@ -35,6 +37,64 @@ async function client(env,str){
  if(!c||c.redirect!==callback)fail(400,'invalid_client')
  return c.jti
 }
+function choices(c){
+ if(c.v4?.revision!==revision)return []
+ return Object.entries(c.v4?.tools||{}).filter(([k,v])=>validMode(k,v)).sort(([a],[b])=>a.localeCompare(b))
+}
+function toolList(c,i){
+ const options=choices(c).map(([name,mode])=>{
+   const row=registry[name]
+   const label=row.min_risk==='R0'?'خواندن':row.min_risk==='R3'?'تأیید جداگانه و احراز هویت مدیر':'بررسی در وردپرس'
+   const selected=mode==='read'&&['site_info','capabilities','read_content','operation_status'].includes(name)
+   const direct=mode==='direct_low_risk'&&c.v4.direct_until>now()
+   return '<div class="scope-tool" data-mode="'+mode+'"><label><input type="checkbox" name="tool_'+i+'_'+esc(name)+'" value="1"'+(selected?' checked':'')+'> '+
+     esc(row.example_fa||name)+' <bdi dir="ltr">'+esc(name)+'</bdi></label><small>'+label+'</small>'+
+     (direct?'<label class="direct"><input type="checkbox" name="direct_'+i+'_'+esc(name)+'" value="1"> اجرای مستقیم این ابزار تا <bdi dir="ltr">'+new Date(c.v4.direct_until*1000).toISOString().slice(0,16).replace('T',' ')+' UTC</bdi></label>':'')+'</div>'
+ }).join('')
+ return '<div class="tool-choices"><label><input type="checkbox" name="read_'+i+'" value="1"> فقط ابزارهای خواندنی انتخاب‌شده</label>'+
+   '<p class="fine">برای ثبت تغییر، ابزار پیگیری درخواست را هم انتخاب کنید. تغییرات نیازمند بررسی مدیرند. برای اجرای مستقیم عملیات کم‌خطر، گزینهٔ جداگانهٔ همان ابزار را هم انتخاب کنید.</p>'+
+   '<button type="button" class="minor" data-select="all" hidden>انتخاب همه با بررسی مدیر</button> <button type="button" class="minor" data-select="none" hidden>پاک کردن انتخاب‌ها</button>'+
+   '<div class="scope-tools">'+options+'</div></div>'
+}
+function consentRow(c,i,count){
+ if(c.v4&&c.v4.revision!==revision)return '<div class="scope"><bdi dir="ltr">'+esc(id(c))+'</bdi><small>نسخهٔ ابزارها تغییر کرده است. افزونه را به‌روز کنید و از پیشخوان دوباره وصل شوید.</small></div>'
+ const tools=c.v4?toolList(c,i):c.profile==='read'?'':'<label><input type="checkbox" name="read_'+i+'" value="1"> محدود به خواندن مطالب عمومی</label>'
+ return '<div class="scope"><label><input type="checkbox" name="site_'+i+'" value="1"'+(count===1?' checked':'')+'> <bdi dir="ltr">'+esc(id(c))+'</bdi></label>'+
+   '<small>'+esc(profiles[c.profile||'content'])+' · اعتبار کلید تا '+esc(c.expires.slice(0,10))+'</small>'+tools+'</div>'
+}
+function selection(v,state,q){
+ // Link IDs are unique per pairing. Never infer a new permission from a
+ // missing checkbox, a label, a prior OAuth grant or a plugin upgrade.
+ const permitted=new Set(['flow','choice'])
+ const links=[],readOnly=[],permissions={}
+ v.links.forEach((link,i)=>{
+   const c=state.sites.find(s=>s.link===link)
+   const site='site_'+i,read='read_'+i
+   permitted.add(site);permitted.add(read)
+   const selected=q[site]==='1',restricted=q[read]==='1'
+   if(selected){
+     links.push(link)
+     if(restricted)readOnly.push(link)
+   }
+   if(!c?.v4)return
+   const modes={}
+   for(const [name,mode] of choices(c)){
+     const tool='tool_'+i+'_'+name,direct='direct_'+i+'_'+name
+     permitted.add(tool)
+     if(mode==='direct_low_risk'&&c.v4.direct_until>now())permitted.add(direct)
+     if(!selected||!q[tool]||restricted&&mode!=='read')continue
+     modes[name]=mode==='read'?'read':q[direct]==='1'?'direct_low_risk':'review'
+   }
+   if(selected){
+     if(!Object.keys(modes).length)fail(400,'select_tool')
+     if(Object.keys(dependentScopes(modes)).length!==Object.keys(modes).length)fail(400,'missing_dependency')
+     permissions[link]=modes
+   }
+ })
+ if(Object.keys(q).some(k=>!permitted.has(k)||(!['flow','choice'].includes(k)&&q[k]!=='1')))fail()
+ if(!links.length)fail(400,'select_site')
+ return {links,readOnly,permissions}
+}
 export async function authorize(req,env,owner,render){
  if(req.method==='GET'){
   const url=new URL(req.url)
@@ -49,14 +109,14 @@ export async function authorize(req,env,owner,render){
   if(!state.sites.length)return render('ابتدا وردپرس را متصل کنید','<p>در پیشخوان وردپرس، در بخش FIXVIBE دکمهٔ «اتصال به ChatGPT» را بزنید. اتصال را با همین حساب تأیید کنید و سپس به این صفحه برگردید.</p><a class="action" href="">بررسی دوباره</a>')
   const links=state.sites.map(c=>c.link)
   const claim=await seal(env,'consent',{sub:owner,cid,state:a.state,pkce:a.code_challenge,scope:selected.join(' '),links,epoch:state.consentVersion||'first'},now()+300)
-  const rows=state.sites.map((c,i)=>'<div class="scope"><label><input type="checkbox" name="site_'+i+'" value="1"'+(links.length===1?' checked':'')+'> <bdi dir="ltr">'+esc(id(c))+'</bdi></label><small>'+esc(profiles[c.profile||'content'])+' · اعتبار کلید تا '+esc(c.expires.slice(0,10))+'</small>'+
-    (c.profile==='read'?'':'<label><input type="checkbox" name="read_'+i+'" value="1"> محدود به خواندن مطالب عمومی</label>')+'</div>').join('')
-  return render('اجازهٔ دسترسی به ChatGPT','<p>فقط سایت‌های موردنظر را انتخاب کنید. مجوز حداکثر ۳۰ روز اعتبار دارد. هر تغییر به تأیید مدیر در وردپرس نیاز دارد.</p><form id="consent" method="post" action="/oauth/authorize"><input type="hidden" name="flow" value="'+esc(claim)+'">'+rows+
+  const rows=state.sites.map((c,i)=>consentRow(c,i,links.length)).join('')
+  const note=state.sites.some(c=>c.v4)?'دسترسی به هر سایت به ابزارهای انتخاب‌شده و مجوز پیشخوان وردپرس محدود است.':'هر تغییر به تأیید مدیر در وردپرس نیاز دارد.'
+  return render('اجازهٔ دسترسی به ChatGPT','<p>فقط سایت‌های موردنظر را انتخاب کنید. مجوز حداکثر ۳۰ روز اعتبار دارد. '+note+'</p><form id="consent" method="post" action="/oauth/authorize"><input type="hidden" name="flow" value="'+esc(claim)+'">'+rows+
     '<p class="fine">دامنه‌های جدید خودکار اضافه نمی‌شوند. مجوز هر دامنه را می‌توانید جداگانه در پنل لغو کنید. <a href="/privacy" target="_blank" rel="noopener">حریم خصوصی</a></p><p id="choice-error" role="alert" hidden>حداقل یک سایت را انتخاب کنید.</p><button name="choice" value="allow">تأیید دسترسی</button> <button class="minor" name="choice" value="deny">لغو</button></form>')
  }
  if(!owner)fail(403,'login_required')
  if(req.headers.get('Origin')!==origin)fail(403,'invalid_origin')
- const q=await body(req,form,12000)
+ const q=await body(req,form,131072)
  const v=await open(env,'consent',q.flow)
  if(!v||v.sub!==owner)fail(403,'consent_expired')
  throttle('consent/'+owner,12)
@@ -66,15 +126,11 @@ export async function authorize(req,env,owner,render){
  state.consentVersion=crypto.randomUUID()
  if(q.choice!=='allow'){await save();return back(v.state,{error:'access_denied'})}
  // The indexes refer to the encrypted form snapshot, never to the current account order.
- const permitted=new Set(['flow','choice',...v.links.flatMap((_,i)=>['site_'+i,'read_'+i])])
- if(Object.keys(q).some(k=>!permitted.has(k)||(!['flow','choice'].includes(k)&&q[k]!=='1')))fail()
- const links=v.links.filter((_,i)=>q['site_'+i]==='1')
- const readOnly=v.links.filter((_,i)=>q['site_'+i]==='1'&&q['read_'+i]==='1')
- if(!links.length)fail(400,'select_site')
+ const {links,readOnly,permissions}=selection(v,state,q)
  if(!links.every(l=>state.sites.some(c=>c.link===l))||state.grants.some(g=>g.id===v.jti))return back(v.state,{error:'invalid_request'})
  if(state.grants.length>=16)return back(v.state,{error:'access_denied',error_description:'Revoke old connections in FIXVIBE Connect first.'})
  const code=await seal(env,'code',{sub:owner,gid:v.jti},now()+90)
- state.grants.push({id:v.jti,links,readOnly,scope:v.scope,cid:v.cid,pkce:v.pkce,code:await hash(code),until:now()+90})
+ state.grants.push({id:v.jti,links,readOnly,permissions,scope:v.scope,cid:v.cid,pkce:v.pkce,code:await hash(code),until:now()+90})
  await save()
  return back(v.state,{code})
 }
@@ -134,8 +190,11 @@ export async function authorized(req,env){
  const {state}=await account(env,v.sub)
  const grant=state.grants.find(g=>g.id===v.gid&&g.cid===v.cid&&g.refresh&&g.scope===v.scope)
  if(!grant||!grant.scope.split(' ').includes('wordpress'))return null
- const sites=state.sites.filter(c=>grant.links.includes(c.link)).map(c=>({...c,
-   ...(grant.readOnly?.includes(c.link)?{profile:'read',allowed:[]}:{}),
-   grant_expires:new Date(Math.min(grant.until*1000,Date.parse(c.expires))).toISOString()}))
- return sites.length?{sub:v.sub,sites}:null
+ const sites=[]
+ for(const c of state.sites){
+   if(!grant.links.includes(c.link))continue
+   const limited=c.v4?scopedV4(c,grant):grant.readOnly?.includes(c.link)?{...c,profile:'read',allowed:[]}:c
+   if(limited)sites.push({...limited,grant_expires:new Date(Math.min(grant.until*1000,Date.parse(c.expires))).toISOString()})
+ }
+ return sites.length?{sub:v.sub,sites,grant:grant.id,client:grant.cid,until:grant.until}:null
 }

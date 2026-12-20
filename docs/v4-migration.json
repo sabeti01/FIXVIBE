@@ -1,0 +1,945 @@
+{
+  "version": "4.0.0-alpha.1",
+  "revision": "8319c599cab17e893a6eae561660d28596aa3d7df823dbefd77c089f6bcf636b",
+  "baseline": {
+    "repo": "sabeti01/FIXVIBE",
+    "commit": "eb84d55a7cce2b417fe13a22362d40df93efc16f",
+    "version": "3.3.0",
+    "private_names": 110,
+    "central_max_names": 37,
+    "anonymous_discovery": 5
+  },
+  "rows": [
+    {
+      "name": "connection_status",
+      "route": "central_extend",
+      "status": "supported",
+      "replacement": "connection_status",
+      "reason": null
+    },
+    {
+      "name": "site_info",
+      "route": "central_extend",
+      "status": "supported",
+      "replacement": "site_info",
+      "reason": null
+    },
+    {
+      "name": "check_approval_status",
+      "route": "central_extend",
+      "status": "replaced_by_typed_operation",
+      "replacement": "operation_status",
+      "reason": null
+    },
+    {
+      "name": "approval_status",
+      "route": "central_extend",
+      "status": "replaced_by_typed_operation",
+      "replacement": "operation_status",
+      "reason": null
+    },
+    {
+      "name": "capabilities",
+      "route": "central_extend",
+      "status": "supported",
+      "replacement": "capabilities",
+      "reason": null
+    },
+    {
+      "name": "read_content",
+      "route": "central_extend",
+      "status": "supported",
+      "replacement": "read_content",
+      "reason": null
+    },
+    {
+      "name": "change_content",
+      "route": "central_extend",
+      "status": "replaced_by_typed_operation",
+      "replacement": "draft_create, text_edit",
+      "reason": null
+    },
+    {
+      "name": "audit_page",
+      "route": "central_extend",
+      "status": "supported",
+      "replacement": "audit_page",
+      "reason": null
+    },
+    {
+      "name": "get_page_html",
+      "route": "central_extend",
+      "status": "partial",
+      "replacement": "get_page_html",
+      "reason": null
+    },
+    {
+      "name": "content_types",
+      "route": "central_extend",
+      "status": "supported",
+      "replacement": "content_types",
+      "reason": null
+    },
+    {
+      "name": "elementor_read",
+      "route": "central_extend",
+      "status": "partial",
+      "replacement": "elementor_read",
+      "reason": null
+    },
+    {
+      "name": "elementor_edit",
+      "route": "central_extend",
+      "status": "partial",
+      "replacement": "elementor_edit",
+      "reason": null
+    },
+    {
+      "name": "elementor_restore",
+      "route": "central_extend",
+      "status": "replaced_by_typed_operation",
+      "replacement": "operation_rollback",
+      "reason": null
+    },
+    {
+      "name": "elementor_widgets",
+      "route": "central_extend",
+      "status": "supported",
+      "replacement": "elementor_widgets",
+      "reason": null
+    },
+    {
+      "name": "link_edit",
+      "route": "central_extend",
+      "status": "supported",
+      "replacement": "link_edit",
+      "reason": null
+    },
+    {
+      "name": "document_slice",
+      "route": "central_extend",
+      "status": "partial",
+      "replacement": "document_slice",
+      "reason": null
+    },
+    {
+      "name": "block_edit",
+      "route": "central_extend",
+      "status": "supported",
+      "replacement": "block_edit",
+      "reason": null
+    },
+    {
+      "name": "text_edit",
+      "route": "central_extend",
+      "status": "supported",
+      "replacement": "text_edit",
+      "reason": null
+    },
+    {
+      "name": "upload_media",
+      "route": "central_extend",
+      "status": "partial",
+      "replacement": "upload_media",
+      "reason": null
+    },
+    {
+      "name": "media_edit",
+      "route": "central_extend",
+      "status": "supported",
+      "replacement": "media_edit",
+      "reason": null
+    },
+    {
+      "name": "media_summary",
+      "route": "central_extend",
+      "status": "supported",
+      "replacement": "media_summary",
+      "reason": null
+    },
+    {
+      "name": "media_webp",
+      "route": "central_extend",
+      "status": "blocked",
+      "replacement": null,
+      "reason": "no_reviewed_public_adapter"
+    },
+    {
+      "name": "media_attach",
+      "route": "central_extend",
+      "status": "supported",
+      "replacement": "media_attach",
+      "reason": null
+    },
+    {
+      "name": "seo_read",
+      "route": "central_extend",
+      "status": "supported",
+      "replacement": "seo_read",
+      "reason": null
+    },
+    {
+      "name": "seo_edit",
+      "route": "central_extend",
+      "status": "supported",
+      "replacement": "seo_edit",
+      "reason": null
+    },
+    {
+      "name": "shop_read",
+      "route": "central_extend",
+      "status": "partial",
+      "replacement": "shop_read",
+      "reason": null
+    },
+    {
+      "name": "shop_edit",
+      "route": "central_extend",
+      "status": "partial",
+      "replacement": "shop_edit",
+      "reason": null
+    },
+    {
+      "name": "redirect_list",
+      "route": "central_extend",
+      "status": "supported",
+      "replacement": "redirect_list",
+      "reason": null
+    },
+    {
+      "name": "redirect_save",
+      "route": "central_extend",
+      "status": "supported",
+      "replacement": "redirect_save",
+      "reason": null
+    },
+    {
+      "name": "translation_link",
+      "route": "central_extend",
+      "status": "partial",
+      "replacement": "translation_link",
+      "reason": null
+    },
+    {
+      "name": "snippet_list",
+      "route": "central_extend",
+      "status": "replaced_by_typed_operation",
+      "replacement": "custom_css_read",
+      "reason": null
+    },
+    {
+      "name": "snippet_save",
+      "route": "central_extend",
+      "status": "replaced_by_typed_operation",
+      "replacement": "custom_css_patch",
+      "reason": null
+    },
+    {
+      "name": "snippet_state",
+      "route": "central_extend",
+      "status": "blocked",
+      "replacement": null,
+      "reason": "no_reviewed_public_adapter"
+    },
+    {
+      "name": "run_wp_cli",
+      "route": "central_extend",
+      "status": "replaced_by_typed_operation",
+      "replacement": "site_info, plugin_inventory, theme_status",
+      "reason": null
+    },
+    {
+      "name": "flush_cache",
+      "route": "central_extend",
+      "status": "blocked",
+      "replacement": null,
+      "reason": "no_reviewed_public_adapter"
+    },
+    {
+      "name": "rest_routes",
+      "route": "central_extend",
+      "status": "partial",
+      "replacement": "rest_routes",
+      "reason": null
+    },
+    {
+      "name": "maintenance",
+      "route": "central_extend",
+      "status": "blocked",
+      "replacement": null,
+      "reason": "no_reviewed_public_adapter"
+    },
+    {
+      "name": "site_inventory",
+      "route": "wordpress_adapter",
+      "status": "partial",
+      "replacement": "site_inventory",
+      "reason": null
+    },
+    {
+      "name": "connector_status",
+      "route": "wordpress_adapter",
+      "status": "replaced_by_typed_operation",
+      "replacement": "capabilities",
+      "reason": null
+    },
+    {
+      "name": "elementor_layout",
+      "route": "wordpress_adapter",
+      "status": "blocked",
+      "replacement": null,
+      "reason": "no_reviewed_public_adapter"
+    },
+    {
+      "name": "search_images",
+      "route": "wordpress_adapter",
+      "status": "blocked",
+      "replacement": null,
+      "reason": "no_reviewed_public_adapter"
+    },
+    {
+      "name": "search_online",
+      "route": "wordpress_adapter",
+      "status": "blocked",
+      "replacement": null,
+      "reason": "no_reviewed_public_adapter"
+    },
+    {
+      "name": "import_image",
+      "route": "wordpress_adapter",
+      "status": "blocked",
+      "replacement": null,
+      "reason": "no_reviewed_public_adapter"
+    },
+    {
+      "name": "media_import",
+      "route": "wordpress_adapter",
+      "status": "blocked",
+      "replacement": null,
+      "reason": "no_reviewed_public_adapter"
+    },
+    {
+      "name": "member_read",
+      "route": "wordpress_adapter",
+      "status": "partial",
+      "replacement": "member_read",
+      "reason": null
+    },
+    {
+      "name": "member_role",
+      "route": "wordpress_adapter",
+      "status": "supported",
+      "replacement": "member_role",
+      "reason": null
+    },
+    {
+      "name": "list_files",
+      "route": "wordpress_adapter",
+      "status": "blocked",
+      "replacement": null,
+      "reason": "no_reviewed_public_adapter"
+    },
+    {
+      "name": "read_file",
+      "route": "wordpress_adapter",
+      "status": "blocked",
+      "replacement": null,
+      "reason": "no_reviewed_public_adapter"
+    },
+    {
+      "name": "search_files",
+      "route": "wordpress_adapter",
+      "status": "blocked",
+      "replacement": null,
+      "reason": "no_reviewed_public_adapter"
+    },
+    {
+      "name": "get_file_outline",
+      "route": "wordpress_adapter",
+      "status": "blocked",
+      "replacement": null,
+      "reason": "no_reviewed_public_adapter"
+    },
+    {
+      "name": "write_file",
+      "route": "wordpress_adapter",
+      "status": "blocked",
+      "replacement": null,
+      "reason": "no_reviewed_public_adapter"
+    },
+    {
+      "name": "edit_file",
+      "route": "wordpress_adapter",
+      "status": "blocked",
+      "replacement": null,
+      "reason": "no_reviewed_public_adapter"
+    },
+    {
+      "name": "delete_file",
+      "route": "wordpress_adapter",
+      "status": "blocked",
+      "replacement": null,
+      "reason": "no_reviewed_public_adapter"
+    },
+    {
+      "name": "activate_theme",
+      "route": "wordpress_adapter",
+      "status": "requires_service",
+      "replacement": "activate_theme",
+      "reason": "independent_provider_required"
+    },
+    {
+      "name": "create_draft_theme",
+      "route": "wordpress_adapter",
+      "status": "blocked",
+      "replacement": null,
+      "reason": "no_reviewed_public_adapter"
+    },
+    {
+      "name": "get_preview_url",
+      "route": "wordpress_adapter",
+      "status": "blocked",
+      "replacement": null,
+      "reason": "no_reviewed_public_adapter"
+    },
+    {
+      "name": "publish_draft_theme",
+      "route": "wordpress_adapter",
+      "status": "blocked",
+      "replacement": null,
+      "reason": "no_reviewed_public_adapter"
+    },
+    {
+      "name": "delete_draft_theme",
+      "route": "wordpress_adapter",
+      "status": "blocked",
+      "replacement": null,
+      "reason": "no_reviewed_public_adapter"
+    },
+    {
+      "name": "clone_theme",
+      "route": "wordpress_adapter",
+      "status": "blocked",
+      "replacement": null,
+      "reason": "no_reviewed_public_adapter"
+    },
+    {
+      "name": "create_classic_theme",
+      "route": "wordpress_adapter",
+      "status": "blocked",
+      "replacement": null,
+      "reason": "no_reviewed_public_adapter"
+    },
+    {
+      "name": "theme_status",
+      "route": "wordpress_adapter",
+      "status": "partial",
+      "replacement": "theme_status",
+      "reason": null
+    },
+    {
+      "name": "draft_list",
+      "route": "wordpress_adapter",
+      "status": "blocked",
+      "replacement": null,
+      "reason": "no_reviewed_public_adapter"
+    },
+    {
+      "name": "draft_read",
+      "route": "wordpress_adapter",
+      "status": "blocked",
+      "replacement": null,
+      "reason": "no_reviewed_public_adapter"
+    },
+    {
+      "name": "draft_write",
+      "route": "wordpress_adapter",
+      "status": "blocked",
+      "replacement": null,
+      "reason": "no_reviewed_public_adapter"
+    },
+    {
+      "name": "draft_edit",
+      "route": "wordpress_adapter",
+      "status": "blocked",
+      "replacement": null,
+      "reason": "no_reviewed_public_adapter"
+    },
+    {
+      "name": "draft_delete",
+      "route": "wordpress_adapter",
+      "status": "blocked",
+      "replacement": null,
+      "reason": "no_reviewed_public_adapter"
+    },
+    {
+      "name": "publish_theme",
+      "route": "wordpress_adapter",
+      "status": "blocked",
+      "replacement": null,
+      "reason": "no_reviewed_public_adapter"
+    },
+    {
+      "name": "restore_theme",
+      "route": "wordpress_adapter",
+      "status": "blocked",
+      "replacement": null,
+      "reason": "no_reviewed_public_adapter"
+    },
+    {
+      "name": "discard_theme",
+      "route": "wordpress_adapter",
+      "status": "blocked",
+      "replacement": null,
+      "reason": "no_reviewed_public_adapter"
+    },
+    {
+      "name": "list_backups",
+      "route": "wordpress_adapter",
+      "status": "partial",
+      "replacement": "list_backups",
+      "reason": null
+    },
+    {
+      "name": "restore_file",
+      "route": "wordpress_adapter",
+      "status": "blocked",
+      "replacement": null,
+      "reason": "no_reviewed_public_adapter"
+    },
+    {
+      "name": "install_theme",
+      "route": "wordpress_adapter",
+      "status": "requires_service",
+      "replacement": "install_theme",
+      "reason": "independent_provider_required"
+    },
+    {
+      "name": "read_slice",
+      "route": "wordpress_adapter",
+      "status": "blocked",
+      "replacement": null,
+      "reason": "no_reviewed_public_adapter"
+    },
+    {
+      "name": "selective_patch",
+      "route": "wordpress_adapter",
+      "status": "blocked",
+      "replacement": null,
+      "reason": "no_reviewed_public_adapter"
+    },
+    {
+      "name": "undo_patch",
+      "route": "wordpress_adapter",
+      "status": "replaced_by_typed_operation",
+      "replacement": "operation_rollback",
+      "reason": null
+    },
+    {
+      "name": "discover_abilities",
+      "route": "wordpress_adapter",
+      "status": "partial",
+      "replacement": "discover_abilities",
+      "reason": null
+    },
+    {
+      "name": "get_ability_info",
+      "route": "wordpress_adapter",
+      "status": "partial",
+      "replacement": "get_ability_info",
+      "reason": null
+    },
+    {
+      "name": "run_ability",
+      "route": "wordpress_adapter",
+      "status": "blocked",
+      "replacement": null,
+      "reason": "no_reviewed_public_adapter"
+    },
+    {
+      "name": "load_skill",
+      "route": "wordpress_adapter",
+      "status": "blocked",
+      "replacement": null,
+      "reason": "no_reviewed_public_adapter"
+    },
+    {
+      "name": "save_skill",
+      "route": "wordpress_adapter",
+      "status": "blocked",
+      "replacement": null,
+      "reason": "no_reviewed_public_adapter"
+    },
+    {
+      "name": "rest_api",
+      "route": "wordpress_adapter",
+      "status": "replaced_by_typed_operation",
+      "replacement": "read_content, draft_create",
+      "reason": null
+    },
+    {
+      "name": "package_update",
+      "route": "wordpress_adapter",
+      "status": "requires_service",
+      "replacement": "package_update",
+      "reason": "independent_provider_required"
+    },
+    {
+      "name": "extension_read",
+      "route": "wordpress_adapter",
+      "status": "blocked",
+      "replacement": null,
+      "reason": "no_reviewed_public_adapter"
+    },
+    {
+      "name": "extension_change",
+      "route": "wordpress_adapter",
+      "status": "blocked",
+      "replacement": null,
+      "reason": "no_reviewed_public_adapter"
+    },
+    {
+      "name": "memory_read",
+      "route": "wordpress_adapter",
+      "status": "blocked",
+      "replacement": null,
+      "reason": "no_reviewed_public_adapter"
+    },
+    {
+      "name": "memory_write",
+      "route": "wordpress_adapter",
+      "status": "blocked",
+      "replacement": null,
+      "reason": "no_reviewed_public_adapter"
+    },
+    {
+      "name": "plugin_slice",
+      "route": "wordpress_adapter",
+      "status": "blocked",
+      "replacement": null,
+      "reason": "no_reviewed_public_adapter"
+    },
+    {
+      "name": "plugin_patch",
+      "route": "wordpress_adapter",
+      "status": "blocked",
+      "replacement": null,
+      "reason": "no_reviewed_public_adapter"
+    },
+    {
+      "name": "diagnose",
+      "route": "gateway_composite",
+      "status": "supported",
+      "replacement": "diagnose",
+      "reason": null
+    },
+    {
+      "name": "approval_readback",
+      "route": "gateway_composite",
+      "status": "replaced_by_typed_operation",
+      "replacement": "operation_status",
+      "reason": null
+    },
+    {
+      "name": "result_page",
+      "route": "gateway_composite",
+      "status": "blocked",
+      "replacement": null,
+      "reason": "no_reviewed_public_adapter"
+    },
+    {
+      "name": "recent_activity",
+      "route": "gateway_composite",
+      "status": "partial",
+      "replacement": "recent_activity",
+      "reason": null
+    },
+    {
+      "name": "locate_source",
+      "route": "gateway_composite",
+      "status": "blocked",
+      "replacement": null,
+      "reason": "no_reviewed_public_adapter"
+    },
+    {
+      "name": "fleet_status",
+      "route": "fleet_coordinator",
+      "status": "partial",
+      "replacement": "fleet_status",
+      "reason": null
+    },
+    {
+      "name": "fleet_request",
+      "route": "fleet_coordinator",
+      "status": "partial",
+      "replacement": "fleet_request",
+      "reason": null
+    },
+    {
+      "name": "fleet_progress",
+      "route": "fleet_coordinator",
+      "status": "partial",
+      "replacement": "fleet_progress",
+      "reason": null
+    },
+    {
+      "name": "fleet_continue",
+      "route": "fleet_coordinator",
+      "status": "partial",
+      "replacement": "fleet_continue",
+      "reason": null
+    },
+    {
+      "name": "fleet_cancel",
+      "route": "fleet_coordinator",
+      "status": "partial",
+      "replacement": "fleet_cancel",
+      "reason": null
+    },
+    {
+      "name": "host_status",
+      "route": "host_provider",
+      "status": "requires_service",
+      "replacement": null,
+      "reason": "independent_provider_required"
+    },
+    {
+      "name": "host_inventory",
+      "route": "host_provider",
+      "status": "requires_service",
+      "replacement": null,
+      "reason": "independent_provider_required"
+    },
+    {
+      "name": "host_history",
+      "route": "host_provider",
+      "status": "requires_service",
+      "replacement": null,
+      "reason": "independent_provider_required"
+    },
+    {
+      "name": "host_health",
+      "route": "host_provider",
+      "status": "requires_service",
+      "replacement": null,
+      "reason": "independent_provider_required"
+    },
+    {
+      "name": "host_snapshot",
+      "route": "host_provider",
+      "status": "requires_service",
+      "replacement": null,
+      "reason": "independent_provider_required"
+    },
+    {
+      "name": "host_restore",
+      "route": "host_provider",
+      "status": "requires_service",
+      "replacement": null,
+      "reason": "independent_provider_required"
+    },
+    {
+      "name": "host_deploy",
+      "route": "host_provider",
+      "status": "requires_service",
+      "replacement": null,
+      "reason": "independent_provider_required"
+    },
+    {
+      "name": "host_rollback",
+      "route": "host_provider",
+      "status": "requires_service",
+      "replacement": null,
+      "reason": "independent_provider_required"
+    },
+    {
+      "name": "host_db_snapshot",
+      "route": "host_provider",
+      "status": "requires_service",
+      "replacement": null,
+      "reason": "independent_provider_required"
+    },
+    {
+      "name": "host_db_restore",
+      "route": "host_provider",
+      "status": "requires_service",
+      "replacement": null,
+      "reason": "independent_provider_required"
+    },
+    {
+      "name": "host_cache_purge",
+      "route": "host_provider",
+      "status": "requires_service",
+      "replacement": null,
+      "reason": "independent_provider_required"
+    },
+    {
+      "name": "visual_check",
+      "route": "visual_provider",
+      "status": "requires_service",
+      "replacement": null,
+      "reason": "independent_provider_required"
+    },
+    {
+      "name": "post_summary",
+      "route": "new",
+      "status": "supported",
+      "replacement": "post_summary",
+      "reason": null
+    },
+    {
+      "name": "plugin_inventory",
+      "route": "new",
+      "status": "supported",
+      "replacement": "plugin_inventory",
+      "reason": null
+    },
+    {
+      "name": "settings_read",
+      "route": "new",
+      "status": "supported",
+      "replacement": "settings_read",
+      "reason": null
+    },
+    {
+      "name": "roles_read",
+      "route": "new",
+      "status": "supported",
+      "replacement": "roles_read",
+      "reason": null
+    },
+    {
+      "name": "comment_state",
+      "route": "new",
+      "status": "supported",
+      "replacement": "comment_state",
+      "reason": null
+    },
+    {
+      "name": "custom_css_read",
+      "route": "new",
+      "status": "supported",
+      "replacement": "custom_css_read",
+      "reason": null
+    },
+    {
+      "name": "operation_status",
+      "route": "new",
+      "status": "supported",
+      "replacement": "operation_status",
+      "reason": null
+    },
+    {
+      "name": "package_preflight",
+      "route": "new",
+      "status": "supported",
+      "replacement": "package_preflight",
+      "reason": null
+    },
+    {
+      "name": "seo_batch",
+      "route": "new",
+      "status": "supported",
+      "replacement": "seo_batch",
+      "reason": null
+    },
+    {
+      "name": "comment_moderate",
+      "route": "new",
+      "status": "supported",
+      "replacement": "comment_moderate",
+      "reason": null
+    },
+    {
+      "name": "draft_create",
+      "route": "new",
+      "status": "supported",
+      "replacement": "draft_create",
+      "reason": null
+    },
+    {
+      "name": "role_create",
+      "route": "new",
+      "status": "supported",
+      "replacement": "role_create",
+      "reason": null
+    },
+    {
+      "name": "role_patch",
+      "route": "new",
+      "status": "supported",
+      "replacement": "role_patch",
+      "reason": null
+    },
+    {
+      "name": "role_delete",
+      "route": "new",
+      "status": "supported",
+      "replacement": "role_delete",
+      "reason": null
+    },
+    {
+      "name": "settings_patch",
+      "route": "new",
+      "status": "supported",
+      "replacement": "settings_patch",
+      "reason": null
+    },
+    {
+      "name": "custom_css_patch",
+      "route": "new",
+      "status": "supported",
+      "replacement": "custom_css_patch",
+      "reason": null
+    },
+    {
+      "name": "post_revise",
+      "route": "new",
+      "status": "supported",
+      "replacement": "post_revise",
+      "reason": null
+    },
+    {
+      "name": "operation_rollback",
+      "route": "new",
+      "status": "supported",
+      "replacement": "operation_rollback",
+      "reason": null
+    },
+    {
+      "name": "plugin_activate",
+      "route": "new",
+      "status": "requires_service",
+      "replacement": "plugin_activate",
+      "reason": "independent_provider_required"
+    },
+    {
+      "name": "plugin_deactivate",
+      "route": "new",
+      "status": "requires_service",
+      "replacement": "plugin_deactivate",
+      "reason": "independent_provider_required"
+    },
+    {
+      "name": "plugin_install",
+      "route": "new",
+      "status": "requires_service",
+      "replacement": "plugin_install",
+      "reason": "independent_provider_required"
+    },
+    {
+      "name": "plugin_uninstall",
+      "route": "new",
+      "status": "requires_service",
+      "replacement": "plugin_uninstall",
+      "reason": "independent_provider_required"
+    },
+    {
+      "name": "theme_delete",
+      "route": "new",
+      "status": "requires_service",
+      "replacement": "theme_delete",
+      "reason": "independent_provider_required"
+    }
+  ]
+}

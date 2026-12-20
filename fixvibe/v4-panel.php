@@ -1,0 +1,73 @@
+<?php
+namespace Fixvibe;
+defined('ABSPATH')||exit;
+function v4_panel(){
+    if(!is_ssl()||gateway()!==CENTRAL_GATEWAY||!current_user_can('manage_options'))return;
+    if(defined('FIXVIBE_DISABLE_PUBLIC_V4')&&FIXVIBE_DISABLE_PUBLIC_V4){
+        echo '<p class="note">نسخهٔ ۴ از تنظیمات میزبان متوقف شده است.</p>';
+        return;
+    }
+    $uid=get_current_user_id();
+    $notice='';
+    if(isset($_POST['fxv_permissions'])&&($_SERVER['REQUEST_METHOD']??'')==='POST'){
+        check_admin_referer('fxv_v4_policy','fxv_v4_nonce');
+        try{
+            $selected=wp_unslash($_POST['fxv_tool']??[]);
+            $epoch=(int)($_POST['fxv_epoch']??-1);
+            if($_POST['fxv_permissions']==='disable')$selected=[];
+            else v4_require(($_POST['fxv_confirm']??'')==='1'&&!empty($selected),'confirm_required');
+            v4_set_policy($selected,(int)($_POST['fxv_minutes']??0),$epoch);
+            $notice=$selected?'سطح دسترسی ذخیره شد. از بالای صفحه نسخهٔ ۴ را انتخاب و حساب را دوباره متصل کنید.':'همهٔ مجوزهای نسخهٔ ۴ شما روی این سایت متوقف شد.';
+        }catch(\Throwable $e){
+            $notice=match($e->getMessage()){
+                'status_required'=>'برای هر تغییر، «پیگیری با شناسهٔ درخواست» را هم فعال کنید.',
+                'direct_expiry_required'=>'برای اجرای مستقیم مدت انتخاب کنید.',
+                'confirm_required'=>'گزینهٔ تأیید را انتخاب کنید.',
+                'stale_policy'=>'فرم قدیمی است. صفحه را تازه‌سازی کنید.',
+                default=>'ذخیره انجام نشد. مجوزهای کاربر، وضعیت افزونه‌های وابسته و دسترسی به پایگاه داده را بررسی کنید.'
+            };
+        }
+    }
+    $policy=get_option('fxv_v4_policies',[])[$uid]??[];
+    $rules=$policy['tools']??['site_info'=>'read','capabilities'=>'read','read_content'=>'read','operation_status'=>'read'];
+    $labels=['users'=>'کاربران و نقش‌ها','plugins'=>'افزونه‌ها','design'=>'پوسته و ظاهر','seo'=>'سئو و پیوندها','media'=>'رسانه','shop'=>'فروشگاه','content'=>'محتوا','system'=>'سایت و پیگیری'];
+    $reasons=['woocommerce'=>'نیازمند ووکامرس','elementor'=>'نیازمند المنتور','one_seo_provider'=>'فقط یکی از افزونه‌های Yoast یا Rank Math فعال باشد','independent_recovery'=>'نیازمند بازیابی مستقل آزمایش‌شده و مجوز میزبان','polylang'=>'نیازمند نسخهٔ سازگار Polylang','abilities'=>'نیازمند پشتیبانی وردپرس از قابلیت‌ها'];
+    ?>
+    <details class="v4" id="fxv-permissions" <?=($notice||empty($policy))?'open':''?>>
+    <summary>نسخهٔ ۴ آزمایشی · چه کارهایی مجاز است؟</summary>
+    <?php if($notice):?><p class="note" role="status"><?=esc_html($notice)?></p><?php endif;?>
+    <p>۱. ابزارها را انتخاب و ذخیره کنید. ۲. بالای صفحه «نسخهٔ ۴» را انتخاب کنید. ۳. در درگاه، حساب، سایت و مجوزها را بررسی کنید. فعال‌سازی این بخش به درگاه سازگار نسخهٔ ۴ نیاز دارد.</p>
+    <p><bdi><?=esc_html(site_identity())?></bdi> · وردپرس <?=esc_html(get_bloginfo('version'))?> · <?=is_multisite()?'شبکه با دسترسی محدود':'تک‌سایت'?> · <?=get_option('permalink_structure')?'پیوند یکتا':'مسیر سادهٔ REST'?> · <?=function_exists('openssl_encrypt')?'رمزگذاری محلی فعال':'رمزگذاری در دسترس نیست'?></p>
+    <form method="post" action="#fxv-permissions">
+    <?php wp_nonce_field('fxv_v4_policy','fxv_v4_nonce',false);?>
+    <input type="hidden" name="fxv_epoch" value="<?=(int)($policy['epoch']??0)?>">
+    <div class="v4controls"><input type="search" placeholder="جست‌وجوی ابزار" aria-label="جست‌وجوی ابزار">
+    <select aria-label="دستهٔ ابزار" data-domain><option value="">همهٔ دسته‌ها</option><?php foreach($labels as $key=>$label):?><option value="<?=esc_attr($key)?>"><?=esc_html($label)?></option><?php endforeach;?></select>
+    <button type="button" data-set="read">فقط خواندن</button>
+    <button type="button" data-set="review">مدیریت کامل ابزارهای پشتیبانی‌شده</button>
+    <button type="button" data-set="off">خاموش کردن گروه</button></div>
+    <p>انتخاب گروهی روی ردیف‌های قابل مشاهده اعمال می‌شود. استثناهای دستی این فرم باقی می‌ماند. اجرای مستقیم تنها برای یک پیش‌نویس ساده با زمان محدود مجاز است. تغییرات حساس نیازمند ورود دوباره‌اند.</p>
+    <div class="v4grid">
+    <?php foreach(v4_registry() as $name=>$spec):
+        $ok=v4_available($name,$uid);$read=$spec['min_risk']==='R0';$mode=$rules[$name]??'off';
+        if($mode==='direct_low_risk'&&($policy['direct_until']??0)<=time())$mode='review';
+        $opts=['off'=>'خاموش']+($read?['read'=>'خواندن']:['review'=>'با تأیید من']);
+        if($spec['direct_allowed'])$opts['direct_low_risk']='اجرای مستقیم محدود';
+        $reason=$reasons[$spec['prerequisites'][0]??'']??'مجوز کاربر یا پیش‌نیاز فنی کافی نیست';
+        ?>
+        <label data-topic="<?=esc_attr($spec['domain'])?>"><span><?=esc_html($spec['example_fa'])?><small dir="ltr"><?=esc_html($spec['min_risk'].' · '.$name)?></small>
+        <?php if(!$ok):?><small><?=esc_html($reason)?></small><?php endif;?></span>
+        <select name="fxv_tool[<?=esc_attr($name)?>]" data-mode="<?=$read?'read':'review'?>" <?=disabled(!$ok,true,false)?>>
+        <?php foreach($opts as $v=>$label):?><option value="<?=esc_attr($v)?>" <?=selected($ok?$mode:'off',$v,false)?>><?=esc_html($label)?></option><?php endforeach;?>
+        </select></label>
+    <?php endforeach;?>
+    </div>
+    <p>برای خواندن گروهی سئو ابزار «فیلدهای سئو و زبان» و برای تغییرات ابزار پیگیری را هم روشن کنید. بازگردانی به مجوز مستقل و بررسی وضعیت فعلی نیاز دارد. تغییر گروهی فعلاً به تعداد نوشته در هر صفحه محدود است و روی هر سایت جداگانه تأیید می‌شود.</p>
+    <label>اعتبار اجرای مستقیم از زمان ذخیره <select name="fxv_minutes"><option value="0">بدون مجوز مستقیم</option><option value="15">۱۵ دقیقه</option><option value="60">۱ ساعت</option><option value="240">۴ ساعت</option></select></label>
+    <p><label><input type="checkbox" name="fxv_confirm" value="1"> این مجوزها را تأیید می‌کنم. ذخیره، اتصال‌ها و درخواست‌های قبلی نسخهٔ ۴ من را بی‌اعتبار می‌کند.</label></p>
+    <button type="submit" name="fxv_permissions" value="save">ذخیرهٔ مجوزها</button>
+    <button type="submit" name="fxv_permissions" value="disable" class="danger">قطع همهٔ دسترسی‌های نسخهٔ ۴ من</button>
+    </form></details>
+    <?php
+    v4_review_panel();
+}

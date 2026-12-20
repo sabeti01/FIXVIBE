@@ -129,8 +129,9 @@ try {
   const ids = await install()
   mf = new Miniflare({
     modules: true, script: worker, compatibilityDate: '2026-06-01', r2Buckets: ['BUCKET'],
-    bindings: { FXV_SECRET: randomBytes(32).toString('base64') }, outboundService: wordpress
+    bindings: { FXV_PUBLIC_V4_WRITES:'1', FXV_SECRET: randomBytes(32).toString('base64') }, outboundService: wordpress
   })
+  if(process.env.V4_ONLY!=='1'){
   const ticket = await newPair()
   const paired = await setup(first, 'pair', ticket)
   assert.ok(paired.connected && paired.sites?.[0]?.site === site, 'First site pairing failed')
@@ -202,6 +203,12 @@ try {
     assert.equal(receipt.status,'applied',name+': '+message)
     return receipt.data
   }
+  for(const name of ['content','operations','shop','full']){
+    const list=await connect(name)
+    assert.ok(!list.includes('draft_create')&&!list.includes('member_role')&&!list.includes('plugin_activate'),name)
+    if(name==='operations'||name==='full')assert.ok(list.includes('maintenance'))
+    if(name==='shop')assert.ok(!list.includes('text_edit'))
+  }
   const read=await connect('read')
   assert.ok(!read.includes('change_content')&&!read.includes('seo_edit'))
   await call(actor,'change_content',{...args,request_id:randomUUID()},true)
@@ -256,9 +263,16 @@ try {
     await apply('elementor_restore',{id:page,sha256:edited.sha256})
     assert.deepEqual((await doc()).elements,start.elements)
     console.log('PASS Elementor button link change, readback and restore')
+    assert.equal(await admin("echo Fixvibe\\v4_draft_risk('post');"),'R2')
+    await admin("deactivate_plugins('elementor/elementor.php',true);")
+    assert.equal(await admin("echo Fixvibe\\v4_draft_risk('post');"),'R1')
+    console.log('PASS draft saves with Elementor hooks require review, clean WordPress eligible for direct draft')
   }
   await setup(actor,'disconnect')
   assert.equal(await keyCount(),0)
+  }
+  const {exercise}=await import('./v4-wordpress.mjs')
+  await exercise({php,admin,mf,site,gateway,setup,first,ids,zip})
 } finally {
   if (mf) await mf.dispose()
   php.exit(0)

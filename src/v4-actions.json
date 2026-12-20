@@ -1,0 +1,414 @@
+{
+  "upload_media": {
+    "risk": "R2",
+    "caps": ["upload_files","delete_posts"],
+    "title": "بارگذاری تصویر کوچک بازکدگذاری‌شده در رسانه",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "base64": {"type":"string","maxLength":218456,"minLength":20,"pattern":"^[A-Za-z0-9+/]+={0,2}$"},
+        "sha256": {"type":"string","maxLength":64,"pattern":"^[0-9a-f]{64}$"},
+        "alt": {"type":"string","maxLength":240}
+      },
+      "required": ["base64","sha256"],
+      "additionalProperties": false
+    }
+  },
+  "translation_link": {
+    "risk": "R2",
+    "caps": ["edit_post"],
+    "title": "پیوند دو نوشتهٔ مستقل به زبان‌های متفاوت در Polylang",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "id": {"type": "integer", "minimum": 1, "maximum": 2147483647},
+        "sha256": {"type": "string", "maxLength": 64, "pattern": "^[0-9a-f]{64}$"},
+        "other_id": {"type": "integer", "minimum": 1, "maximum": 2147483647},
+        "other_sha256": {"type": "string", "maxLength": 64, "pattern": "^[0-9a-f]{64}$"}
+      },
+      "required": ["id", "sha256", "other_id", "other_sha256"],
+      "additionalProperties": false
+    }
+  },
+  "comment_moderate": {
+    "risk": "R2",
+    "caps": ["moderate_comments"],
+    "title": "تأیید یا بازگرداندن یک دیدگاه به صف بررسی",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "id": {"type": "integer", "minimum": 1, "maximum": 2147483647},
+        "sha256": {"type": "string", "maxLength": 64, "pattern": "^[0-9a-f]{64}$"},
+        "status": {"type": "string", "enum": ["approved", "unapproved"]}
+      },
+      "required": ["id", "sha256", "status"],
+      "additionalProperties": false
+    }
+  },
+  "draft_create": {
+    "risk": "R1",
+    "caps": [
+      "edit_posts"
+    ],
+    "title": "ایجاد یک پیش‌نویس شخصی",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "post",
+            "page"
+          ]
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 240,
+          "minLength": 1
+        },
+        "content": {
+          "type": "string",
+          "maxLength": 32000
+        },
+        "excerpt": {
+          "type": "string",
+          "maxLength": 1000
+        }
+      },
+      "required": [
+        "type",
+        "title"
+      ],
+      "additionalProperties": false,
+      "minProperties": 1
+    }
+  },
+  "member_role": {
+    "risk": "R3",
+    "caps": [
+      "list_users",
+      "promote_users",
+      "edit_users"
+    ],
+    "title": "تغییر نقش کاربر غیرمدیر"
+  },
+  "role_create": {
+    "risk": "R3",
+    "caps": [
+      "manage_options",
+      "list_users",
+      "promote_users",
+      "edit_users"
+    ],
+    "title": "ساخت نقش محدود جدید",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string",
+          "maxLength": 36,
+          "pattern": "^fxv_[a-z][a-z0-9_]{2,31}$"
+        },
+        "label": {
+          "type": "string",
+          "maxLength": 60,
+          "minLength": 1
+        },
+        "input": {
+          "type": "object",
+          "properties": {
+            "read": {
+              "type": "boolean"
+            },
+            "edit_posts": {
+              "type": "boolean"
+            },
+            "upload_files": {
+              "type": "boolean"
+            },
+            "delete_posts": {
+              "type": "boolean"
+            },
+            "edit_published_posts": {
+              "type": "boolean"
+            },
+            "publish_posts": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "read"
+          ],
+          "additionalProperties": false,
+          "minProperties": 1
+        }
+      },
+      "required": [
+        "slug",
+        "label",
+        "input"
+      ],
+      "additionalProperties": false,
+      "minProperties": 1
+    }
+  },
+  "role_patch": {
+    "risk": "R3",
+    "caps": [
+      "manage_options",
+      "list_users",
+      "promote_users",
+      "edit_users"
+    ],
+    "title": "ویرایش مجوزهای نقش خالی",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string",
+          "maxLength": 36,
+          "pattern": "^fxv_[a-z][a-z0-9_]{2,31}$"
+        },
+        "input": {
+          "type": "object",
+          "properties": {
+            "read": {
+              "type": "boolean"
+            },
+            "edit_posts": {
+              "type": "boolean"
+            },
+            "upload_files": {
+              "type": "boolean"
+            },
+            "delete_posts": {
+              "type": "boolean"
+            },
+            "edit_published_posts": {
+              "type": "boolean"
+            },
+            "publish_posts": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "read"
+          ],
+          "additionalProperties": false,
+          "minProperties": 1
+        }
+      },
+      "required": [
+        "slug",
+        "input"
+      ],
+      "additionalProperties": false,
+      "minProperties": 1
+    }
+  },
+  "role_delete": {
+    "risk": "R3",
+    "caps": [
+      "manage_options",
+      "list_users",
+      "promote_users",
+      "edit_users"
+    ],
+    "title": "حذف نقش سفارشی خالی",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string",
+          "maxLength": 36,
+          "pattern": "^fxv_[a-z][a-z0-9_]{2,31}$"
+        }
+      },
+      "required": [
+        "slug"
+      ],
+      "additionalProperties": false,
+      "minProperties": 1
+    }
+  },
+  "settings_patch": {
+    "risk": "R2",
+    "caps": [
+      "manage_options"
+    ],
+    "title": "تغییر تنظیمات نمایش و زمان وردپرس",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "input": {
+          "type": "object",
+          "properties": {
+            "blogname": {
+              "type": "string",
+              "maxLength": 120,
+              "minLength": 1
+            },
+            "blogdescription": {
+              "type": "string",
+              "maxLength": 300
+            },
+            "posts_per_page": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            },
+            "start_of_week": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 6
+            },
+            "timezone_string": {
+              "type": "string",
+              "maxLength": 64
+            }
+          },
+          "required": [],
+          "additionalProperties": false,
+          "minProperties": 1
+        }
+      },
+      "required": [
+        "input"
+      ],
+      "additionalProperties": false,
+      "minProperties": 1
+    }
+  },
+  "custom_css_patch": {
+    "risk": "R2",
+    "caps": [
+      "edit_css",
+      "edit_theme_options"
+    ],
+    "title": "ویرایش ظاهر یک کلاس یا شناسه در پوسته",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "viewport": {"type":"string","enum":["all","mobile"]},
+        "selector": {
+          "type": "string",
+          "maxLength": 65,
+          "pattern": "^[.#][a-zA-Z][a-zA-Z0-9_-]{0,62}$"
+        },
+        "input": {
+          "type": "object",
+          "properties": {
+            "color": {
+              "type": "string",
+              "maxLength": 7,
+              "pattern": "^#[0-9a-fA-F]{6}$"
+            },
+            "background_color": {
+              "type": "string",
+              "maxLength": 7,
+              "pattern": "^#[0-9a-fA-F]{6}$"
+            },
+            "text_align": {
+              "type": "string",
+              "enum": [
+                "right",
+                "left",
+                "center",
+                "justify",
+                "start",
+                "end"
+              ]
+            },
+            "padding_px": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 120
+            },
+            "margin_px": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 120
+            },
+            "font_size_px": {
+              "type": "integer",
+              "minimum": 10,
+              "maximum": 96
+            },
+            "border_radius_px": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 120
+            }
+          },
+          "required": [],
+          "additionalProperties": false,
+          "minProperties": 1
+        }
+      },
+      "required": [
+        "selector",
+        "input"
+      ],
+      "additionalProperties": false,
+      "minProperties": 1
+    }
+  },
+  "text_edit": {
+    "risk": "R2",
+    "caps": [
+      "edit_post"
+    ],
+    "title": "اصلاح یک متن یکتا"
+  },
+  "block_edit": {
+    "risk": "R2",
+    "caps": [
+      "edit_post"
+    ],
+    "title": "ویرایش متن یک بلوک گوتنبرگ"
+  },
+  "link_edit": {
+    "risk": "R2",
+    "caps": [
+      "edit_post"
+    ],
+    "title": "اصلاح یک پیوند داخلی"
+  },
+  "elementor_edit": {
+    "risk": "R2",
+    "caps": [
+      "edit_post"
+    ],
+    "title": "ویرایش یک ابزارک المنتور"
+  },
+  "seo_edit": {
+    "risk": "R2",
+    "caps": [
+      "edit_post"
+    ],
+    "title": "تغییر تنظیمات سئو"
+  },
+  "media_edit": {
+    "risk": "R2",
+    "caps": [
+      "upload_files",
+      "edit_post"
+    ],
+    "title": "ویرایش متن و مشخصات تصویر"
+  },
+  "media_attach": {
+    "risk": "R2",
+    "caps": [
+      "upload_files",
+      "edit_post"
+    ],
+    "title": "تغییر تصویر شاخص"
+  },
+  "redirect_save": {
+    "risk": "R2",
+    "caps": [
+      "manage_options"
+    ],
+    "title": "مدیریت یک تغییر مسیر داخلی"
+  }
+}

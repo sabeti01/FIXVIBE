@@ -10,10 +10,11 @@ function gateway(){
 function make_pair($profile='content'){
     $origin=gateway();
     if(!$origin||!is_ssl()||!current_user_can('manage_options'))throw new \Exception('درگاه معتبر، HTTPS و دسترسی مدیر لازم است.');
-    if(!is_string($profile)||!isset(central_profiles()[$profile])||($origin!==CENTRAL_GATEWAY&&$profile!=='content'))throw new \Exception('سطح دسترسی معتبر نیست.');
+    if(!is_string($profile)||(!isset(central_profiles()[$profile])&&$profile!=='public_v4')||($origin!==CENTRAL_GATEWAY&&$profile!=='content'))throw new \Exception('سطح دسترسی معتبر نیست.');
     $id=bin2hex(random_bytes(16));
     $secret=bin2hex(random_bytes(24));
     $v=['user'=>get_current_user_id(),'hash'=>hash('sha256',$secret),'expires'=>time()+600,'gateway'=>$origin,'profile'=>$profile];
+    if($profile==='public_v4')$v['v4']=v4_current_policy($v['user']);
     if(!add_option('fxv_pair_'.$id,$v,'',false))throw new \Exception('خطای ساخت کد');
     wp_schedule_single_event($v['expires'],'fxv_pair_expire',[$id]);
     return 'FX2.'.rtrim(strtr(base64_encode(rest_url('fixvibe/v1/pair')),'+/','-_'),'=').'.'.$id.'.'.$secret;
@@ -46,7 +47,12 @@ function redeem($r){
             $keys[$kid]['central']=true;
             // The one-time ticket on WordPress is authoritative, never a URL parameter.
             $profile=$v['profile']??'content';
-            if(!isset(central_profiles()[$profile]))return $bad;
+            if($profile==='public_v4'){
+                try{$policy=v4_current_policy($v['user']);}catch(\Throwable $error){return $bad;}
+                if($policy!==($v['v4']??null))return $bad;
+                $keys[$kid]['v4']=$policy;
+                $reply+=array_intersect_key($policy,array_flip(['installation_id','rest_url','epoch']));
+            }elseif(!isset(central_profiles()[$profile]))return $bad;
             $keys[$kid]['profile']=$profile;
             $reply+=['central'=>true,'site'=>site_identity(),'expires'=>gmdate('c',$until),'profile'=>$profile];
         }
@@ -93,7 +99,9 @@ function connect_button(){
     wp_nonce_field('fxv_start:'.$origin,'fxv_start_nonce',false);
     if($origin===CENTRAL_GATEWAY){
         echo '<label>دسترسی این سایت<select name="fxv_profile" required>';
-        foreach(central_profiles() as $name=>$title)echo '<option value="'.esc_attr($name).'">'.esc_html($title).'</option>';
+        $profiles=['read'=>central_profiles()['read']]+central_profiles();
+        if(v4_enabled())$profiles=['public_v4'=>'نسخهٔ ۴ · مجوزهای انتخاب‌شدهٔ من']+$profiles;
+        foreach($profiles as $name=>$title)echo '<option value="'.esc_attr($name).'">'.esc_html($title).'</option>';
         echo '</select></label>';
     }
     echo '<input type="hidden" name="action" value="fxv_start"><button>اتصال به ChatGPT</button></form>';
@@ -105,8 +113,9 @@ add_action('admin_post_fxv_start',function(){
     nocache_headers();
     header('Referrer-Policy: no-referrer');
     $profile=wp_unslash($_POST['fxv_profile']??'content');
-    if(!is_string($profile)||!isset(central_profiles()[$profile])||($origin!==CENTRAL_GATEWAY&&$profile!=='content'))wp_die('سطح دسترسی معتبر نیست.','',['response'=>400]);
-    $fragment='#pair='.rawurlencode(make_pair($profile));
+    if(!is_string($profile))wp_die('سطح دسترسی معتبر نیست.','',['response'=>400]);
+    try{$fragment='#pair='.rawurlencode(make_pair($profile));}
+    catch(\Throwable $e){wp_die('مجوز اتصال معتبر نیست. مجوزها را بررسی و دوباره ذخیره کنید.','',['response'=>400]);}
     if($profile!=='content')$fragment.='&profile='.rawurlencode($profile);
     wp_redirect($origin.'/'.$fragment,303);
     exit;

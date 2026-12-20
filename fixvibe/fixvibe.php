@@ -2,7 +2,7 @@
 /**
  * Plugin Name: FIXVIBE
  * Description: اتصال مستقیم ابزارهای MCP به وردپرس، مدیریت دسترسی و بازبینی تغییرات
- * Version: 3.3.0
+ * Version: 4.0.0-alpha.1
  * Requires PHP: 8.0
  * Requires at least: 6.4
  * Author: FIXAM
@@ -14,6 +14,7 @@ require_once __DIR__.'/tools.php';
 require_once __DIR__.'/profiles.php';
 require_once __DIR__.'/web.php';
 require_once __DIR__.'/panel.php';require_once __DIR__.'/pair.php';
+require_once __DIR__.'/v4-public.php';
 
 function log_event($label,$event){
     $log=get_option('fxv_events',[]);
@@ -126,6 +127,7 @@ function rpc($r){
     $kid=authenticate($r);
     if (!$kid) return new \WP_Error('fxv_auth','Invalid key',['status'=>401]);
     $key=get_option('fxv_keys')[$kid];
+    if(isset($key['v4'])||($key['profile']??'')==='public_v4')return v4_rpc($r,$kid,$key);
     $central=!empty($key['central']);
     if($central&&(!content_only($key)||$key['mode']!=='review'||!isset(central_profiles()[$key['profile']??'content'])))return new \WP_Error('fxv_auth','Invalid central scope',['status'=>403]);
     $q=$r->get_json_params();
@@ -138,7 +140,7 @@ function rpc($r){
         $v=$q['params']['protocolVersion']??'';
         log_event($key['name'],'اتصال MCP');
         return $base+['result'=>['protocolVersion'=>in_array($v,['2025-11-25','2025-06-18','2025-03-26'],true)?$v:'2025-06-18',
-            'capabilities'=>['tools'=>(object)[]],'serverInfo'=>['name'=>'FIXVIBE','version'=>'3.3.0']]];
+            'capabilities'=>['tools'=>(object)[]],'serverInfo'=>['name'=>'FIXVIBE','version'=>'4.0.0-alpha.1']]];
     }
     if ($method==='ping') return $base+['result'=>(object)[]];
     $tools=catalog($key['mode']);
@@ -233,6 +235,7 @@ function jobs(){
 }
 add_action('fxv_expire',function($id){delete_option('fxv_job_'.$id);delete_option('fxv_lock_'.$id);});
 function deactivate(){clear_pairs();
+    wp_unschedule_hook('fxv_v4_gc');
     delete_option('fxv_keys');
     foreach(jobs() as $option) delete_option($option);
     wp_unschedule_hook('fxv_expire');

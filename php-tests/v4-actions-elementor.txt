@@ -1,0 +1,18 @@
+ensure_v4(did_action('elementor/loaded'),'Elementor '.ELEMENTOR_VERSION);
+$id=wp_insert_post(['post_type'=>'page','post_status'=>'publish','post_title'=>'Elementor demo']);
+update_post_meta($id,'_elementor_edit_mode','builder');
+update_post_meta($id,'_elementor_version',ELEMENTOR_VERSION);
+$elements=[
+    ['id'=>'a1b2c3d','elType'=>'widget','widgetType'=>'button','settings'=>['text'=>'Sample','link'=>['url'=>'/old/','is_external'=>'on'],'align_mobile'=>'left'],'elements'=>[]],
+    ['id'=>'d1e2f3a','elType'=>'widget','widgetType'=>'heading','settings'=>['title'=>'Sibling'],'elements'=>[]]
+];
+update_post_meta($id,'_elementor_data',wp_slash(wp_json_encode($elements)));
+$read=fn()=>Fixvibe\elementor_operation('elementor_read',['id'=>$id]);
+$payload=['id'=>$id,'sha256'=>$read()['sha256'],'element'=>'a1b2c3d','input'=>['link'=>['url'=>'/new/'],'align_mobile'=>'right']];
+exercise_v4('elementor_edit',$payload,function()use($read){
+    $nodes=$read()['elements'];
+    return $nodes[0]['settings']['link']===['url'=>'/new/','is_external'=>'on']&&$nodes[0]['settings']['align_mobile']==='right'&&$nodes[1]['settings']['title']==='Sibling';
+});
+ensure_v4(Fixvibe\v4_obj_hash($read()['elements'])===Fixvibe\v4_obj_hash($elements),'restore original layout');
+v4_refuse(fn()=>Fixvibe\v4_action_plan('elementor_edit',array_replace($payload,['sha256'=>$read()['sha256'],'input'=>['link'=>['url'=>'https://external.test']]])),'deny external link');
+echo "PASS extension actions\n";
