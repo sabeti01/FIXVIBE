@@ -41,7 +41,7 @@ function extra_names(){
 }
 function operations($n,$a,$kid){
     if(in_array($n,['clone_theme','create_classic_theme','theme_status','publish_theme','restore_theme','discard_theme'],true)||str_starts_with($n,'draft_'))return workspace($n,$a,$kid);
-    if(str_starts_with($n,'elementor_'))return elementor_operation($n,$a);
+    if(str_starts_with($n,'elementor_'))return elementor_operation($n,$a,!empty(get_option('fxv_keys',[])[$kid]['central']));
     if(str_starts_with($n,'snippet_'))return snippets($n,$a);
     if(in_array($n,['search_online','import_image'],true))return commons($n,$a);
     if(in_array($n,['package_update','install_theme'],true))return packages($n,$a);

@@ -9,8 +9,8 @@
       "tokens": 2382
     },
     "content": {
-      "tools": 48,
-      "tokens": 4633
+      "tools": 51,
+      "tokens": 5160
     },
     "design": {
       "tools": 54,
@@ -21,8 +21,8 @@
       "tokens": 4952
     },
     "full": {
-      "tools": 107,
-      "tokens": 10595
+      "tools": 110,
+      "tokens": 11122
     }
   },
   "rounds": 42,
@@ -41,19 +41,19 @@
       "saving_pct": 94.74
     },
     "cold_ms": {
-      "before": 20.29,
-      "after": 22.3,
-      "saving_pct": -9.91
+      "before": 16.51,
+      "after": 13.11,
+      "saving_pct": 20.59
     },
     "median_ms": {
-      "before": 18.41,
-      "after": 18.81,
-      "saving_pct": -2.17
+      "before": 13.95,
+      "after": 11.54,
+      "saving_pct": 17.28
     },
     "p95_ms": {
-      "before": 26.46,
-      "after": 25.33,
-      "saving_pct": 4.27
+      "before": 18.92,
+      "after": 16.66,
+      "saving_pct": 11.95
     },
     "calls": {
       "before": 1.5,
@@ -72,8 +72,8 @@
     },
     "wp_payload_bytes": {
       "before": 13476,
-      "after": 813,
-      "saving_pct": 93.97
+      "after": 1046.5,
+      "saving_pct": 92.23
     }
   },
   "met_estimated_first_use": true,

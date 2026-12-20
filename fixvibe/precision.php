@@ -5,8 +5,10 @@ require_once __DIR__.'/transactions.php';
 require_once __DIR__.'/records.php';
 require_once __DIR__.'/publishing.php';
 require_once __DIR__.'/inventory.php';
+require_once __DIR__.'/links.php';
 
 function precision_catalog($add){
+    $add('link_edit','Edit one unique internal link in stored post HTML. Use exact plain anchor text, before and after paths. Empty before adds, empty after removes a simple link. Requires document_slice hash.','id sha256 before after anchor',true);
     $add('site_inventory','Versioned projection. input.fields list of language, theme, builders, dependencies, types, routes, files. input.directory selects a theme subdirectory, cursor and limit page that projection. Send version to check for changes.','?input');
     $add('media_import','Import an operator-approved temporary image handle into the public media library after local review. No filenames or URLs.','handle ?alt',true);
     $add('connector_status','Live identity, version, capabilities, expiry and site policy.');
@@ -17,8 +19,10 @@ function precision_catalog($add){
     $add('memory_write','Merge approved plaintext site notes by hash. Input keys brand, language, fonts, protected, design, decisions.','sha256 input',true);
     $add('document_slice','Read a short section of an editable document. input.kind text, html, elementor or blocks. input.query, start and limit optional.','id ?input');
     $add('block_edit','Edit one uniquely identified Gutenberg block text fragment. Path example 0.1. Preserve block delimiters and attributes.','id path sha256 before after',true);
-    $add('seo_read','Read supported SEO metadata, locale and translation IDs.','id');
-    $add('seo_edit','Change existing SEO provider metadata. input.title and/or input.description.','id sha256 input',true);
+    $add('text_edit','Replace one unique visible plain-text fragment using the source hash from document_slice kind text. Requires revisions.','id sha256 before after',true);
+    $add('media_edit','Update image alt, title or caption with a media_summary digest.','id sha256 input',true);
+    $add('seo_read','Read provider, stored SEO overrides, locale and translation IDs. Verify final head tags separately.','id');
+    $add('seo_edit','Edit Yoast or Rank Math input.title, description, focus_keyword, same-origin canonical URL, robots (index/noindex, follow/nofollow), og_title, og_description, twitter_title, twitter_description. Rank Math also supports twitter_use_facebook (on/off). Empty string clears an override.','id sha256 input',true);
     $add('shop_read','Minimal WooCommerce product or order projection.','kind id');
     $add('shop_edit','Request inventory, product price, product name or order note edits against a fresh hash.','kind id sha256 input',true);
     $add('member_read','WordPress user ID, public display name and roles.','id');
@@ -27,8 +31,8 @@ function precision_catalog($add){
     $add('approval_status','Look up a request by its original RPC request_id.','request_id');
     $add('plugin_slice','Read approved plugin text with a line range. Use plugin slug and relative path.','slug path ?input');
     $add('plugin_patch','Change non-PHP plugin assets in an explicitly permitted plugin using an exact match and hash.','slug path sha256 before after',true);
-    $add('redirect_list','Read managed same-site redirects plus their map digest.','?query');
-    $add('redirect_save','Set a local 302 redirect between canonical public paths or use empty target to delete.','path target sha256',true);
+    $add('redirect_list','Read same-site rules, statuses and digest. Optional input.offset from 0, input.limit 1 to 50.','?query ?input');
+    $add('redirect_save','Set a local redirect between public paths. Optional integer input.status 301, 302 (default), 307 or 308. Use empty target and status 410 for Gone, empty target without status to delete.','path target sha256 ?input',true);
     $add('translation_link','Associate existing Polylang posts using input language to ID map with seo_read hash.','id sha256 input',true);
     $add('media_webp','Create a WebP sibling of a local media item with media_summary digest.','id sha256',true);
     $add('media_attach','Set a local image as a featured image using media_summary digest and input.post_id, input.previous_id.','id sha256 input',true);
@@ -123,10 +127,13 @@ function apply_patch($a,$kid){
 }
 function precision($name,$a,$kid,$key){
     switch($name){
+        case 'link_edit':return edit_internal_link($a);
         case 'site_inventory':return inventory($a,$kid,$key);
+        case 'text_edit':return edit_text_fragment($a);
+        case 'media_edit':return edit_image_text($a);
         case 'media_import':return import_staged($a,$kid);
         case 'connector_status':
-            return ['site'=>site_identity(),'fixvibe'=>'3.2.0','wordpress'=>get_bloginfo('version'),'theme'=>get_stylesheet(),'read'=>true,'review'=>$key['mode']==='review','management'=>management($key),'draft_direct'=>management($key)&&!empty($key['quick']),'expires'=>gmdate('c',$key['until']),'host'=>'independent','scope_epoch'=>hash('sha256',$kid.scope_digest($key))];
+            return ['site'=>site_identity(),'fixvibe'=>'3.3.0','wordpress'=>get_bloginfo('version'),'theme'=>get_stylesheet(),'read'=>true,'review'=>$key['mode']==='review','management'=>management($key),'draft_direct'=>management($key)&&!empty($key['quick']),'expires'=>gmdate('c',$key['until']),'host'=>'independent','scope_epoch'=>hash('sha256',$kid.scope_digest($key))];
         case 'read_slice':
             $r=theme_files('read_file',$a);
             return text_slice($r['content'],$a['input']??[],$a['path']);

@@ -20,6 +20,10 @@ code,li[dir=ltr]{direction:ltr;display:block;font: .94rem/1.6 monospace;overflow
 #next,.fine{border-top:1px solid #e0e9f8;margin:1.45rem 0 0;padding-top:1.25rem}#next p:last-child{margin:1.2rem 0 0}
 footer{display:flex;justify-content:center;flex-wrap:wrap;gap:.3rem 1.2rem;margin:0 1rem 2rem}footer a{color:#34547e}ol,ul{padding-inline-start:1.45rem}
 [hidden]{display:none!important}@media(max-width:520px){header svg{opacity:.36;left:-10rem}.minor,.action,button{text-align:center;width:100%;margin-bottom:.55rem}main{border-radius:1.15rem}}
+.scope{display:grid;gap:.3rem;margin-bottom:.75rem;padding:.8rem 1rem;border:1px solid #dfe7fc;border-radius:.9rem;overflow-wrap:anywhere}
+.scope:has(input[name^=site_]:checked){background:#f4f8ff;border-color:#789be6}
+.scope input{width:1.15rem;height:1.15rem;vertical-align:middle;accent-color:#1548c1}
+.scope label{cursor:pointer}.scope bdi{font:bold 1rem Arial,sans-serif}.scope small{color:#425a7a}#choice-error{color:#98242b}
 </style>
 <main><header><a dir="ltr" href="/">FIXVIBE <small>CONNECT</small></a>
 <svg viewBox="0 0 330 130" aria-hidden="true" fill="none" stroke="#90eedb" stroke-width="1.6">
@@ -29,10 +33,22 @@ footer{display:flex;justify-content:center;flex-wrap:wrap;gap:.3rem 1.2rem;margi
 <div class="content">__ACCOUNT____CONTENT__</div></main>
 <footer><a href="/">خانه</a><a href="/support">راهنما</a><a href="/privacy">حریم خصوصی</a><a href="/terms">شرایط استفاده</a><a dir="ltr" href="https://github.com/sabeti01/FIXVIBE">GitHub · __VERSION__</a></footer>
 <script nonce="__NONCE__">
+if(location.pathname==='/oauth/authorize'){
+ const form=document.getElementById('consent')
+ form?.addEventListener('submit',e=>{
+   if(e.submitter?.value!=='deny'&&!form.querySelector('input[name^=site_]:checked')){
+     e.preventDefault()
+     document.getElementById('choice-error').hidden=false
+     form.querySelector('input[name^=site_]').focus()
+   }
+ })
+}
 if(location.pathname==='/'){
  const $=id=>document.getElementById(id)
  const key='fxv_pending'
- const fresh=new URLSearchParams(location.hash.slice(1)).get('pair')
+ const fragment=new URLSearchParams(location.hash.slice(1))
+ const fresh=fragment.get('pair')
+ const labels={read:'فقط خواندن عمومی',content:'محتوای عمومی',editor:'ویرایش محتوا و رسانه',seo:'سئو و محتوا',design:'طراحی و رسانه',shop:'فروشگاه',operations:'عملیات وردپرس',full:'همهٔ امکانات مجاز درگاه مرکزی'}
  if(location.hash)history.replaceState(null,'','/')
  let pending
  try{
@@ -42,22 +58,24 @@ if(location.pathname==='/'){
  }catch{}
  const until=fresh?Date.now()+600000:pending?.until
  let ticket=fresh||pending?.ticket
+ const profile=(fresh?fragment.get('profile'):pending?.profile)||'content'
  const info=$('status')||$('signin-note')
  let site
  if(ticket){
    try{
-     if(!until||until<=Date.now()||ticket.length>2200)throw Error()
+     if(!until||until<=Date.now()||ticket.length>2200||!Object.hasOwn(labels,profile))throw Error()
      const m=/^FX2\.([a-zA-Z0-9_-]+)\.[a-f0-9]{32}\.[a-f0-9]{48}$/.exec(ticket)
      const url=new URL(atob(m[1].replace(/-/g,'+').replace(/_/g,'/')))
      if(url.protocol!=='https:'||url.port||url.hash||url.username||url.password)throw Error()
      const path=url.search?url.pathname.replace(/index[.]php$/,''):url.pathname.replace(/wp-json\/fixvibe\/v1\/pair$/,'')
      site=url.hostname+path.replace(/\/$/,'')
      if($('login')){
-       sessionStorage.setItem(key,JSON.stringify({ticket,until}))
+       sessionStorage.setItem(key,JSON.stringify({ticket,until,profile}))
        info.textContent='برای ادامهٔ اتصال '+site+' با حساب مقصد وارد شوید. مجوز اولیه ده دقیقه اعتبار دارد.'
      }else{
        $('pairing').hidden=false
        $('domain').textContent=site
+       $('profile').textContent='سطح دسترسی انتخاب‌شده در وردپرس · '+labels[profile]
        info.textContent=''
      }
      setTimeout(()=>{if(!ticket)return;if($('pairing'))$('pairing').hidden=true;ticket=null;try{sessionStorage.removeItem(key)}catch{};info.textContent='مجوز منقضی شد. دوباره از وردپرس شروع کنید.'},until-Date.now())
@@ -75,6 +93,7 @@ if(location.pathname==='/'){
        const d=await r.json()
        if(!r.ok||!Array.isArray(d.sites)){
          info.textContent=r.status===429?'لطفاً یک دقیقه دیگر تلاش کنید.':r.status===401?'ورود حساب یا کلید سایت معتبر نیست.':d.error==='site_limit'?'حداکثر ۱۲ سایت قابل اتصال است.':r.status===409?'وضعیت تغییر کرده است. صفحه را دوباره بارگذاری کنید.':'اتصال تأیید نشد. وضعیت سایت را در این پنل بررسی کنید و در صورت نیاز از وردپرس دوباره شروع کنید.'
+         if(d.reference)info.textContent+=' شناسهٔ پیگیری '+d.reference
          return
        }
        if(action==='pair'){ticket=null;$('pairing').hidden=true}
@@ -82,18 +101,29 @@ if(location.pathname==='/'){
        $('revoke').hidden=!d.connected||action==='revoke'
        $('sites').replaceChildren()
        info.textContent=action==='revoke'?'مجوز دستیارهای متصل لغو شد.':action==='pair'?'اتصال وردپرس تأیید شد.':action==='disconnect'?'سایت از درگاه حذف شد.':d.connected?'سایت‌های متصل':'برای شروع، در پیشخوان وردپرس بخش FIXVIBE دکمهٔ «اتصال به ChatGPT» را بزنید.'
+       if(action==='revoke_site')info.textContent='مجوز OAuth این دامنه لغو شد. اتصال وردپرس باقی است.'
        if(d.revoked===false)info.textContent+=' لغو کلید قبلی تأیید نشد. آن را در پیشخوان وردپرس لغو کنید.'
        for(const entry of d.sites){
          const row=document.createElement('div'),desc=document.createElement('div'),name=document.createElement('bdi'),expiry=document.createElement('small'),remove=document.createElement('button')
          name.dir='ltr';name.textContent=entry.site;expiry.textContent='اعتبار تا '+new Date(entry.expires).toLocaleDateString('fa-IR')
          remove.textContent='قطع اتصال';remove.className='minor'
          remove.onclick=()=>{if(confirm('اتصال '+entry.site+' و مجوزهای مرتبط لغو شوند؟'))run('disconnect',{site:entry.site})}
-         desc.append(name,expiry);row.append(desc,remove);$('sites').append(row)
+         expiry.textContent=(labels[entry.profile]||labels.content)+' · اعتبار کلید تا '+new Date(entry.expires).toLocaleDateString('fa-IR')
+         desc.append(name,expiry);row.append(desc)
+         if(entry.grant_expires){
+           const cancel=document.createElement('button'),grant=document.createElement('small')
+           grant.textContent='آخرین مجوز دستیار تا '+new Date(entry.grant_expires).toLocaleDateString('fa-IR')
+           desc.append(grant)
+           cancel.className='minor';cancel.textContent='لغو مجوز دستیار'
+           cancel.onclick=()=>{if(confirm('مجوز OAuth همهٔ دستیارها فقط برای '+entry.site+' لغو شود؟'))run('revoke_site',{site:entry.site})}
+           row.append(cancel)
+         }
+         row.append(remove);$('sites').append(row)
        }
      }catch{info.textContent='پاسخ نرسید. پیش از تلاش دوباره، وضعیت سایت را از صفحهٔ اصلی بررسی کنید.'}
      finally{busy=false;document.querySelectorAll('button').forEach(b=>b.disabled=false)}
    }
-   $('accept').onclick=()=>{if(ticket)run('pair',{ticket,site})}
+   $('accept').onclick=()=>{if(ticket)run('pair',{ticket,site,profile})}
    $('revoke').onclick=()=>{if(confirm('دسترسی همهٔ دستیارهای متصل لغو شود؟'))run('revoke')}
    if($('copy'))$('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('endpoint').textContent);$('copy').textContent='کپی شد'}catch{$('copy').textContent='آدرس را انتخاب و کپی کنید'}}
    if(!ticket&&!fresh&&!pending)run('status')

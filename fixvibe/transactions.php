@@ -20,7 +20,10 @@ function request_token($kid,$id){
     return hash('sha256',serialize([site_identity(),$kid,$id]));
 }
 function scope_digest($key){
-    return hash('sha256',serialize([site_identity(),$key['user'],$key['mode'],management($key),$key['epoch']??0]));
+    $scope=[site_identity(),$key['user'],$key['mode'],management($key),$key['epoch']??0];
+    // Older unprofiled keys keep their existing content-only approval receipts.
+    if(!empty($key['central'])&&isset($key['profile']))$scope[]=$key['profile'];
+    return hash('sha256',serialize($scope));
 }
 function raw_option($option){
     global $wpdb;
@@ -93,6 +96,27 @@ function precondition($name,$a,$kid){
     if($name==='save_skill')return hash('sha256',serialize(get_option('fxv_skills',[])[$a['name']]??null));
     return null;
 }
+function central_preview($name,$args){
+    $id=$args['id']??0;
+    $before=[];$after=$args['input']??[];
+    if($name==='rest_api'){
+        [, $id]=central_target($args);
+        $after=$args['params'];
+        if($id)foreach(['title'=>'post_title','content'=>'post_content','excerpt'=>'post_excerpt'] as $label=>$field){
+            if(isset($after[$label]))$before[$label]=get_post_field($field,$id,'raw');
+        }
+    }elseif($name==='seo_edit'){
+        $before=array_intersect_key(seo_op('seo_read',['id'=>$id])['fields'],$after);
+    }elseif($name==='media_edit'){
+        $before=array_intersect_key(['title'=>get_post_field('post_title',$id,'raw'),'caption'=>get_post_field('post_excerpt',$id,'raw'),'alt'=>get_post_meta($id,'_wp_attachment_image_alt',true)],$after);
+    }elseif($name==='redirect_save'){
+        $before=redirect_rule(get_option('fxv_redirects',[])[$args['path']]??null);
+        $after=$args;
+    }elseif($name==='upload_media'){
+        return ['filename'=>$args['filename'],'alt'=>$args['alt']??'','encoded_bytes'=>strlen($args['base64'])];
+    }else return $args;
+    return ['id'=>$id,'before'=>$before,'after'=>$after];
+}
 function submit_write($name,$args,$kid,$key,$id,$review){
     [$option,$record,$replayed]=start_write($kid,$key,$id,$name,$args);
     if($replayed)return $record['response'];
@@ -101,6 +125,7 @@ function submit_write($name,$args,$kid,$key,$id,$review){
         $jobid=bin2hex(random_bytes(12));
         $job=['key'=>$kid,'tool'=>$name,'args'=>$args,'expires'=>time()+DAY_IN_SECONDS,'scope'=>scope_digest($key),'site'=>site_identity(),'request'=>$id];
         $job['precondition']=precondition($name,$args,$kid);
+        if(!empty($key['central']))$job['review']=central_preview($name,$args);
         if(management($key))$job['management']=true;
         if(in_array($name,['activate_theme','write_file','edit_file','delete_file','publish_draft_theme','create_draft_theme','clone_theme','create_classic_theme','restore_file','publish_theme','restore_theme','selective_patch','undo_patch'],true))$job['theme']=get_stylesheet();
         if($name==='selective_patch')$job['args']['_line']=patch_check($args,theme_files('read_file',$args));

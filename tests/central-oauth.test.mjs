@@ -96,9 +96,10 @@ async function consent(params, user) {
   return { flow, html }
 }
 const choose = (flow, user, choice = 'allow', from = origin) =>
-  form('/oauth/authorize', { flow, choice }, { ...identity(user), Origin: from })
+  form('/oauth/authorize', { flow, choice, site_0: '1' }, { ...identity(user), Origin: from })
 function returned(response, state, error = null) {
   assert.equal(response.status, 303)
+  assert.equal(response.headers.get('Referrer-Policy'), 'no-referrer')
   const url = new URL(response.headers.get('Location'))
   assert.ok(url.origin + url.pathname === callback)
   assert.ok(url.searchParams.get('iss') === origin && url.searchParams.get('state') === state)
@@ -214,6 +215,7 @@ test('Refresh rotates credentials, previous-refresh replay ends that grant only,
   const tokens = await issue(one), other = await issue(two)
   const refresh = { client_id: one.client_id, resource, grant_type: 'refresh_token', refresh_token: tokens.refresh_token }
   const next = await issue(refresh)
+  assert.equal((await call(next.access_token,'site_info',{site:a})).title,a)
   assert.ok(next.refresh_token !== tokens.refresh_token && next.access_token !== tokens.access_token)
   assert.equal((await request(next.access_token)).status, 200)
   assert.equal((await exchange(refresh)).status, 400)
@@ -224,6 +226,53 @@ test('Refresh rotates credentials, previous-refresh replay ends that grant only,
   assert.equal((await request(other.access_token)).status, 200)
   assert.equal((await revoke(two.client_id)).status, 200)
   assert.equal((await request(other.access_token)).status, 401)
+})
+
+test('Consent errors are actionable without reflecting personal or OAuth data',async()=>{
+  const headers={Accept:'text/html',Origin:origin,'oai-authenticated-user-email':'private@example.org'}
+  for(const [owner,reason] of [[undefined,'ورود با ChatGPT'],[accounts[0],'شروع مجدد']]){
+    const r=await form('/oauth/authorize',{flow:'secret-test-input',choice:'allow'},{...headers,...identity(owner)})
+    assert.equal(r.status,403)
+    const html=await r.text()
+    assert.ok(html.includes(reason)&&html.includes('شناسهٔ پیگیری'))
+    assert.doesNotMatch(html,/private@example|secret-test-input/)
+  }
+  const {params}=authorization(await register())
+  const {flow}=await consent(params,accounts[0])
+  const missing=await form('/oauth/authorize',{flow,choice:'allow',site_0:'1'},identity(accounts[0]))
+  assert.equal(missing.status,403)
+  assert.equal((await missing.json()).error,'invalid_origin')
+})
+
+test('Consent binds selected sites and read-only grants, revocation only removes one installation',async()=>{
+  const user='multisite',first='first.example.org',second='second.example.org'
+  await pair(user,first)
+  await pair(user,second)
+  const obtain=async selection=>{
+    const client_id=await register()
+    const {params,verifier}=authorization(client_id)
+    const {flow}=await consent(params,user)
+    const decide=fields=>form('/oauth/authorize',{flow,choice:'allow',...fields},{...identity(user),Origin:origin})
+    for(const invalid of [{},{site_3:'1'},{site_1:'no'}])assert.equal((await decide(invalid)).status,400)
+    const code=returned(await decide(selection),params.state)
+    return issue({client_id,code,code_verifier:verifier,grant_type:'authorization_code',redirect_uri:callback,resource})
+  }
+  const one=await obtain({site_1:'1',read_1:'1'})
+  const both=await obtain({site_0:'1',site_1:'1'})
+  const names=async t=>(await call(t.access_token,'connection_status')).sites.map(s=>s.site)
+  assert.deepEqual(await names(one),[second])
+  assert.deepEqual(await names(both),[first,second])
+  await call(one.access_token,'read_content',{site:first,route:'/wp/v2/pages'},true)
+  await call(one.access_token,'change_content',{site:second,route:'/wp/v2/posts',request_id:randomUUID(),params:{title:'Denied'}},true)
+  const pending=await consent(authorization(await register()).params,user)
+  const removed=await (await setup(user,{action:'revoke_site',site:second})).json()
+  assert.equal(removed.sites[1].grant_expires,null)
+  assert.ok(removed.sites[0].grant_expires)
+  assert.equal((await request(one.access_token)).status,401)
+  assert.deepEqual(await names(both),[first])
+  assert.ok(new URL((await choose(pending.flow,user)).headers.get('Location')).searchParams.has('error'))
+  await setup(user,{action:'disconnect',site:second})
+  assert.deepEqual(await names(both),[first])
 })
 
 test('Owner revocation leaves WordPress pairing intact and disconnect invalidates its grant', async () => {

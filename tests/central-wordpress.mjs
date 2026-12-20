@@ -104,7 +104,7 @@ async function post(endpoint, user, body) {
   return JSON.parse(text)
 }
 
-const setup = (user, action, ticket) => post('/setup', user, { action, site, ticket })
+const setup = (user, action, ticket, profile) => post('/setup', user, { action, site, ticket, profile })
 async function call(user, name, args = {}, denied = false) {
   const rpc = await post('/mcp', user, {
     jsonrpc: '2.0', id: 1, method: 'tools/call',
@@ -175,9 +175,90 @@ try {
   assert.equal(revoked, 'blocked')
   assert.equal(await draftCount(), 1)
   assert.equal((await call(second, 'site_info')).title, live.title)
+  await admin('wp_trash_post(' + Number(receipt.data.id) + ');')
+  assert.equal(await admin('echo get_post_status('+Number(receipt.data.id)+');'),'trash')
+  console.log('PASS draft rollback in the isolated WordPress admin')
   await setup(second, 'disconnect')
   assert.equal(await keyCount(), 0)
   console.log('PASS two isolated accounts, revoked pending request and scoped WordPress key removal')
+  // Use an independent test account for each profile. Keep production limits active.
+  let actor
+  const connect=async profile=>{
+    if(actor)await setup(actor,'disconnect')
+    actor='profile-'+profile
+    const key=await admin("echo Fixvibe\\make_pair('"+profile+"');")
+    const data=await setup(actor,'pair',key,profile)
+    assert.equal(data.sites?.[0]?.profile,profile,'profile '+profile)
+    const list=await post('/mcp',actor,{jsonrpc:'2.0',id:1,method:'tools/list'})
+    return list.result.tools.map(t=>t.name)
+  }
+  async function apply(name,fields){
+    const request_id=randomUUID()
+    const {pending_approval:ticket}=await call(actor,name,{...fields,request_id})
+    assert.ok(ticket)
+    assert.equal((await call(actor,'approval_status',{request_id})).ticket,ticket)
+    const message=await admin("echo Fixvibe\\decide('"+ticket+"','approve');")
+    const receipt=await call(actor,'check_approval_status',{ticket})
+    assert.equal(receipt.status,'applied',name+': '+message)
+    return receipt.data
+  }
+  const read=await connect('read')
+  assert.ok(!read.includes('change_content')&&!read.includes('seo_edit'))
+  await call(actor,'change_content',{...args,request_id:randomUUID()},true)
+  const editor=await connect('editor')
+  assert.ok(editor.includes('text_edit')&&!editor.includes('seo_read'))
+  const id=ids.public
+  await call(actor,'document_slice',{id:ids.private},true)
+  await call(actor,'seo_read',{id},true)
+  const source='<!-- wp:paragraph --><p class="sample">Old sample</p><!-- /wp:paragraph -->'
+  await admin("wp_update_post(['ID'=>"+id+",'post_content'=>'"+source+"']);")
+  const before=await call(actor,'document_slice',{id})
+  const edit={id,sha256:before.sha256,before:'Old sample',after:'New sample'}
+  const saved=await apply('text_edit',edit)
+  const raw=()=>admin("echo get_post("+id+")->post_content;")
+  assert.equal(await raw(),source.replace('Old sample','New sample'))
+  assert.ok(saved.revision)
+  await apply('text_edit',{id,sha256:saved.sha256,before:'New sample',after:'Old sample'})
+  assert.equal(await raw(),source)
+  const seo=await connect('seo')
+  assert.ok(seo.includes('seo_read')&&!seo.includes('edit_file'))
+  const link={id,anchor:'Old sample',before:'',after:'/services',sha256:before.sha256}
+  const inserted=await apply('link_edit',link)
+  assert.equal(await raw(),source.replace('Old sample','<a href="/services">Old sample</a>'))
+  await call(actor,'link_edit',{...link,after:'/elsewhere',sha256:inserted.sha256,request_id:randomUUID()},true)
+  const moved=await apply('link_edit',{...link,before:'/services',after:'/about',sha256:inserted.sha256})
+  await apply('link_edit',{...link,before:'/about',after:'',sha256:moved.sha256})
+  assert.equal(await raw(),source)
+  console.log('PASS insert, reject nested link, retarget and remove without reformatting')
+  await call(actor,'elementor_read',{id},true)
+  const rules=await call(actor,'redirect_list')
+  await apply('redirect_save',{path:'/old',target:'/new',sha256:rules.sha256,input:{status:301}})
+  const next=await call(actor,'redirect_list')
+  assert.equal(next.statuses['/old'],301)
+  await apply('redirect_save',{path:'/old',target:'',sha256:next.sha256})
+  assert.ok(!(await call(actor,'redirect_list')).rules['/old'])
+  console.log('PASS immutable profiles, text edit with formatting preserved, readback, redirect and rollback')
+  if(process.env.ELEMENTOR_FIXTURE){
+    copy(process.env.ELEMENTOR_FIXTURE,'/wp/wp-content/plugins/elementor')
+    await admin("update_option('active_plugins',array_merge(get_option('active_plugins'),['elementor/elementor.php']));")
+    const page=Number(await admin(`
+      $post=wp_insert_post(['post_type'=>'page','post_status'=>'publish','post_title'=>'Button test']);
+      update_post_meta($post,'_elementor_edit_mode','builder');
+      update_post_meta($post,'_elementor_version',ELEMENTOR_VERSION);
+      update_post_meta($post,'_elementor_data',wp_slash(wp_json_encode([['id'=>'a1b2c3d','elType'=>'widget','widgetType'=>'button','settings'=>['text'=>'Sample','link'=>['url'=>'https://example.org/before']],'elements'=>[]]])));
+      echo $post;`))
+    assert.ok((await connect('design')).includes('elementor_edit'))
+    const doc=()=>call(actor,'elementor_read',{id:page})
+    const start=await doc()
+    await apply('elementor_edit',{id:page,element:'a1b2c3d',sha256:start.sha256,input:{link:{url:'https://example.org/after'}}})
+    const edited=await doc()
+    assert.equal(edited.elements[0].settings.link.url,'https://example.org/after')
+    await apply('elementor_restore',{id:page,sha256:edited.sha256})
+    assert.deepEqual((await doc()).elements,start.elements)
+    console.log('PASS Elementor button link change, readback and restore')
+  }
+  await setup(actor,'disconnect')
+  assert.equal(await keyCount(),0)
 } finally {
   if (mf) await mf.dispose()
   php.exit(0)

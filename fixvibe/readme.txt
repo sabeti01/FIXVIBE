@@ -1,5 +1,5 @@
 === FIXVIBE ===
-Version: 3.2.0
+Version: 3.3.0
 Requires at least: 6.4
 Requires PHP: 8.0
 License: GPL-2.0-or-later

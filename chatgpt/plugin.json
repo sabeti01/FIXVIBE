@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "fixvibe",
-  "version": "3.2.0",
+  "version": "3.3.0",
   "description": "Read WordPress posts and pages, propose editorial changes and check administrator approval through FIXVIBE.",
   "author": {
     "name": "FIXAM",
@@ -16,7 +16,7 @@
       "interface": {
         "displayName": "FIXVIBE",
         "shortDescription": "Review WordPress content",
-        "longDescription": "Connect your WordPress site through FIXVIBE. Find connected sites, check live access, read public posts and pages, propose a new draft or suggest changes to a title, excerpt or body. WordPress administrators review each proposed change before it takes effect. Track the review ticket in chat. Install the FIXVIBE WordPress plugin on a site you administer and authorize the connection from that site. The shared service has no FIXVIBE fee and requires no separate server from the site owner. Availability depends on your account and workspace. Keep sensitive data, including protected health information and payment details, out of this service.",
+        "longDescription": "Connect your WordPress site through FIXVIBE. Find connected sites, check live access, read public posts and pages, propose a new draft or suggest changes to a title, excerpt or body. WordPress administrators review each proposed change before it takes effect. Track the review ticket in chat. Install the FIXVIBE WordPress plugin on a site you administer and authorize the connection from that site. Optional site profiles support targeted edits, links, SEO, media, Elementor, WooCommerce and maintenance. Select the sites to authorize or limit a site to public reads. The shared service has no FIXVIBE fee and requires no separate server from the site owner. Availability depends on your account and workspace. Keep sensitive data, including protected health information and payment details, out of this service.",
         "developerName": "FIXAM",
         "category": "Productivity",
         "capabilities": [
@@ -91,14 +91,14 @@
           ]
         },
         "commerce": false,
-        "commerce_description": "The shared connector supports editorial tasks only. It does not process orders or payments."
+        "commerce_description": "Optional WooCommerce administration includes product updates and limited order summaries or notes. No shopping, checkout or payment processing."
       },
       "publication": {
-        "release_notes": "FIXVIBE 3.2.0 adds a shared WordPress connection for site discovery, live checks, reading posts and pages, submitting proposals and checking review tickets.",
+        "release_notes": "FIXVIBE 3.3.0 fixes OAuth consent, adds individual site selection and revocation, and introduces optional WordPress profiles. Changes still need administrator review.",
         "translations": {
           "fa-IR": {
             "subtitle": "بازبینی محتوای وردپرس",
-            "description": "سایت وردپرس خود را با فیکس‌وایب متصل کنید. نوشته‌ها و برگه‌های عمومی را بخوانید، پیش‌نویس تازه یا اصلاح عنوان، خلاصه و متن را پیشنهاد دهید و نتیجه را با شناسهٔ درخواست پیگیری کنید. تغییرات پس از تأیید مدیر در وردپرس اجرا می‌شوند. اتصال مشترک به سرور جداگانه یا پرداخت هزینه به فیکس‌وایب نیاز ندارد. دسترسی به قابلیت‌ها به حساب و تنظیمات محیط شما بستگی دارد. اطلاعات حساس، سوابق پزشکی و جزئیات پرداخت را از این مسیر ارسال نکنید."
+            "description": "سایت وردپرس خود را با فیکس‌وایب متصل کنید. نوشته‌ها و برگه‌های عمومی را بخوانید، پیش‌نویس تازه یا اصلاح عنوان، خلاصه و متن را پیشنهاد دهید و نتیجه را با شناسهٔ درخواست پیگیری کنید. سطح دسترسی هر سایت را جداگانه برای خواندن، محتوا، سئو، طراحی، فروشگاه یا عملیات انتخاب کنید. تغییرات پس از تأیید مدیر در وردپرس اجرا می‌شوند. اتصال مشترک به سرور جداگانه یا پرداخت هزینه به فیکس‌وایب نیاز ندارد. دسترسی به قابلیت‌ها به حساب و تنظیمات محیط شما بستگی دارد. اطلاعات حساس، سوابق پزشکی و جزئیات پرداخت را از این مسیر ارسال نکنید."
           }
         }
       }

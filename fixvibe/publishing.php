@@ -2,37 +2,71 @@
 namespace Fixvibe;
 defined('ABSPATH')||exit;
 function media_digest($id){
-    return hash('sha256',serialize([$id,get_post_field('post_modified_gmt',$id,'raw'),get_post_meta($id,'_wp_attached_file',true),wp_get_attachment_metadata($id)]));
+    return hash('sha256',serialize([$id,get_post_field('post_modified_gmt',$id,'raw'),get_post_meta($id,'_wp_attached_file',true),wp_get_attachment_metadata($id),
+        get_post_field('post_title',$id,'raw'),get_post_field('post_excerpt',$id,'raw'),get_post_meta($id,'_wp_attachment_image_alt',true)]));
 }
 function managed_redirect_path($path){
-    return is_string($path)&&strlen($path)<=1000&&preg_match('~^/(?:[\p{L}\p{N}_-]+/)*[\p{L}\p{N}_-]+/?$~uD',$path)&&!preg_match('~^/(wp-|api/|feed/|wc-api/)~i',$path);
+    return is_string($path)&&strlen($path)<=1000&&preg_match('~^/(?:[\p{L}\p{N}_-]+/)*[\p{L}\p{N}_-]+/?$~uD',$path)&&!preg_match('~^/(wp-|(?:api|feed|wc-api)(?:/|$))~i',$path);
+}
+function redirect_rule($value){
+    // Legacy maps and new 302 entries use path strings, no in-place bulk migration.
+    if(is_string($value))$value=['target'=>$value,'status'=>302];
+    $target=$value['target']??null;$status=$value['status']??null;
+    if($status===410?$target==='':in_array($status,[301,302,307,308],true)&&managed_redirect_path($target))return compact('target','status');
+    return null;
 }
 function redirect_op($n,$a){
+    if(!current_user_can('manage_options'))throw new \Exception('Administrator required');
     $map=get_option('fxv_redirects',[]);
     $sha256=record_check($map,$a);
+    $input=$a['input']??[];
     if($n==='redirect_list'){
         $query=$a['query']??'';
-        return ['sha256'=>$sha256,'count'=>count($map),'rules'=>array_slice(array_filter($map,fn($to,$from)=>$query===''||str_contains($from,$query),ARRAY_FILTER_USE_BOTH),0,20,true)];
+        $offset=$input['offset']??0;$limit=$input['limit']??20;
+        if(array_diff_key($input,['offset'=>true,'limit'=>true])||!is_int($offset)||$offset<0||!is_int($limit)||$limit<1||$limit>50)throw new \Exception('Invalid redirect page');
+        $matching=array_filter($map,fn($to,$from)=>$query===''||str_contains($from,$query),ARRAY_FILTER_USE_BOTH);
+        $rules=[];$statuses=[];
+        foreach(array_slice($matching,$offset,$limit,true) as $from=>$stored){
+            $rule=redirect_rule($stored);
+            $rules[$from]=$rule['target']??null;
+            $statuses[$from]=$rule['status']??null;
+        }
+        return ['sha256'=>$sha256,'count'=>count($map),'rules'=>$rules,'statuses'=>$statuses,'next'=>$offset+$limit<count($matching)?$offset+$limit:null];
     }
     $from=$a['path'];$to=$a['target'];
-    if(!managed_redirect_path($from)||($to!==''&&!managed_redirect_path($to)))throw new \Exception('Only same-site public paths are supported');
-    $old=$map[$from]??null;
+    if(array_diff_key($input,['status'=>true])||!managed_redirect_path($from))throw new \Exception('Only same-site public paths are supported');
+    $delete=$to===''&&!array_key_exists('status',$input);
+    $status=array_key_exists('status',$input)?$input['status']:302;
+    $old=redirect_rule($map[$from]??null);
     unset($map[$from]);
-    if($to!==''){
+    if(!$delete){
+        if(!redirect_rule(['status'=>$status,'target'=>$to]))throw new \Exception('Use local targets for 301, 302, 307 and 308, or an empty target for 410');
         if(count($map)>=300)throw new \Exception('Redirect limit reached');
-        $map[$from]=$to;
-        $sources=array_map(fn($p)=>untrailingslashit($p),array_keys($map));
-        foreach($map as $url)if(in_array(untrailingslashit($url),$sources,true))throw new \Exception('Redirect chains and loops are not allowed');
+        $map[$from]=$status===302?$to:['target'=>$to,'status'=>$status];
+        $sources=array_fill_keys(array_map('untrailingslashit',array_keys($map)),true);
+        foreach($map as $value){
+            $rule=redirect_rule($value);
+            if(!$rule)throw new \Exception('Invalid stored redirect. Inspect the map before changing it.');
+            if(isset($sources[untrailingslashit($rule['target'])]))throw new \Exception('Redirect chains and loops are not allowed');
+        }
     }
     update_option('fxv_redirects',$map,false);
-    if($map!==get_option('fxv_redirects'))throw new \Exception('Unable to persist redirect');
-    return ['before'=>$old,'after'=>$to,'sha256'=>record_check($map,[])];
+    if($map!==get_option('fxv_redirects',[]))throw new \Exception('Unable to persist redirect');
+    return ['before'=>$old['target']??null,'before_status'=>$old['status']??null,'after'=>$to,'status'=>$delete?null:$status,'sha256'=>record_check($map,[])];
 }
 add_action('template_redirect',function(){
     if(is_admin()||is_preview()||is_customize_preview()||!empty($_SERVER['QUERY_STRING'])||!in_array($_SERVER['REQUEST_METHOD']??'',['GET','HEAD'],true))return;
     $from=rawurldecode(wp_parse_url($_SERVER['REQUEST_URI']??'',PHP_URL_PATH)??'');
-    $to=get_option('fxv_redirects',[])[$from]??null;
-    if(managed_redirect_path($to)&&wp_safe_redirect($to,302,'FIXVIBE'))exit;
+    if(!managed_redirect_path($from))return;
+    $rule=redirect_rule(get_option('fxv_redirects',[])[$from]??null);
+    if(!$rule)return;
+    if($rule['status']===410){
+        status_header(410);
+        nocache_headers();
+        if($_SERVER['REQUEST_METHOD']==='HEAD')exit;
+        wp_die(esc_html__('Gone'),'',['response'=>410]);
+    }
+    if(wp_safe_redirect($rule['target'],$rule['status'],'FIXVIBE'))exit;
 },8);
 function translation_op($a){
     if(!function_exists('pll_get_post_language')||!function_exists('pll_save_post_translations'))throw new \Exception('Polylang required');

@@ -27,7 +27,7 @@ function snippets($name,$a){
 add_action('wp_head',function(){
     foreach(get_option('fxv_snippets',[]) as $slug=>$s)if($s['enabled']&&!str_contains($s['css'],'<'))echo '<style id="fxv-'.esc_attr($slug).'">'.$s['css'].'</style>';
 },100);
-function elementor_operation($n,$a){
+function elementor_operation($n,$a,$central=false){
     if(!did_action('elementor/loaded')||!class_exists('\Elementor\Plugin'))throw new \Exception('Elementor is not active');
     $plugin=\Elementor\Plugin::$instance;
     if($n==='elementor_widgets')return array_keys($plugin->widgets_manager->get_widget_types());
@@ -45,10 +45,14 @@ function elementor_operation($n,$a){
     }else{
     if(empty($a['input']))throw new \Exception('Empty patch');
     $count=0;
-    $patch=function(&$nodes)use(&$patch,&$count,$a){
+    $patch=function(&$nodes)use(&$patch,&$count,$a,$central){
         foreach($nodes as &$node){
             if(($node['id']??'')===$a['element']){
-                $node['settings']=array_replace($node['settings']??[],$a['input']);
+                $input=$a['input'];
+                if($central&&isset($input['link']['url'])&&is_array($node['settings']['link']??null)){
+                    $input['link']=array_replace($node['settings']['link'],$input['link']);
+                }
+                $node['settings']=array_replace($node['settings']??[],$input);
                 $count++;
             }
             if(!empty($node['elements']))$patch($node['elements']);

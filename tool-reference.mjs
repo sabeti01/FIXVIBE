@@ -20,7 +20,7 @@ const names = new Set(all.map(t=>t.name))
 assert.equal(names.size,all.length)
 const groups = [
   ['Connection, discovery and approvals', /^(?:connection_status|site_info|site_inventory|connector_status|diagnose|capabilities|result_page|recent_activity|approval_|check_approval_status)/],
-  ['Content, pages and documents', /^(?:read_content|change_content|content_types|audit_page|get_page_html|document_|block_|elementor_)/],
+  ['Content, pages and documents', /^(?:read_content|change_content|content_types|audit_page|get_page_html|document_|block_|text_edit|link_edit|elementor_)/],
   ['Images and media', /^(?:media_|import_image|search_images|upload_media|search_online)/],
   ['SEO, languages, stores and users', /^(?:seo_|translation_|redirect_|shop_|member_)/],
   ['Theme files, CSS and drafts', /(?:file|theme|draft|snippet|read_slice|selective_patch|undo_patch|locate_source|list_backups|get_preview_url)/],

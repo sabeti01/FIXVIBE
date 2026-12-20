@@ -1,6 +1,6 @@
-# Operating FIXVIBE 3.2.0
+# Operating FIXVIBE 3.3.0
 
-For hosted editorial pairing, see [FIXVIBE Connect](../chatgpt/README.md). Also see [the central service notes](CONNECT.md). The following instructions cover independent deployments with management permissions. Choose the connection path first. A single WordPress installation can serve an MCP client directly. For several installations under one authenticated account, deploy the gateway once and pair each site separately. Both paths work without a running desktop relay. The release includes the software. Operators provide the infrastructure, identity layer and access to their own sites.
+For hosted pairing with per-site permissions, see [FIXVIBE Connect](../chatgpt/README.md). Also see [the central service notes](CONNECT.md) and [the profile guide](PROFILES.fa.md). The following instructions cover independent deployments with management permissions. Choose the connection path first. A single WordPress installation can serve an MCP client directly. For several installations under one authenticated account, deploy the gateway once and pair each site separately. Both paths work without a running desktop relay. The release includes the software. Operators provide the infrastructure, identity layer and access to their own sites.
 
 | Component | Where it runs | When to install it |
 | --- | --- | --- |
@@ -13,7 +13,7 @@ For hosted editorial pairing, see [FIXVIBE Connect](../chatgpt/README.md). Also 
 
 Use an independent HTTPS installation with sanitized data. Disable real payments, email, votes and external form submissions. Back up files and data outside WordPress and test a restore to an isolated destination. Record the current versions and the scope of any existing keys.
 
-Install **only** `FIXVIBE-3.2.0.zip` through the WordPress plugin uploader and activate it. The plugin declares WordPress 6.4 or newer and PHP 8.0 or newer. Test the actual PHP, database, cache and firewall combination you plan to use. Configure each installation individually.
+Install **only** `FIXVIBE-3.3.0.zip` through the WordPress plugin uploader and activate it. The plugin declares WordPress 6.4 or newer and PHP 8.0 or newer. Test the actual PHP, database, cache and firewall combination you plan to use. Configure each installation individually.
 
 Preserve the `Authorization` header and bypass caches for the plugin REST routes under `/wp-json/fixvibe/v1/`, including `mcp`, `pair` and `intent`. Apply equivalent rules for installations using `rest_route`. Exclude authorization headers, pairing codes, request bodies and response bodies from logs and analytics.
 
@@ -36,6 +36,8 @@ npm test
 ```
 
 The build produces `dist/server/index.js`, the matching WordPress ZIP and `dist/manifest.json`. Check the hashes against the intended release. The server bundles the plugin it serves at `/plugin.zip`. Deploy the matching pair. Keep the source tree, service configuration and test fixtures outside the public web root.
+
+Private discovery uses `workflow` (26 tools), `compact` (17), `content` (51), `design` (54), `operations` (50) or `full` (110). The [tool reference](TOOLS.md) lists the supported requests. Hosted FIXVIBE Connect has a separate permission model and uses the separate `dist/central/index.js` build.
 
 ## Establish the authentication boundary
 

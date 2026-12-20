@@ -1,0 +1,65 @@
+$yoast=defined('WPSEO_VERSION');
+assert_true($yoast xor defined('RANK_MATH_VERSION'),'one SEO provider loaded');
+// Configure the isolated fixture as indexable and use Rank Math's offline wizard option.
+update_option('blog_public','1');
+if(!$yoast)add_option('rank_math_registration_skip',true);
+$id=wp_insert_post(['post_type'=>'post','post_title'=>'Test','post_status'=>'publish','post_content'=>'Test paragraph']);
+file_put_contents('/seo.id',(string)$id);
+$read=fn()=>callfx('seo_read',['id'=>$id]);
+$edit=function($input,$sha=null)use($read,$id){
+    $t=callfx('seo_edit',['id'=>$id,'sha256'=>$sha??$read()['sha256'],'input'=>$input]);
+    return review($t['pending_approval']);
+};
+$seo=$read();
+assert_true($seo['provider']===($yoast?'yoast':'rank_math'),'provider');
+$fields=['title'=>'Search fixture','description'=>'Summary fixture','focus_keyword'=>'primary',
+    'canonical'=>'https://fixture.test/preferred/','robots'=>'noindex,nofollow',
+    'og_title'=>'Social title','og_description'=>'Social description',
+    'twitter_title'=>'Twitter title','twitter_description'=>'Twitter description'];
+if(!$yoast)$fields['twitter_use_facebook']='off';
+assert_true($edit($fields)['status']==='applied','SEO review applied');
+foreach($fields as $k=>$v)assert_true($read()['fields'][$k]===$v,'stored '.$k);
+assert_true($edit($seo['fields'])['status']==='applied'&&$read()['fields']===$seo['fields'],'restore exact initial SEO overrides');
+delete_option('fxv_gateway');
+[,,$pair_id,$secret]=explode('.',Fixvibe\make_pair('seo'));
+$request=new WP_REST_Request('POST','/fixvibe/v1/pair');
+$request->set_header('X-Fx-Id',$pair_id);
+$request->set_header('X-Fx-Code',$secret);
+$pairkey=rest_do_request($request)->get_data()['key'];
+$info=callfx('connector_status');
+assert_true($info['profile']==='seo'&&in_array('seo_edit',$info['allowed_tools'],true),'central SEO profile');
+assert_true($edit($fields)['status']==='applied','reapply SEO via central key');
+assert_true($edit(['title'=>'Duplicate'],$seo['sha256'])['status']==='failed','reject stale SEO');
+foreach([['canonical'=>'https://external.test/a'],['canonical'=>'https://user@fixture.test/'],['robots'=>'index,noindex'],['custom'=>'unknown']] as $invalid){
+    assert_true($edit(['title'=>'Unexpected']+$invalid)['status']==='failed'&&$read()['fields']['title']==='Search fixture','validate all keys first');
+}
+$deny=fn($check,$object,$key)=>str_ends_with($key,'metadesc')||$key==='rank_math_description'?false:$check;
+add_filter('update_post_metadata',$deny,10,3);
+assert_true($edit(['title'=>'Revert me','description'=>'Blocked'])['status']==='failed'&&$read()['fields']['title']==='Search fixture','rollback on failed readback');
+remove_filter('update_post_metadata',$deny,10);
+assert_true($edit(['robots'=>'index'])['status']==='applied'&&str_contains($read()['fields']['robots'],'nofollow'),'preserve omitted robots directives');
+assert_true($edit(['robots'=>'','focus_keyword'=>''])['status']==='applied'&&$read()['fields']['robots']===''&&$read()['fields']['focus_keyword']==='','reset overrides');
+assert_true($edit(['robots'=>'index,follow'])['status']==='applied','index and follow');
+update_option('fxv_redirects',['/legacy'=>'/target'],false);
+$list=fn()=>callfx('redirect_list');
+$save=function($path,$target,$status=null,$sha=null)use($list){
+    $args=['path'=>$path,'target'=>$target,'sha256'=>$sha??$list()['sha256']];
+    if($status!==null)$args['input']=['status'=>$status];
+    $t=callfx('redirect_save',$args);
+    return review($t['pending_approval'])['status'];
+};
+$initial=$list();
+foreach([301,302,307,308,410] as $status){
+    $from='/moved-'.$status;
+    $target=$status===410?'':'/new-'.$status;
+    assert_true($save($from,$target,$status)==='applied'&&$list()['statuses'][$from]===$status&&$list()['rules'][$from]===$target,'saved '.$status);
+}
+assert_true($list()['statuses']['/legacy']===302&&$list()['rules']['/legacy']==='/target','legacy 302 preserved');
+assert_true($save('/legacy','',null,$initial['sha256'])==='failed','stale map');
+foreach([['/loop','/loop/',301],['/target','/chain',307],['/external','//offsite.test/',302],['/new','/moved-410',308],['/invalid','/target',410],['/invalid','',301],['/invalid','/target',303]] as $bad){
+    assert_true($save(...$bad)==='failed','invalid redirect rejected');
+}
+assert_true($save('/legacy','')==='applied'&&!isset($list()['rules']['/legacy']),'delete by empty target');
+$page=callfx('redirect_list',['query'=>'moved','input'=>['offset'=>1,'limit'=>2]]);
+assert_true($page['next']===3&&count($page['rules'])===2,'redirect paging');
+assert_true(true,'SEO fixtures complete');

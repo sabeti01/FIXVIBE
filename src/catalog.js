@@ -36,7 +36,7 @@ export const tools=[...legacy,...extra.map(t=>spec(...t)),
 const general=new Set(['capabilities','connection_status','fleet_status','fleet_request','fleet_progress','fleet_continue','fleet_cancel'])
 const basic='connection_status site_info connector_status diagnose read_content change_content read_slice selective_patch undo_patch check_approval_status approval_status document_slice media_summary capabilities result_page locate_source approval_readback'.split(' ')
 const workflow=new Set([...basic,'search_files','edit_file','elementor_edit','restore_file','fleet_status','visual_check','host_status','site_inventory','recent_activity'])
-const topics={content:/content|elementor|block|member|seo|translation|page|media|image|shop|document|rest_api|extension|snippet|upload|redirect|site_inventory/,design:/file|theme|draft|patch|backup|slice|visual|snippet|elementor|site_inventory/,operations:/host_|fleet_|maintenance|package_|cache|plugin_|cli|ability|abilities|recent_|diagnos|visual|memory|skill|rest_route|site_inventory/}
+const topics={content:/text_edit|link_edit|content|elementor|block|member|seo|translation|page|media|image|shop|document|rest_api|extension|snippet|upload|redirect|site_inventory/,design:/file|theme|draft|patch|backup|slice|visual|snippet|elementor|site_inventory/,operations:/host_|fleet_|maintenance|package_|cache|plugin_|cli|ability|abilities|recent_|diagnos|visual|memory|skill|rest_route|site_inventory/}
 for(const t of tools){
  const s=t.inputSchema
  if(!general.has(t.name))s.properties.site={type:'string'}

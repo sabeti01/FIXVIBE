@@ -109,6 +109,68 @@ function central_contract(){
  assert_true(callfx('connector_status')['management'],'private key remains authorized');
 }
 central_contract();
+function profile_contract(){
+ global $pairkey,$kid;
+ $saved=[$pairkey,$kid];
+ delete_option('fxv_gateway');
+ $pair=static function($profile)use(&$pairkey,&$kid){
+  [,,$id,$code]=explode('.',Fixvibe\make_pair($profile));
+  $r=new WP_REST_Request('POST','/fixvibe/v1/pair');
+  $r->set_header('X-Fx-Id',$id);$r->set_header('X-Fx-Code',$code);
+  $reply=rest_do_request($r)->get_data();
+  $pairkey=$reply['key'];$kid=explode('_',$pairkey)[1];
+  $info=callfx('connector_status');
+  assert_true($reply['profile']===$profile&&$info['profile']===$profile&&callfx('site_info')['profile']===$profile&&!$info['management']&&!$info['draft_direct'],'central profile '.$profile);
+  return $info['allowed_tools'];
+ };
+ $failed=false;
+ try{Fixvibe\make_pair('invalid');}catch(Throwable $e){$failed=true;}
+ assert_true($failed,'unknown profile rejected');
+ $pair('read');
+ $draft=['route'=>'/wp/v2/posts','method'=>'POST','params'=>['title'=>'blocked']];
+ assert_true(isset(callfx('rest_api',$draft)['error']),'read-only key cannot propose changes');
+ $pair('content');
+ assert_true(isset(callfx('document_slice',['id'=>1])['error']),'default profile remains limited');
+ $seo=$pair('seo');
+ assert_true(in_array('seo_read',$seo,true)&&!in_array('shop_read',$seo,true)&&isset(callfx('read_file',['path'=>'style.css'])['error']),'SEO has no file or shop access');
+ $private=wp_insert_post(['post_type'=>'post','post_status'=>'private','post_title'=>'Protected SEO target']);
+ assert_true(isset(callfx('seo_read',['id'=>$private])['error'])&&isset(callfx('document_slice',['id'=>$private])['error']),'no private document projections');
+ $pair('editor');
+ $content='<!-- wp:paragraph --><p class="kept">Replace this phrase</p><!-- /wp:paragraph -->[gallery ids="7"]<table><tr><td>Keep me</td></tr></table>';
+ $post=wp_insert_post(['post_type'=>'post','post_status'=>'publish','post_title'=>'Profile test','post_content'=>$content]);
+ $sha=callfx('document_slice',['id'=>$post])['sha256'];
+ $patch=['id'=>$post,'sha256'=>$sha,'before'=>'Replace this phrase','after'=>'New words'];
+ $bad=callfx('text_edit',array_replace($patch,['before'=>'kept']));
+ assert_true(review($bad['pending_approval'])['status']==='failed'&&get_post($post)->post_content===$content,'no HTML attribute replacement');
+ $t=callfx('text_edit',$patch)['pending_approval'];
+ assert_true(get_post($post)->post_content===$content,'targeted edit requires review');
+ $next=review($t);
+ assert_true($next['status']==='applied'&&isset($next['data']['revision'])&&get_post($post)->post_content===str_replace($patch['before'],$patch['after'],$content),'text edit preserves markup and shortcodes');
+ $old=callfx('text_edit',$patch);
+ assert_true(review($old['pending_approval'])['status']==='failed','stale text edit denied');
+ $image=wp_insert_attachment(['post_mime_type'=>'image/png','post_title'=>'Fixture photo','post_status'=>'inherit'],'sample.png');
+ $summary=callfx('media_summary',['query'=>'Fixture photo'])[0];
+ $edit=['id'=>$image,'sha256'=>$summary['sha256'],'input'=>['alt'=>'Example','caption'=>'A photo']];
+ $m=callfx('media_edit',$edit);
+ assert_true(review($m['pending_approval'])['status']==='applied'&&get_post_meta($image,'_wp_attachment_image_alt',true)==='Example'&&get_post($image)->post_excerpt==='A photo','reviewed alt and caption');
+ $m=callfx('media_edit',$edit);
+ assert_true(review($m['pending_approval'])['status']==='failed','stale media rejected');
+ $pair('operations');
+ assert_true(callfx('run_wp_cli',['command'=>'core version'])===get_bloginfo('version')&&isset(callfx('maintenance',['command'=>'post trash','id'=>$private])['error']),'operations bound to public content');
+ $pair('shop');
+ assert_true(isset(callfx('seo_read',['id'=>$post])['error']),'shop cannot call SEO');
+ $pair('design');
+ assert_true(isset(callfx('elementor_layout',['id'=>$post])['error']),'no full Elementor layout replacement');
+ $full=$pair('full');
+ assert_true(in_array('text_edit',$full,true)&&in_array('seo_read',$full,true)&&in_array('flush_cache',$full,true)&&!array_intersect(['member_role','install_theme','edit_file','extension_read','run_ability'],$full),'full central is not private management');
+ $queued=callfx('text_edit',['id'=>$post,'sha256'=>$next['data']['sha256'],'before'=>'New words','after'=>'Revoked']);
+ $keys=get_option('fxv_keys');$keys[$kid]['profile']='read';update_option('fxv_keys',$keys);
+ Fixvibe\decide($queued['pending_approval'],'approve');
+ assert_true(get_option('fxv_job_'.$queued['pending_approval'])['result']['status']==='failed'&&!str_contains(get_post($post)->post_content,'Revoked'),'scope checked again during review');
+ [$pairkey,$kid]=$saved;
+ update_option('fxv_gateway','https://gateway.test');
+}
+profile_contract();
 file_put_contents($file,".a{color:red}\n.b{display:block}");
 $p=callfx('read_slice',['path'=>$path]);
 $edit=['path'=>$path,'sha256'=>$p['sha256'],'before'=>'.a{color:red}','after'=>'.a{color:blue}'];

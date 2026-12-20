@@ -8,3 +8,4 @@ foreach(['fxv_pair_','fxv_job_','fxv_lock_','fxv_change_','fxv_req_'] as $prefix
 }
 wp_unschedule_hook('fxv_expire');
 wp_unschedule_hook('fxv_gc');
+delete_post_meta_by_key('_fxv_central_restore');

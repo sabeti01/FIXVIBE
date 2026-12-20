@@ -4,11 +4,11 @@
 
 **Free, open-source WordPress MCP connector for AI assistants**
 
-[Download the WordPress plugin · 3.2.0](https://github.com/sabeti01/FIXVIBE/releases/download/v3.2.0/FIXVIBE-3.2.0.zip) · [107 private gateway tools](docs/TOOLS.md) · [Deployment guide](docs/PUBLISHER.md) · [GPL-2.0-or-later](LICENSE)
+[Download the WordPress plugin · 3.3.0](https://github.com/sabeti01/FIXVIBE/releases/download/v3.3.0/FIXVIBE-3.3.0.zip) · [110 private gateway tools](docs/TOOLS.md) · [Deployment guide](docs/PUBLISHER.md) · [GPL-2.0-or-later](LICENSE)
 
 **افزونهٔ رایگان و متن‌باز اتصال وردپرس به دستیارهای هوش مصنوعی**
 
-[راهنمای کامل فارسی و مثال‌ها](docs/README.fa.md) · [دانلود مستقیم افزونه](https://github.com/sabeti01/FIXVIBE/releases/download/v3.2.0/FIXVIBE-3.2.0.zip) · [نصب درگاه خصوصی](README.fa.md)
+[راهنمای کامل فارسی و مثال‌ها](docs/README.fa.md) · [دانلود مستقیم افزونه](https://github.com/sabeti01/FIXVIBE/releases/download/v3.3.0/FIXVIBE-3.3.0.zip) · [نصب درگاه خصوصی](README.fa.md)
 
 </div>
 
@@ -20,18 +20,22 @@ The administrator panel is in Persian with a right-to-left layout. Your site can
 
 **[FIXVIBE Connect](https://fixvibe-connect.fixam01.chatgpt.site/) is the default gateway for new installations.** You do not need a separate server or a FIXVIBE subscription. Sign-in, authorization and access to a compatible ChatGPT plugin installation method are still required. There is no approved public directory listing yet.
 
-1. Install [FIXVIBE-3.2.0.zip](https://github.com/sabeti01/FIXVIBE/releases/download/v3.2.0/FIXVIBE-3.2.0.zip) on your HTTPS WordPress site. Use **FIXVIBE → اتصال به ChatGPT**. This starts the pairing process without entering the gateway URL or handling a WordPress token.
+1. Install [FIXVIBE-3.3.0.zip](https://github.com/sabeti01/FIXVIBE/releases/download/v3.3.0/FIXVIBE-3.3.0.zip) on your HTTPS WordPress site. Choose the least privileged site profile under **FIXVIBE** and select **اتصال به ChatGPT**. Existing keys retain their original scope. This starts the pairing process without entering the gateway URL or handling a WordPress token.
 2. Sign in with the intended ChatGPT account and confirm the exact site. The button never sends a ticket until you start pairing. A previously saved private gateway stays in effect.
-3. For the first chat connection, follow the [ChatGPT installation steps](chatgpt/README.md). If your account offers **Add custom MCP server**, use `https://fixvibe-connect.fixam01.chatgpt.site/api/mcp` and **OAuth**. Check the sites shown before granting access. After adding or replacing a site, authorize it in the client again.
-   If **Add ZIP file** is enabled in ChatGPT, you can also try importing the [ChatGPT package](https://github.com/sabeti01/FIXVIBE/releases/download/v3.2.0/FIXVIBE-ChatGPT-3.2.0.zip). This file is for ChatGPT only. Import availability and remote MCP access are separate permissions. This import has not been validated on another live ChatGPT account.
+3. For the first chat connection, follow the [ChatGPT installation steps](chatgpt/README.md). If your account offers **Add custom MCP server**, use `https://fixvibe-connect.fixam01.chatgpt.site/api/mcp` and **OAuth**. Select the exact installations to authorize. You can restrict each selection to public reading for this grant. After adding or replacing a site, authorize it in the client again.
+   If **Add ZIP file** is enabled in ChatGPT, you can also try importing the [ChatGPT package](https://github.com/sabeti01/FIXVIBE/releases/download/v3.3.0/FIXVIBE-ChatGPT-3.3.0.zip). This file is for ChatGPT only. Import availability and remote MCP access are separate permissions. This import has not been validated on another live ChatGPT account.
 4. Ask “Which WordPress sites are connected? Check my site's title with site_info.” Verify the returned URL before proposing an edit.
 
-| Shared connector | Scope |
+| Shared connector · five tools visible before sign-in | Scope after authorization |
 | --- | --- |
 | `connection_status` and `site_info` | List authorized sites and verify live access to one site |
 | `read_content` | Read published, unprotected posts and pages. Only individual items return plain-text content |
 | `change_content` | Propose an edit or a new draft for WordPress review. No automatic publishing |
 | `check_approval_status` | Check the outcome of an individual request |
+
+After authentication, refresh the tool list. Use `capabilities` to check a specific site. Writable profiles also expose `approval_status` for looking up a proposal by its original request ID. The default `content` profile retains the original editorial scope. A `read` grant blocks changes. Pair again in WordPress and authorize again in ChatGPT to enable a different profile.
+
+[Central profile guide in Persian](docs/PROFILES.fa.md) · [Connection and recovery](docs/CONNECT.md)
 
 Each account has a separate site registry. The WordPress key lasts 90 days. The OAuth grant covers the approved connections for up to 30 days. Disconnect in the gateway and check revocation in WordPress. Keep confidential data, payment information and sensitive health records out of this service. [Privacy](https://fixvibe-connect.fixam01.chatgpt.site/privacy) · [Terms](https://fixvibe-connect.fixam01.chatgpt.site/terms) · [Support](https://fixvibe-connect.fixam01.chatgpt.site/support)
 
@@ -40,7 +44,7 @@ Each account has a separate site registry. The WordPress key lasts 90 days. The 
 | Item | Cost and requirements |
 | --- | --- |
 | WordPress plugin, gateway, recovery and visual QA source | **Free under the GPL.** No FIXVIBE license key, paid feature tier or per-site fee. Install the plugin separately on each site you manage. |
-| FIXVIBE Connect | Hosted editorial service at no FIXVIBE charge, subject to availability, usage limits and ChatGPT eligibility. Max 12 linked sites per account. |
+| FIXVIBE Connect | Hosted service with per-site permissions at no FIXVIBE charge, subject to availability, usage limits and ChatGPT eligibility. Max 12 linked sites per account. |
 | Direct MCP | Runs on your existing HTTPS WordPress host. No separate relay, FIXVIBE account or AI provider API key inside the plugin. |
 | AI assistant | Bring an MCP client and model. Your provider's usage limits, subscription or API charges apply. |
 | Private gateway and optional services | You operate the infrastructure, authenticated access, storage and backups. These may cost money. |
@@ -59,7 +63,7 @@ With management enabled on a paired key, the assistant can do this in four steps
 
 ## Advanced workflows with direct MCP and the private gateway
 
-The shared connector is limited to the five editorial tools above. For advanced design and administrative tasks, choose the appropriate independent connection below.
+FIXVIBE Connect offers separate `editor`, `seo`, `design`, `shop` and `operations` profiles. Central `full` combines these profiles. WordPress checks site permissions and installed extensions. All changes require local review. Use a private deployment for file access, package administration, staged multi-site changes or independent host recovery. The table below describes the independent connections.
 
 | Job | Examples | What you need |
 | --- | --- | --- |
@@ -69,7 +73,7 @@ The shared connector is limited to the five editorial tools above. For advanced 
 | Themes and recovery | Clone an active stylesheet directory, edit a draft, check versions, switch themes, restore a supported file | Management and a compatible single-site filesystem. A theme copy excludes the database and parent theme |
 | Page builders | Change a Gutenberg text fragment, edit an Elementor element by ID or restore its last saved layout | Management and compatible content or builder |
 | Images | Search and upload media, inspect dimensions, create a WebP copy, attach a featured image, search Wikimedia Commons | Advanced tools need management and image support. Check licensing before importing |
-| SEO and languages | Edit supported Yoast or Rank Math metadata, connect existing Polylang translations, manage local 302 redirects | Management and the corresponding integrations |
+| SEO and languages | Edit supported Yoast or Rank Math metadata, connect existing Polylang translations, manage local 301, 302, 307 and 308 redirects or a 410 Gone response | Management and the corresponding integrations |
 | WooCommerce | Check stock and price, propose a product change, inspect a limited order summary or add an internal note | Management and WooCommerce |
 | Administration | Inspect roles, request an eligible role change, update an installed package, review registered abilities and allowed REST extensions | Explicit permissions and compatible WordPress APIs |
 | Reusable site context | Keep approved brand, language and design notes per site, save repeatable workflows | Management for site notes. Never store secrets or customer records |
@@ -77,13 +81,15 @@ The shared connector is limited to the five editorial tools above. For advanced 
 | Independent recovery | Inspect registered host assets, request snapshots, stage an approved plugin package or restore a protected target | Separately deployed [recovery service](host/README.fa.md) with operator authorization |
 | Visual checks | Compare a registered article rating component at 390 and 1440 pixels before, after or following rollback | Separately deployed [Playwright service](qa/README.md) with restricted test pages |
 
+For precise content edits, get the source digest from `document_slice` with `input.kind` set to `text`. Use `text_edit` for a unique plain-text fragment or `link_edit` for a unique visible anchor and simple root-relative public paths. Use `media_summary` and `media_edit` for image alt text, title or caption. Verify the saved result after approval.
+
 The [full tool reference](docs/TOOLS.md) lists the purpose and discovery profiles of every gateway tool. Available actions depend on the connection, administrator policy, WordPress capabilities and installed extensions. The command adapter maps selected requests to WordPress APIs. There is no arbitrary shell or automatic hosting access.
 
 ## Install on WordPress
 
 Start on a staging copy with independent backups. The plugin declares WordPress 6.4+, PHP 8.0+, HTTPS and access to the REST API. Use a supported PHP version and an administrator account. Network-wide activation is untested.
 
-1. Download **[FIXVIBE-3.2.0.zip](https://github.com/sabeti01/FIXVIBE/releases/download/v3.2.0/FIXVIBE-3.2.0.zip)** from [Releases](https://github.com/sabeti01/FIXVIBE/releases/tag/v3.2.0). This is the WordPress installer. GitHub's automatic source archives are for development.
+1. Download **[FIXVIBE-3.3.0.zip](https://github.com/sabeti01/FIXVIBE/releases/download/v3.3.0/FIXVIBE-3.3.0.zip)** from [Releases](https://github.com/sabeti01/FIXVIBE/releases/tag/v3.3.0). This is the WordPress installer. GitHub's automatic source archives are for development.
 2. Open **Plugins → Add New Plugin → Upload Plugin**, select the ZIP and activate FIXVIBE.
 3. Choose a connection below. Start with read-only access and verify your exact domain before enabling writes.
 
@@ -111,17 +117,9 @@ Use this route for advanced management or several independent installations. The
 
 The [operator guide](docs/PUBLISHER.md) covers deployment and service isolation. [راهنمای استقرار فارسی](README.fa.md) covers configuration and migration.
 
-## Private gateway benchmarks
+## Private gateway discovery
 
-FIXVIBE can send a short file excerpt, selected content fields or a page of results. Six gateway profiles control which tools are introduced to the assistant. The default `workflow` advertises **26** tools, `compact` advertises **17**, and `full` advertises **107**. Permissions are enforced independently.
-
-| Median across 10 comparable tasks | 3.0 reference | 3.2.0 workflow | Reduction |
-| --- | ---: | ---: | ---: |
-| Estimated first-use tokens including tool discovery | 8,451.5 | 2,502 | 70.40% |
-| Estimated tool exchange tokens after discovery | 2,280.5 | 120 | 94.74% |
-| MCP request and response body bytes | 7,310.5 | 609.5 | 91.66% |
-
-We ran each task 42 times per version against simulated WordPress responses in Miniflare. Both versions completed 420 of 420 comparable runs. Estimates use `o200k_base` on tool JSON. They exclude conversation, model output, network delays, actual PHP execution and billing. Some writes took longer and the full catalog costs more to introduce. Your speed and bill will vary. See [raw results](reports/comparison.json), [method and per-task results](reports/benchmark.fa.md) and [test coverage](reports/tests.fa.md).
+The private gateway advertises 26 tools in `workflow` by default, 17 in `compact`, 51 in `content`, 54 in `design`, 50 in `operations` and 110 in `full`. These profiles control discovery. The WordPress key and optional service permissions determine which requests can run. For reproducible local measurements, run `npm run benchmark` after building. The benchmark uses simulated WordPress responses and excludes real hosting and model latency.
 
 ## If something goes wrong
 

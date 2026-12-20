@@ -2,7 +2,7 @@
 /**
  * Plugin Name: FIXVIBE
  * Description: اتصال مستقیم ابزارهای MCP به وردپرس، مدیریت دسترسی و بازبینی تغییرات
- * Version: 3.2.0
+ * Version: 3.3.0
  * Requires PHP: 8.0
  * Requires at least: 6.4
  * Author: FIXAM
@@ -11,6 +11,7 @@
 namespace Fixvibe;
 defined('ABSPATH') || exit;
 require_once __DIR__.'/tools.php';
+require_once __DIR__.'/profiles.php';
 require_once __DIR__.'/web.php';
 require_once __DIR__.'/panel.php';require_once __DIR__.'/pair.php';
 
@@ -109,12 +110,14 @@ function central_proposal($args){
     $args['params']=$clean;
     return $args;
 }
-function central_result($name,$data){
-    if($name==='site_info')return ['central'=>true]+array_intersect_key($data,array_flip(['url','title','fixvibe','mode','access']));
-    if($name==='connector_status')return ['central'=>true]+array_intersect_key($data,array_flip(['site','fixvibe','read','review','management','draft_direct','scope_epoch','expires']));
+function central_result($name,$data,$key){
+    $profile=$key['profile']??'content';
+    if($name==='site_info')return ['central'=>true,'profile'=>$profile]+array_intersect_key($data,array_flip(['url','title','fixvibe','mode','access']));
+    if($name==='connector_status')return ['central'=>true,'profile'=>$profile,'allowed_tools'=>central_names($key)]+array_intersect_key($data,array_flip(['site','fixvibe','read','review','management','draft_direct','scope_epoch','expires']));
+    if($name==='elementor_read')$data['elements']=central_elements($data['elements']);
     if($name==='check_approval_status'&&is_array($data)){
         $out=['status'=>$data['status']??'unknown'];
-        if($out['status']==='applied')$out['data']=array_intersect_key($data['data']??[],['id'=>true,'status'=>true]);
+        if($out['status']==='applied')$out['data']=central_receipt($data['data']??[]);
         return $out;
     }
     return $data;
@@ -124,7 +127,7 @@ function rpc($r){
     if (!$kid) return new \WP_Error('fxv_auth','Invalid key',['status'=>401]);
     $key=get_option('fxv_keys')[$kid];
     $central=!empty($key['central']);
-    if($central&&(!content_only($key)||$key['mode']!=='review'))return new \WP_Error('fxv_auth','Invalid central scope',['status'=>403]);
+    if($central&&(!content_only($key)||$key['mode']!=='review'||!isset(central_profiles()[$key['profile']??'content'])))return new \WP_Error('fxv_auth','Invalid central scope',['status'=>403]);
     $q=$r->get_json_params();
     $base=['jsonrpc'=>'2.0','id'=>$q['id']??null];
     $error=fn($n,$s)=>$base+['error'=>['code'=>$n,'message'=>$s]];
@@ -135,7 +138,7 @@ function rpc($r){
         $v=$q['params']['protocolVersion']??'';
         log_event($key['name'],'اتصال MCP');
         return $base+['result'=>['protocolVersion'=>in_array($v,['2025-11-25','2025-06-18','2025-03-26'],true)?$v:'2025-06-18',
-            'capabilities'=>['tools'=>(object)[]],'serverInfo'=>['name'=>'FIXVIBE','version'=>'3.2.0']]];
+            'capabilities'=>['tools'=>(object)[]],'serverInfo'=>['name'=>'FIXVIBE','version'=>'3.3.0']]];
     }
     if ($method==='ping') return $base+['result'=>(object)[]];
     $tools=catalog($key['mode']);
@@ -148,8 +151,14 @@ function rpc($r){
     foreach(array_keys($tools) as $op)if(!operation_allowed($key,$op))unset($tools[$op]);
     if(content_only($key))$tools=array_intersect_key($tools,array_flip(['site_info','rest_api','audit_page','search_images','check_approval_status','connector_status','approval_status']));
     if($central){
-        $tools=array_intersect_key($tools,array_flip(['site_info','rest_api','check_approval_status','connector_status','approval_status']));
-        if(isset($tools['rest_api']))$tools['rest_api']['description']='Read public posts or pages and propose reviewed title, content or excerpt changes. New content is draft only.';
+        $tools=array_intersect_key(managed_catalog(),array_flip(central_names($key)));
+        if(isset($tools['rest_api'])){
+            $tools['rest_api']['description']='Read public posts or pages and propose reviewed title, content or excerpt changes. New content is draft only.';
+            if(($key['profile']??'content')==='read'){
+                $tools['rest_api']['annotations']['readOnlyHint']=true;
+                $tools['rest_api']['description']='GET public posts or pages only.';
+            }
+        }
     }
     if ($method==='tools/list'){
         foreach($tools as $tname=>&$tool){
@@ -169,7 +178,7 @@ function rpc($r){
     $args=$q['params']['arguments']??[];
     if (!is_string($name)||!isset($tools[$name])||!is_array($args)) return $error(-32602,'Unknown or disabled tool');
     if(content_only($key)){
-        if(!in_array($name,['site_info','rest_api','audit_page','search_images','check_approval_status','connector_status','approval_status'],true))return $error(-32602,'Disabled for product');
+        if(!$central&&!in_array($name,['site_info','rest_api','audit_page','search_images','check_approval_status','connector_status','approval_status'],true))return $error(-32602,'Disabled for product');
         if($name==='rest_api'){
             $route=$args['route']??'';$verb=$args['method']??'GET';
             if(!is_string($route)||!preg_match('~^/wp/v2/(posts|pages)(/[0-9]+)?$~D',$route)||!in_array($verb,['GET','POST'],true))return $error(-32602,'Content only');
@@ -196,6 +205,7 @@ function rpc($r){
         }
         $write=$name==="rest_api" ? strtoupper($args["method"]??"GET")!=="GET" : !$tools[$name]["annotations"]["readOnlyHint"];
         if ($write && $key['mode']==='read') throw new \Exception('Read-only key');
+        if($central)$args=central_checked($name,$args,$kid,$key,$write);
         $quick=management($key)&&!empty($key['quick'])&&$name==='rest_api'&&($args['method']??'')==='POST'
             &&in_array($args['route'],['/wp/v2/posts','/wp/v2/pages'],true)&&($args['params']['status']??'')==='draft'
             &&!array_diff(array_keys($args['params']),['title','content','excerpt','status'])
@@ -204,14 +214,13 @@ function rpc($r){
         if(($write||$target!==null)&&$target!==site_identity())throw new \Exception('Missing or unexpected destination');
         if ($write){
             $review=!$quick&&($key['mode']==='review'||in_array($name,['run_ability','write_file','edit_file','delete_file','publish_draft_theme','save_skill'],true));
-            if($central)$args=central_proposal($args);
             $out=submit_write($name,$args,$kid,$key,$intent,$central||$review);
         }elseif($central&&$name==='rest_api'){
             wp_set_current_user(0);
             $out=central_read($args);
         }else{
             $out=execute($name,$args,$kid);
-            if($central)$out=central_result($name,$out);
+            if($central)$out=central_result($name,$out,$key);
         }
     }catch(\Throwable $e){$failed=true;$out=['error'=>$central?'Public content unavailable or request denied.':$e->getMessage()];}
     finally{wp_set_current_user($prev);}

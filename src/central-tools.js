@@ -1,4 +1,5 @@
-import {wp,id,msg,unpack} from './core.js'
+import {wp,id,msg,unpack,hash} from './core.js'
+import {extended,eligible,diagnostic} from './central-catalog.js'
 import {visible,throttle,body,json,account} from './central-store.js'
 import {authorized,challenge} from './central-oauth.js'
 import {version} from '../package.json'
@@ -24,8 +25,8 @@ const tools=[
 const invalid=()=>msg({error:'Invalid arguments or action not available in FIXVIBE Connect.'},true)
 function valid(x,s){
  if(s.type==='object')return !!x&&typeof x==='object'&&!Array.isArray(x)&&Object.keys(x).length>=(s.minProperties||0)
-    &&(s.required||[]).every(k=>Object.hasOwn(x,k))&&Object.entries(x).every(([k,v])=>Object.hasOwn(s.properties,k)&&valid(v,s.properties[k]))
- if(s.type==='integer')return Number.isSafeInteger(x)&&x>=s.minimum&&x<=s.maximum
+    &&(s.required||[]).every(k=>Object.hasOwn(x,k))&&(!s.properties||Object.entries(x).every(([k,v])=>Object.hasOwn(s.properties,k)&&valid(v,s.properties[k])))
+ if(s.type==='integer')return Number.isSafeInteger(x)&&x>=(s.minimum??1)&&x<=(s.maximum??Number.MAX_SAFE_INTEGER)
  return typeof x==='string'&&(!s.pattern||new RegExp(s.pattern).test(x))&&(s.format!=='uuid'||/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(x))
 }
 async function call(ctx,spec,a){
@@ -35,28 +36,52 @@ async function call(ctx,spec,a){
  const c=ctx.sites.find(s=>id(s)===a.site)
  if(!c)return msg({error:'Unknown, expired or unapproved site.'},true)
  throttle('wp/'+ctx.sub,90)
- const write=name==='change_content'
+ const extra=extended.includes(spec)
+ if((extra||name==='change_content')&&!eligible(c,name))return msg({error:'This tool is unavailable under this site profile or grant. Check capabilities and WordPress permissions.'},true)
+ const write=!spec.annotations.readOnlyHint
+ if(write)throttle('propose/'+ctx.sub,12)
  let args={},action=name
- if(write||name==='read_content'){
+ if(extra){
+   if(name==='capabilities')action='connector_status'
+   else{
+     const {site,result_offset,result_hash,...payload}=a
+     if(write)delete payload.request_id
+     args=payload
+   }
+ }else if(write||name==='read_content'){
    if(!write&&/\d$/.test(a.route)&&Object.keys(a.params||{}).length)return invalid()
    if(!write&&(a.params?.search?.length||0)>200)return invalid()
-   if(write)throttle('propose/'+ctx.sub,12)
    args={method:write?'POST':'GET',route:a.route,params:a.params||{}}
    action='rest_api'
  }else if(name==='check_approval_status')args={ticket:a.ticket}
  try{
-   const result=await wp(c,action,args,a.request_id)
+   const result=await wp(c,action,args,write?a.request_id:undefined)
    if(result.isError)return msg({error:'WordPress denied the action or content is unavailable. Verify access and the target.'},true)
    const v=unpack(result)
    if(name==='site_info'){
      if(!v.central||v.mode!=='review'||new URL(v.url).origin!==new URL(c.url).origin)return invalid()
-     return msg({site:a.site,url:v.url,title:v.title,mode:'review',fixvibe:v.fixvibe})
+     return msg({site:a.site,url:v.url,title:v.title,mode:c.profile==='read'?'read':'review',profile:c.profile||'content',fixvibe:v.fixvibe})
+   }
+   if(name==='capabilities'){
+     if(!v.central||v.site!==a.site||v.management||!v.review)return invalid()
+     return msg(diagnostic(c,v,a.query))
    }
    if(write)return /^[a-f0-9]{24}$/.test(v.pending_approval)?msg({pending_approval:v.pending_approval,request_id:a.request_id}):invalid()
    if(name==='read_content'){
      const rows=Array.isArray(v.data)?v.data:[v.data]
      if(v.status!==200||rows.some(x=>x?.status!=='publish'))return invalid()
      if(result.content[0].text.length>64000)return msg({error:'Content too large. Request fewer records or inspect the original page.'},true)
+   }
+   if(extra&&name!=='approval_status'){
+     // Re-read and compare before serving a later page. No content storage.
+     const raw=result.content[0].text
+     if(raw.length>32000||a.result_offset!==undefined||a.result_hash!==undefined){
+       const digest=await hash(raw),offset=a.result_offset||0
+       if(offset>=raw.length||(offset&&!a.result_hash)||(a.result_hash&&a.result_hash!==digest))return msg({error:'Result changed or invalid offset. Restart the read.'},true)
+       let end=Math.min(offset+32000,raw.length)
+       if(end<raw.length&&/[\uD800-\uDBFF]/.test(raw[end-1]))end--
+       return msg({result_hash:digest,result_offset:offset,fragment:raw.slice(offset,end),next_offset:end<raw.length?end:null})
+     }
    }
    return result
  }catch{
@@ -72,7 +97,7 @@ async function call(ctx,spec,a){
 export async function mcp(req,env,owner,external){
  if(req.method!=='POST')return json({error:'method_not_allowed'},405,{Allow:'POST'})
  if(req.headers.has('Origin'))return json({error:'server_to_server_only'},403)
- const q=await body(req,'application/json',65536)
+ const q=await body(req,'application/json',req.headers.has('Authorization')||(!external&&owner)?1048576:65536)
  const base={jsonrpc:'2.0',id:q.id??null}
  const rpc=result=>json({...base,result})
  if(q.method==='server/discover')return rpc({supportedVersions:['2026-07-28'],capabilities:{tools:{}}})
@@ -81,16 +106,19 @@ export async function mcp(req,env,owner,external){
    return rpc({protocolVersion:['2025-11-25','2025-06-18','2025-03-26'].includes(v)?v:'2025-06-18',capabilities:{tools:{}},serverInfo:{name:'FIXVIBE Connect',version}})
  }
  if(q.method==='ping')return rpc({})
- if(q.method==='tools/list')return rpc({tools:external?tools:tools.map(({securitySchemes,_meta,...t})=>t)})
  if(q.method?.startsWith?.('notifications/'))return new Response(null,{status:202})
- if(q.method!=='tools/call')return json({...base,error:{code:-32601,message:'Method not found'}})
+ if(!['tools/call','tools/list'].includes(q.method))return json({...base,error:{code:-32601,message:'Method not found'}})
  const ctx=external?await authorized(req,env):owner?{sub:owner,sites:(await account(env,owner)).state.sites}:null
+ if(q.method==='tools/list'){
+   const available=ctx?.sites.length?[...tools.filter(t=>t.annotations.readOnlyHint||ctx.sites.some(c=>eligible(c,t.name))),...extended.filter(t=>ctx.sites.some(c=>eligible(c,t.name)))]:tools
+   return rpc({tools:external?available:available.map(({securitySchemes,_meta,...t})=>t)})
+ }
  if(!ctx){
    const headers=external?{'WWW-Authenticate':challenge}:{}
    const failure=msg({error:'Sign in to FIXVIBE Connect and authorize your sites.'},true)
    if(external)failure._meta={'mcp/www_authenticate':[challenge]}
    return json({...base,result:failure},401,headers)
  }
- const spec=tools.find(t=>t.name===q.params?.name)
+ const spec=[...tools,...extended].find(t=>t.name===q.params?.name)
  return rpc(spec?await call(ctx,spec,q.params.arguments??{}):invalid())
 }

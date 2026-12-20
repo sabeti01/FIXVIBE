@@ -47,22 +47,119 @@ function shop_op($name,$a){
     if(!$note||!($note_id=$o->add_order_note($note,false,true)))throw new \Exception('Note not saved');
     return compact('note_id');
 }
+function seo_keys($provider){
+    if($provider==='yoast')return [
+        'title'=>'_yoast_wpseo_title','description'=>'_yoast_wpseo_metadesc',
+        'focus_keyword'=>'_yoast_wpseo_focuskw','canonical'=>'_yoast_wpseo_canonical',
+        'og_title'=>'_yoast_wpseo_opengraph-title','og_description'=>'_yoast_wpseo_opengraph-description',
+        'twitter_title'=>'_yoast_wpseo_twitter-title','twitter_description'=>'_yoast_wpseo_twitter-description',
+        'index'=>'_yoast_wpseo_meta-robots-noindex','follow'=>'_yoast_wpseo_meta-robots-nofollow'
+    ];
+    if($provider==='rank_math')return [
+        'title'=>'rank_math_title','description'=>'rank_math_description',
+        'focus_keyword'=>'rank_math_focus_keyword','canonical'=>'rank_math_canonical_url',
+        'og_title'=>'rank_math_facebook_title','og_description'=>'rank_math_facebook_description',
+        'twitter_title'=>'rank_math_twitter_title','twitter_description'=>'rank_math_twitter_description',
+        'twitter_use_facebook'=>'rank_math_twitter_use_facebook','robots'=>'rank_math_robots'
+    ];
+    return [];
+}
+function seo_robots_update($provider,$raw,$value){
+    $tokens=$value===''?[]:array_map('trim',explode(',',strtolower($value)));
+    $index=array_intersect($tokens,['index','noindex']);
+    $follow=array_intersect($tokens,['follow','nofollow']);
+    if(count($index)>1||count($follow)>1||count($tokens)!==count($index)+count($follow))throw new \Exception('Invalid or conflicting robots directives');
+    // Omitted groups stay unchanged. An empty string clears only the two supported overrides.
+    if($provider==='yoast'){
+        $changes=[];
+        if(!$tokens||$index)$changes['index']=$index?(reset($index)==='index'?'2':'1'):null;
+        if(!$tokens||$follow)$changes['follow']=$follow&&reset($follow)==='nofollow'?'1':null;
+        return $changes;
+    }
+    $existing=$raw['robots']===''?[]:$raw['robots'];
+    if(!is_array($existing)||array_filter($existing,fn($v)=>!is_string($v)))throw new \Exception('Unsupported Rank Math robots format');
+    if(!$tokens||$index)$existing=array_diff($existing,['index','noindex']);
+    if(!$tokens||$follow)$existing=array_diff($existing,['follow','nofollow']);
+    $robots=array_values(array_merge($existing,$index,array_intersect($follow,['nofollow'])));
+    return ['robots'=>$robots?:null];
+}
+function seo_prepare($provider,$raw,$input){
+    $changes=[];
+    foreach($input as $k=>$v){
+        if(!is_string($v)||strlen($v)>($k==='canonical'?2048:900))throw new \Exception('Invalid SEO metadata');
+        if($k==='robots'){
+            $changes+=seo_robots_update($provider,$raw,$v);
+            continue;
+        }
+        if($v===''){$changes[$k]=null;continue;}
+        if($k==='canonical'){
+            $url=wp_parse_url($v);$site=wp_parse_url(home_url('/'));
+            if(!$url||!isset($url['host'],$url['scheme'])||!in_array($url['scheme'],['http','https'],true)
+                ||array_intersect_key($url,array_flip(['user','pass','fragment']))||$url['scheme']!==$site['scheme']
+                ||strtolower($url['host'])!==strtolower($site['host'])||($url['port']??null)!==($site['port']??null)
+                ||preg_match('/[\x00-\x20\x7f\\\\]|%(?![0-9a-f]{2})/i',$v)||esc_url_raw($v,['https','http'])!==$v)
+                throw new \Exception('Use an absolute canonical URL on this site without credentials or fragment');
+        }elseif($k==='twitter_use_facebook'){
+            if(!in_array($v,['on','off'],true))throw new \Exception('Expected on or off');
+        }elseif(trim($v)===''||wp_strip_all_tags($v)!==$v||preg_match('/[\x00-\x1f\x7f<>]/',$v)){
+            throw new \Exception('Use plain text or provider placeholders');
+        }
+        $changes[$k]=$v;
+    }
+    return $changes;
+}
+function seo_store_value($id,$key,$value){
+    if($value===null)delete_post_meta($id,$key);
+    else update_post_meta($id,$key,wp_slash($value));
+    if($value===null?metadata_exists('post',$id,$key):get_post_meta($id,$key,true)!==$value)throw new \Exception('SEO metadata readback failed');
+}
 function seo_op($name,$a){
     $id=$a['id'];
-    if(!current_user_can('edit_post',$id)||!get_post($id))throw new \Exception('Post unavailable');
-    $meta=defined('WPSEO_VERSION')?['title'=>'_yoast_wpseo_title','description'=>'_yoast_wpseo_metadesc']:(defined('RANK_MATH_VERSION')?['title'=>'rank_math_title','description'=>'rank_math_description']:[]);
-    $fields=array_map(fn($k)=>get_post_meta($id,$k,true),$meta);
+    if($id<1||!current_user_can('edit_post',$id)||!get_post($id)||wp_is_post_revision($id))throw new \Exception('Post unavailable');
+    $provider=defined('WPSEO_VERSION')?(defined('RANK_MATH_VERSION')?'conflict':'yoast'):(defined('RANK_MATH_VERSION')?'rank_math':null);
+    $meta=seo_keys($provider);
+    $raw=array_map(fn($k)=>get_post_meta($id,$k,true),$meta);
+    $fields=$raw;
+    if($provider==='yoast'){
+        $index=['1'=>'noindex','2'=>'index'][$raw['index']]??'';
+        $fields['robots']=implode(',',array_filter([$index,$raw['follow']==='1'?'nofollow':'']));
+        unset($fields['index'],$fields['follow']);
+    }elseif($provider==='rank_math'){
+        $fields['robots']=implode(',',array_intersect((array)$raw['robots'],['index','noindex','follow','nofollow']));
+    }
     $lang=function_exists('pll_get_post_language')?pll_get_post_language($id):null;
     $translations=function_exists('pll_get_post_translations')?array_filter(pll_get_post_translations($id),fn($v)=>current_user_can('read_post',$v)):[];
-    $sha256=record_check([$meta,$fields,$lang,$translations],$a);
-    if($name==='seo_read')return compact('id','fields','sha256','lang','translations');
+    $sha256=record_check([$id,$provider,$raw,$lang,$translations],$a);
+    if($name==='seo_read')return compact('id','provider','fields','sha256','lang','translations');
     $input=$a['input'];
-    if(!$meta||!$input||array_diff_key($input,$meta))throw new \Exception('Yoast or Rank Math metadata required');
-    foreach($input as $k=>$v)if(!is_string($v)||strlen($v)>900)throw new \Exception('Invalid SEO metadata');
-    foreach($input as $k=>$v){
-        $value=sanitize_text_field($v);
-        update_post_meta($id,$meta[$k],wp_slash($value));
-        if(get_post_meta($id,$meta[$k],true)!==$value)throw new \Exception('SEO value not saved. Check other fields.');
+    if(!$meta||!$input||array_diff_key($input,$fields))throw new \Exception('Use supported fields with exactly one active SEO provider');
+    $changes=seo_prepare($provider,$raw,$input);
+    $previous=[];
+    foreach($changes as $k=>$value){
+        $key=$meta[$k];
+        if($provider==='rank_math'&&is_callable(['RankMath\Rest\Rest_Helper','can_edit_meta_key'])&&!\RankMath\Rest\Rest_Helper::can_edit_meta_key($key))throw new \Exception('Rank Math permission denied');
+        $values=get_post_meta($id,$key,false);
+        if(count($values)>1)throw new \Exception('Duplicate SEO metadata. Resolve it before editing.');
+        $previous[$k]=$values[0]??null;
+    }
+    $touched=[];
+    try{
+        foreach($changes as $k=>$value){
+            if($previous[$k]===$value)continue;
+            $touched[]=$k;
+            seo_store_value($id,$meta[$k],$value);
+        }
+    }catch(\Throwable $error){
+        $restored=true;
+        foreach(array_reverse($touched) as $k){
+            try{seo_store_value($id,$meta[$k],$previous[$k]);}catch(\Throwable $failure){$restored=false;}
+        }
+        if(!$restored)throw new \Exception('SEO update failed. Inspect the affected metadata before retrying.');
+        throw $error;
+    }
+    if($touched){
+        clean_post_cache($id);
+        if($provider==='rank_math'&&(isset($input['robots'])||isset($input['canonical'])))do_action('rank_math/sitemap/invalidate_object_type','post',$id);
     }
     return ['before'=>$fields,'after'=>seo_op('seo_read',['id'=>$id])];
 }
@@ -75,7 +172,7 @@ function block_rows($blocks,$prefix=''){
     }
     return $rows;
 }
-function document_op($n,$a){
+function document_op($n,$a,$central=false){
     $id=$a['id'];$post=get_post($id);
     if(!$post||!current_user_can('edit_post',$id))throw new \Exception('Document unavailable');
     $p=$a['input']??[];$source=$post->post_content;
@@ -83,6 +180,7 @@ function document_op($n,$a){
         $kind=$p['kind']??'text';
         if($kind==='elementor'){
             $doc=elementor_operation('elementor_read',['id'=>$id]);
+            if($central)$doc['elements']=central_elements($doc['elements']);
             $query=(string)($p['query']??'');
             $start=max(0,(int)($p['start']??1)-1);
             $limit=max(1,min(10,(int)($p['limit']??5)));
@@ -145,6 +243,7 @@ function document_op($n,$a){
     return ['id'=>$id,'revision'=>$revision,'sha256'=>hash('sha256',$next)];
 }
 function record_op($n,$a,$kid){
+    $central=!empty(get_option('fxv_keys',[])[$kid]['central']);
     if(in_array($n,['redirect_list','redirect_save','translation_link','media_webp','media_attach'],true))return publishing($n,$a);
     if(str_starts_with($n,'seo_'))return seo_op($n,$a);
     if(str_starts_with($n,'member_'))return member_op($n,$a);
@@ -153,8 +252,10 @@ function record_op($n,$a,$kid){
         $items=get_posts(['post_type'=>'attachment','post_mime_type'=>'image','post_status'=>'inherit','s'=>sanitize_text_field($a['query']),'numberposts'=>min(20,max(1,$a['limit']??8))]);
         $rows=[];
         foreach($items as $item)if(current_user_can('read_post',$item->ID)){
+            if($central&&!central_image($item->ID))continue;
             $m=wp_get_attachment_metadata($item->ID);
-            $rows[]=['id'=>$item->ID,'title'=>cut_text($item->post_title,100),'width'=>$m['width']??null,'height'=>$m['height']??null,'sha256'=>media_digest($item->ID)];
+            $rows[]=['id'=>$item->ID,'title'=>cut_text($item->post_title,100),'width'=>$m['width']??null,'height'=>$m['height']??null,'sha256'=>media_digest($item->ID),
+                'caption'=>cut_text(wp_strip_all_tags($item->post_excerpt),240),'alt'=>cut_text((string)get_post_meta($item->ID,'_wp_attachment_image_alt',true),240)];
         }
         return $rows;
     }
@@ -168,5 +269,5 @@ function record_op($n,$a,$kid){
         patch_check($a,$base);
         return theme_files('edit_file',$a,null,$root);
     }
-    return document_op($n,$a);
+    return document_op($n,$a,$central);
 }

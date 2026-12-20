@@ -2,7 +2,7 @@
   "name": "fixvibe-connector",
   "description": "Free and open-source WordPress MCP connector with administrator review, selective edits and a private multi-site gateway",
   "license": "GPL-2.0-or-later",
-  "version": "3.2.0",
+  "version": "3.3.0",
   "private": true,
   "type": "module",
   "engines": {

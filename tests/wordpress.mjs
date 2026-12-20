@@ -4,7 +4,7 @@ import {loadNodeRuntime} from '@php-wasm/node';
 const php=new PHP(await loadNodeRuntime('8.3',{emscriptenOptions:{processId:17}}));
 function copy(src,dst){php.mkdir(dst);for(const d of fs.readdirSync(src,{withFileTypes:true})){let f=src+'/'+d.name,t=dst+'/'+d.name;if(['akismet','code-snippets','wp-config.php'].includes(d.name))continue;if(d.isDirectory())copy(f,t);else php.writeFile(t,fs.readFileSync(f))}}
 copy(process.env.WP_FIXTURE,'/wp');
-php.mkdir('/wp/wp-content/plugins/fixvibe');for(const [file,bytes] of Object.entries(unzipSync(fs.readFileSync('dist/FIXVIBE-3.2.0.zip'))))php.writeFile('/wp/wp-content/plugins/'+file,bytes);
+php.mkdir('/wp/wp-content/plugins/fixvibe');for(const [file,bytes] of Object.entries(unzipSync(fs.readFileSync('dist/FIXVIBE-3.3.0.zip'))))php.writeFile('/wp/wp-content/plugins/'+file,bytes);
 php.writeFile('/wp/wp-content/db.php',php.readFileAsBuffer('/wp/wp-content/plugins/sqlite-database-integration/db.copy'));
 php.writeFile('/wp/wp-config.php',`<?php
 define('DB_NAME','test');define('DB_HOST','localhost');define('DB_USER','test');define('DB_PASSWORD','');

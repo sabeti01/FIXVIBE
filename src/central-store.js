@@ -59,8 +59,18 @@ export async function open(env,kind,token){
   return payload.kind===kind?payload:null
  }catch{return null}
 }
-export function visible(sites){
- return {connected:sites.length>0,sites:sites.map(c=>({site:id(c),mode:'review',expires:c.expires,version:c.version}))}
+export const profiles={read:'فقط خواندن عمومی',content:'محتوای عمومی',editor:'ویرایش محتوا و رسانه',seo:'سئو و محتوا',design:'طراحی و رسانه',shop:'فروشگاه',operations:'عملیات وردپرس',full:'همهٔ امکانات مجاز درگاه مرکزی'}
+export function visible(sites,grants=[]){
+ return {connected:sites.length>0,sites:sites.map(c=>{
+   const times=grants.filter(g=>g.refresh&&g.links.includes(c.link)).map(g=>g.until*1000)
+   return {site:id(c),mode:c.profile==='read'?'read':'review',profile:c.profile||'content',expires:c.expires,version:c.version,
+     grant_expires:times.length?new Date(Math.min(Date.parse(c.expires),Math.max(...times))).toISOString():c.grant_expires||null}
+ })}
+}
+function unlink(state,link){
+ state.consentVersion=crypto.randomUUID()
+ for(const grant of state.grants)grant.links=grant.links.filter(v=>v!==link)
+ state.grants=state.grants.filter(g=>g.links.length)
 }
 export async function account(env,sub){
  if(!sub||!/^[a-f0-9]{64}$/.test(sub))fail(401,'login_required')
@@ -68,7 +78,7 @@ export async function account(env,sub){
  const item=await env.BUCKET.get(key)
  const state=item?await vault(env,key,await item.json(),true):{sites:[],grants:[]}
  state.sites=state.sites.filter(c=>Date.parse(c.expires)>Date.now())
- state.grants=state.grants.filter(g=>g.until>now())
+ state.grants=state.grants.filter(g=>g.until>now()&&g.links.some(l=>state.sites.some(c=>c.link===l)))
  async function save(){
    const data=JSON.stringify(await vault(env,key,state))
    const onlyIf=item?{etagMatches:item.etag}:{etagDoesNotMatch:'*'}
@@ -113,11 +123,17 @@ export async function setup(req,env,sub){
  if(!sub)fail(401,'login_required')
  if(req.headers.get('Origin')!==origin||req.headers.get('X-Fixvibe')!=='setup')fail(403)
  const q=await body(req,'application/json',4800)
- if(!['pair','status','disconnect','revoke'].includes(q.action))fail()
+ if(!['pair','status','disconnect','revoke','revoke_site'].includes(q.action))fail()
  throttle('setup/'+sub,30)
  const {state,save}=await account(env,sub)
  const i=state.sites.findIndex(c=>id(c)===q.site)
- if(q.action==='status')return json({...visible(state.sites),clients:state.grants.filter(g=>g.refresh).length})
+ if(q.action==='status')return json({...visible(state.sites,state.grants),clients:state.grants.filter(g=>g.refresh).length})
+ if(q.action==='revoke_site'){
+   if(i<0)fail(404,'unknown_site')
+   unlink(state,state.sites[i].link)
+   await save()
+   return json(visible(state.sites,state.grants))
+ }
  if(q.action==='revoke'){
    state.grants=[]
    state.consentVersion=crypto.randomUUID()
@@ -127,11 +143,13 @@ export async function setup(req,env,sub){
  if(q.action==='disconnect'){
    if(i<0)fail(404,'unknown_site')
    const [old]=state.sites.splice(i,1)
-   state.grants=state.grants.filter(g=>!g.links.includes(old.link))
+   unlink(state,old.link)
    await save()
-   return json({...visible(state.sites),revoked:await revoke(old)})
+   return json({...visible(state.sites,state.grants),revoked:await revoke(old)})
  }
  throttle('pair/'+sub,6)
+ const profile=q.profile??'content'
+ if(typeof profile!=='string'||!Object.hasOwn(profiles,profile))fail(400,'invalid_scope')
  const {url,mcp,headers}=destination(q.ticket,q.site)
  if(i<0&&state.sites.length>=12)fail(409,'site_limit')
  throttle('dest/'+new URL(mcp).hostname,20)
@@ -143,8 +161,11 @@ export async function setup(req,env,sub){
  try{
    const result=await wp(c,'connector_status'),live=unpack(result)
    if(result.isError||live.site!==q.site||live.central!==true||!live.read||!live.review||live.management||live.draft_direct)fail(403,'invalid_scope')
-   c.version=String(live.fixvibe).slice(0,30)
-   if(old){state.grants=state.grants.filter(g=>!g.links.includes(old.link));state.sites[i]=c}
+   if((p.profile??'content')!==profile||(live.profile??'content')!==profile)fail(403,'invalid_scope')
+   c.profile=profile
+   c.allowed=Array.isArray(live.allowed_tools)?live.allowed_tools.filter(k=>typeof k==='string'&&/^[a-z_]{1,48}$/.test(k)).slice(0,120):[]
+   c.version=String(live.fixvibe||'').slice(0,30)
+   if(old){unlink(state,old.link);state.sites[i]=c}
    else state.sites.push(c)
    await save()
  }catch(err){
@@ -153,5 +174,5 @@ export async function setup(req,env,sub){
    if(!check.state.sites.some(v=>v.link===c.link)){await revoke(c);throw err}
  }
  const revoked=old?await revoke(old):true
- return json({...visible(state.sites),revoked,paired:q.site})
+ return json({...visible(state.sites,state.grants),revoked,paired:q.site})
 }

@@ -19,6 +19,9 @@
 #fxv button:hover{filter:brightness(.91)}
 #fxv :focus-visible{outline:3px solid #ec9d24;outline-offset:3px}
 #fxv .band button{background:#a8f3d9;color:#132d46;padding-inline:20px}
+#fxv .band form{max-width:100%}
+#fxv .band label{display:block;margin-bottom:12px}
+#fxv .band select{display:block;color:#132d46;max-width:100%;margin-top:5px}
 #fxv #maker,#fxv .address,#fxv .view,#fxv .secret,#fxv .note{padding:22px 4%;background:white;border:1px solid var(--line)}
 #fxv #maker form{display:grid;grid-template-columns:1.3fr 1.4fr 1fr auto;align-items:end;gap:13px}
 #fxv label{font-weight:bold;min-width:0}

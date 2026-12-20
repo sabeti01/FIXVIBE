@@ -1,0 +1,230 @@
+// npm run build && npm ci --prefix qa && node tests/consent-browser.mjs
+// CHROME can name an installed Chrome. Set BROWSERS=chromium,firefox,webkit for all three.
+// Only the Sites identity, WordPress endpoints and ChatGPT callback are simulated.
+import assert from 'node:assert/strict'
+import { createHash, randomBytes, randomUUID } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { Miniflare } from 'miniflare'
+
+const playwright = createRequire(new URL('../qa/package.json', import.meta.url))('playwright')
+const origin = 'https://fixvibe-connect.fixam01.chatgpt.site'
+const callback = 'https://chatgpt.com/connector_platform_oauth_redirect'
+const resource = origin + '/api/mcp'
+const authorize = origin + '/oauth/authorize'
+const sites = ['first.example.org', 'second.example.org']
+const hex = n => randomBytes(n).toString('hex')
+const wordpressKeys = new Map()
+let outboundCalls = 0
+
+async function wordpress(req) {
+  outboundCalls++
+  const { hostname: site, pathname } = new URL(req.url)
+  assert.ok(sites.includes(site))
+  if (pathname === '/wp-json/fixvibe/v1/pair') {
+    const key = 'fxv_' + hex(8) + '_' + hex(32)
+    wordpressKeys.set(site, key)
+    return Response.json({ central: true, site, key, expires: new Date(Date.now() + 86400000).toISOString() })
+  }
+  assert.equal(pathname, '/wp-json/fixvibe/v1/mcp')
+  assert.ok(req.headers.get('authorization') === 'Bearer ' + wordpressKeys.get(site))
+  const { params } = await req.json()
+  assert.ok(['connector_status', 'site_info'].includes(params.name))
+  const data = { central: true, site, read: true, review: true, mode: 'review', title: site, url: 'https://' + site }
+  return Response.json({ result: { content: [{ type: 'text', text: JSON.stringify(data) }] } })
+}
+
+const mf = new Miniflare({
+  modules: true, compatibilityDate: '2026-06-01', script: readFileSync('dist/central/index.js', 'utf8'),
+  bindings: { FXV_SECRET: randomBytes(32).toString('base64') }, r2Buckets: ['BUCKET'], outboundService: wordpress
+})
+
+async function post(path, body, status, token) {
+  const form = body instanceof URLSearchParams
+  const headers = { 'Content-Type': form ? 'application/x-www-form-urlencoded' : 'application/json' }
+  if (token) headers.Authorization = 'Bearer ' + token
+  const response = await mf.dispatchFetch(origin + path, {
+    method: 'POST', headers, body: form ? body.toString() : JSON.stringify(body), redirect: 'manual'
+  })
+  assert.equal(response.status, status, path)
+  return response.json()
+}
+
+async function verifyGrant(params, code, code_verifier, selected) {
+  const { access_token } = await post('/oauth/token', new URLSearchParams({
+    client_id: params.client_id, grant_type: 'authorization_code', redirect_uri: callback, code, code_verifier, resource
+  }), 200)
+  assert.ok(access_token)
+  async function call(name, args, denied = false) {
+    const { result } = await post('/api/mcp', { jsonrpc: '2.0', id: 1, method: 'tools/call',
+      params: { name, arguments: args } }, 200, access_token)
+    assert.equal(!!result.isError, denied, name)
+    return JSON.parse(result.content[0].text)
+  }
+  const { sites: authorized } = await call('connection_status', {})
+  assert.deepEqual(authorized.map(s => s.site), [selected])
+  const restricted = selected === sites[1]
+  assert.equal(authorized[0].profile, restricted ? 'read' : 'content')
+  const info = await call('site_info', { site: selected })
+  assert.equal(info.title, selected)
+  assert.equal(info.mode, restricted ? 'read' : 'review')
+  if (restricted) {
+    const before = outboundCalls
+    await call('site_info', { site: sites[0] }, true)
+    await call('change_content', {
+      site: selected, route: '/wp/v2/posts', request_id: randomUUID(), params: { title: 'Denied write' }
+    }, true)
+    assert.equal(outboundCalls, before, 'Out-of-scope requests must not reach WordPress')
+  }
+}
+
+async function exercise(browser) {
+  const user = randomUUID()
+  let signedIn = false
+  const context = await browser.newContext({ serviceWorkers: 'block', proxy: { server: 'http://127.0.0.1:9' } })
+  const page = await context.newPage()
+  page.setDefaultTimeout(8000)
+  const posts = []
+  const errors = []
+  page.on('pageerror', e => errors.push(e))
+  // Route the whole context locally. Preserve browser-generated Origin and Referer verbatim.
+  await context.route('**/*', async route => {
+    try {
+      const request = route.request(), url = new URL(request.url())
+      assert.equal(url.origin, origin)
+      if (url.pathname === '/signin-with-chatgpt') {
+        const next = new URL(url.searchParams.get('return_to'), origin)
+        assert.equal(next.origin, origin)
+        signedIn = true
+        return await route.fulfill({ contentType: 'text/html', body: '<p>Signed in</p>' })
+      }
+      const headers = await request.allHeaders()
+      const method = request.method()
+      const response = await mf.dispatchFetch(url, {
+        method, headers: signedIn ? { ...headers, 'oai-authenticated-user-id': user } : headers,
+        body: request.postDataBuffer(), redirect: 'manual'
+      })
+      if (method === 'POST') posts.push({ path: url.pathname, status: response.status, headers,
+        location: response.headers.get('location') })
+      // Browser engines handle intercepted redirects differently. Stop at the Worker
+      // boundary so even synthetic codes never travel to a real callback.
+      if (response.status === 303) {
+        assert.equal(response.headers.get('referrer-policy'), 'no-referrer')
+        return await route.fulfill({ contentType: 'text/html', body: '<p>Callback captured</p>' })
+      }
+      await route.fulfill({ status: response.status, headers: Object.fromEntries(response.headers),
+        body: Buffer.from(await response.arrayBuffer()) })
+    } catch (e) {
+      errors.push(e)
+      await route.abort()
+    }
+  })
+  async function signIn() {
+    const login = page.locator('a[href^="/signin-with-chatgpt"]')
+    const next = new URL(await login.getAttribute('href'), origin).searchParams.get('return_to')
+    await login.click()
+    await page.getByText('Signed in', { exact: true }).waitFor()
+    await page.goto(new URL(next, origin).href)
+  }
+  async function pair(site) {
+    const endpoint = Buffer.from('https://' + site + '/wp-json/fixvibe/v1/pair').toString('base64url')
+    const ticket = ['FX2', endpoint, hex(16), hex(24)].join('.')
+    const home = await page.goto(origin + '/#pair=' + ticket)
+    assert.equal(home.headers()['referrer-policy'], 'no-referrer')
+    assert.equal(page.url(), origin + '/')
+    if (!signedIn) await signIn()
+    assert.equal(await page.locator('#domain').textContent(), site)
+    const done = page.waitForResponse(origin + '/setup')
+    await page.locator('#accept').click()
+    assert.equal((await done).status(), 200)
+    const setup = posts.at(-1)
+    assert.equal(setup.path, '/setup')
+    assert.equal(setup.headers.origin, origin)
+    assert.ok(!setup.headers.referer)
+    await page.locator('#next').waitFor()
+  }
+  const { client_id } = await post('/oauth/register', { redirect_uris: [callback] }, 201)
+  async function consent(choice, multiple = false) {
+    const verifier = randomBytes(48).toString('base64url')
+    const params = {
+      client_id, redirect_uri: callback, response_type: 'code', state: randomUUID(), resource,
+      scope: 'wordpress offline_access', code_challenge_method: 'S256',
+      code_challenge: createHash('sha256').update(verifier).digest('base64url')
+    }
+    const res = await page.goto(authorize + '?' + new URLSearchParams(params))
+    assert.equal(res.headers()['referrer-policy'], 'strict-origin')
+    if (!signedIn) await signIn()
+    const checkboxes = page.locator('form input[type=checkbox][name^="site_"]')
+    await checkboxes.first().waitFor()
+    assert.equal(await checkboxes.count(), multiple ? 2 : 1)
+    assert.equal(await checkboxes.first().isChecked(), !multiple)
+    if (multiple) {
+      assert.equal(await checkboxes.last().isChecked(), false)
+      const count = posts.length
+      await page.locator('button[value=allow]').click()
+      await page.locator('#choice-error').waitFor()
+      assert.equal(posts.length, count, 'Empty selection must not submit')
+      await checkboxes.last().check()
+      await page.locator('input[name=read_1]').check()
+    }
+    if (choice === 'session-loss') signedIn = false
+    const button = choice === 'deny' ? 'deny' : 'allow'
+    await Promise.all([
+      page.waitForResponse(r => r.url() === authorize && r.request().method() === 'POST'),
+      page.locator('button[value="' + button + '"]').click()
+    ])
+    const result = posts.at(-1)
+    assert.equal(result.path, '/oauth/authorize')
+    assert.equal(result.headers.origin, origin)
+    assert.equal(result.headers.referer, origin + '/')
+    if (choice === 'session-loss') {
+      assert.equal(result.status, 403)
+      await page.locator('a[href^="/signin-with-chatgpt"]').waitFor()
+      assert.ok(!(await page.content()).includes(params.state), 'State leaked in error page')
+      return
+    }
+    assert.equal(result.status, 303)
+    await page.getByText('Callback captured', { exact: true }).waitFor()
+    const destination = new URL(result.location)
+    assert.equal(destination.origin + destination.pathname, callback)
+    const query = destination.searchParams
+    assert.equal(query.get('state'), params.state)
+    assert.equal(query.get('iss'), origin)
+    if (choice === 'deny') {
+      assert.equal(query.get('error'), 'access_denied')
+      assert.ok(!query.has('code'))
+    } else {
+      assert.ok(!query.has('error') && query.has('code'))
+      await verifyGrant(params, query.get('code'), verifier, sites[multiple ? 1 : 0])
+    }
+  }
+  try {
+    await pair(sites[0])
+    await consent('session-loss')
+    await consent('deny')
+    await consent('allow')
+    await page.setViewportSize({ width: 390, height: 844 })
+    await pair(sites[1])
+    await consent('allow', true)
+  } finally {
+    await context.close()
+    if (errors.length) throw errors[0]
+  }
+}
+
+try {
+  for (const name of (process.env.BROWSERS || 'chromium').split(',')) {
+    assert.ok(['chromium', 'firefox', 'webkit'].includes(name))
+    const browser = await playwright[name].launch({
+      executablePath: name === 'chromium' ? process.env.CHROME : undefined,
+      args: name === 'chromium' ? ['--host-resolver-rules=MAP * ~NOTFOUND'] : []
+    })
+    try {
+      await exercise(browser)
+      console.log('PASS', name, browser.version(), 'pair, deny, allow, Origin, Referer, site selection, PKCE, MCP')
+    } catch (error) {
+      // Playwright navigation errors may otherwise include complete authorization URLs.
+      throw new Error(name + ': ' + error.stack.replace(/https?:\/\/[^\s"']+\?[^\s"']+/g, '[URL omitted]'))
+    } finally { await browser.close() }
+  }
+} finally { await mf.dispose() }

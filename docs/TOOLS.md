@@ -1,4 +1,4 @@
-# FIXVIBE 3.2.0 · 107 MCP gateway tools
+# FIXVIBE 3.3.0 · 110 MCP gateway tools
 
 [Getting started](../README.md) · [راهنمای فارسی](README.fa.md) · [Operator guide](PUBLISHER.md)
 
@@ -12,10 +12,10 @@ Pass the exact `site` returned by `connection_status` for site-specific operatio
 | --- | ---: |
 | `workflow` | 26 |
 | `compact` | 17 |
-| `content` | 48 |
+| `content` | 51 |
 | `design` | 54 |
 | `operations` | 50 |
-| `full` | 107 |
+| `full` | 110 |
 
 ## Connection, discovery and approvals
 
@@ -47,8 +47,10 @@ Pass the exact `site` returned by `connection_status` for site-specific operatio
 | `elementor_layout` | Request | Replace an existing Elementor layout using input.elements and a current document hash. | content, design |
 | `elementor_restore` | Request | Restore the last FIXVIBE Elementor layout backup, checking current document digest. | content, design |
 | `elementor_widgets` | Read | List available Elementor widget names. | content, design |
+| `link_edit` | Request | Edit one unique internal link in stored post HTML. Use exact plain anchor text, before and after paths. Empty before adds, empty after removes a simple link. Requires document_slice hash. | content |
 | `document_slice` | Read | Read a short section of an editable document. input.kind text, html, elementor or blocks. input.query, start and limit optional. | workflow, compact, content, design, operations |
 | `block_edit` | Request | Edit one uniquely identified Gutenberg block text fragment. Path example 0.1. Preserve block delimiters and attributes. | content |
+| `text_edit` | Request | Replace one unique visible plain-text fragment using the source hash from document_slice kind text. Requires revisions. | content |
 
 ## Images and media
 
@@ -59,6 +61,7 @@ Pass the exact `site` returned by `connection_status` for site-specific operatio
 | `search_online` | Read | Search Wikimedia Commons images and license metadata. Check rights before use. | — |
 | `import_image` | Request | Import a Wikimedia Commons image by file title with source metadata. | content |
 | `media_import` | Request | Import an operator-approved temporary image handle into the public media library after local review. No filenames or URLs. | content |
+| `media_edit` | Request | Update image alt, title or caption with a media_summary digest. | content |
 | `media_summary` | Read | Find image IDs, titles and dimensions. Limit 20. | workflow, compact, content, design, operations |
 | `media_webp` | Request | Create a WebP sibling of a local media item with media_summary digest. | content |
 | `media_attach` | Request | Set a local image as a featured image using media_summary digest and input.post_id, input.previous_id. | content |
@@ -67,14 +70,14 @@ Pass the exact `site` returned by `connection_status` for site-specific operatio
 
 | Tool | Action | Purpose | Also listed in |
 | --- | --- | --- | --- |
-| `seo_read` | Read | Read supported SEO metadata, locale and translation IDs. | content |
-| `seo_edit` | Request | Change existing SEO provider metadata. input.title and/or input.description. | content |
+| `seo_read` | Read | Read provider, stored SEO overrides, locale and translation IDs. Verify final head tags separately. | content |
+| `seo_edit` | Request | Edit Yoast or Rank Math input.title, description, focus_keyword, same-origin canonical URL, robots (index/noindex, follow/nofollow), og_title, og_description, twitter_title, twitter_description. Rank Math also supports twitter_use_facebook (on/off). Empty string clears an override. | content |
 | `shop_read` | Read | Minimal WooCommerce product or order projection. | content |
 | `shop_edit` | Request | Request inventory, product price, product name or order note edits against a fresh hash. | content |
 | `member_read` | Read | WordPress user ID, public display name and roles. | content |
 | `member_role` | Request | Assign one editable non-administrator role with administrator review. | content |
-| `redirect_list` | Read | Read managed same-site redirects plus their map digest. | content |
-| `redirect_save` | Request | Set a local 302 redirect between canonical public paths or use empty target to delete. | content |
+| `redirect_list` | Read | Read same-site rules, statuses and digest. Optional input.offset from 0, input.limit 1 to 50. | content |
+| `redirect_save` | Request | Set a local redirect between public paths. Optional integer input.status 301, 302 (default), 307 or 308. Use empty target and status 410 for Gone, empty target without status to delete. | content |
 | `translation_link` | Request | Associate existing Polylang posts using input language to ID map with seo_read hash. | content |
 
 ## Theme files, CSS and drafts

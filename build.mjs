@@ -26,12 +26,13 @@ for(const [file,data] of Object.entries(unzipSync(zip))){
 const specs=[...fs.readFileSync('fixvibe/precision.php','utf8').matchAll(/\$add\('([^']+)','([^']+)'(?:,'([^']*)')?(?:,(true))?\);/g)].map(([,name,desc,fields,write])=>[name,desc,fields||'',!!write])
 if(specs.length<18)throw Error('Missing tool declaration')
 const assets={precision:specs,zip:Buffer.from(zip).toString('base64'),version}
-await build({entryPoints:['src/worker.js'],outfile:out+'/server/index.js',bundle:true,format:'esm',target:'es2022',loader:{'.html':'text'},plugins:[{name:'assets',setup(b){
+const plugins=[{name:'assets',setup(b){
  b.onResolve({filter:/^fxv:/},a=>({path:a.path.slice(4),namespace:'asset'}))
  b.onLoad({filter:/.*/,namespace:'asset'},a=>({contents:JSON.stringify(assets[a.path]),loader:'json'}))
-}}]})
+}}]
+await build({entryPoints:['src/worker.js'],outfile:out+'/server/index.js',bundle:true,format:'esm',target:'es2022',loader:{'.html':'text'},plugins})
 const manifest={version,hashes:{}}
-await build({entryPoints:['src/central.js'],outfile:out+'/central/index.js',bundle:true,format:'esm',target:'es2022',loader:{'.html':'text','.woff2':'dataurl'}})
+await build({entryPoints:['src/central.js'],outfile:out+'/central/index.js',bundle:true,format:'esm',target:'es2022',plugins,loader:{'.html':'text','.woff2':'dataurl'}})
 for(const p of ['FIXVIBE-'+version+'.zip','server/index.js','central/index.js'])manifest.hashes[p]=createHash('sha256').update(fs.readFileSync(out+'/'+p)).digest('hex')
 fs.writeFileSync(out+'/manifest.json',JSON.stringify(manifest,null,2))
 console.log(manifest)

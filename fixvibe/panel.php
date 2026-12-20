@@ -9,8 +9,8 @@ add_action('admin_menu',function(){
     $hook=add_menu_page('FIXVIBE','FIXVIBE','manage_options','fixvibe',__NAMESPACE__.'\panel','dashicons-rest-api',59);
     add_action("load-$hook",function(){
         nocache_headers();
-        wp_enqueue_style('fxv',plugins_url('panel.css',__FILE__),[],'3.2.0');
-        wp_enqueue_script('fxv',plugins_url('panel.js',__FILE__),[],'3.2.0',true);
+        wp_enqueue_style('fxv',plugins_url('panel.css',__FILE__),[],'3.3.0');
+        wp_enqueue_script('fxv',plugins_url('panel.js',__FILE__),[],'3.3.0',true);
     });
 });
 function decide($id,$action){
@@ -32,17 +32,22 @@ function decide($id,$action){
                 if(!empty($job['management'])&&!management($key))throw new \Exception('دسترسی مدیریت سایت لغو شده است.');
                 if(isset($job['precondition'])&&precondition($job['tool'],$job['args'],$job['key'])!==$job['precondition'])throw new \Exception('تغییر هم‌زمان در داده شناسایی شد.');
                 if(isset($job['theme'])&&$job['theme']!==get_stylesheet())throw new \Exception('قالب فعال تغییر کرده است.');
-                if(!empty($key['central'])&&($job['tool']!=='rest_api'||central_proposal($job['args'])!==$job['args']))throw new \Exception('محدودهٔ درخواست تغییر کرده است.');
+                $central=!empty($key['central']);
+                if($central&&central_checked($job['tool'],$job['args'],$job['key'],$key,true)!==$job['args'])throw new \Exception('محدودهٔ درخواست تغییر کرده است.');
                 if(!claim_option('fxv_lock_'.$id,time()))throw new \Exception('اجرای قبلی را پیش از هر تلاش مجدد بررسی کنید.');
                 $result=['status'=>'applied','data'=>execute($job['tool'],$job['args'],$job['key'])];
-                if(!empty($key['central']))$result['data']=array_intersect_key($result['data']['data']??[],['id'=>true,'status'=>true]);
+                if($central){
+                    $data=$result['data'];
+                    if(in_array($job['tool'],['elementor_edit','elementor_restore'],true))central_mark_backup($job['args']['id'],$job['key'],$data);
+                    $result['data']=$job['tool']==='rest_api'?array_intersect_key($data['data']??[],['id'=>true,'status'=>true]):central_receipt($data);
+                }
             }
             catch(\Throwable $error){$result=['status'=>'failed','error'=>$error->getMessage()];}
         }
         unset($job['args'],$job['review']);
         $job['result']=$result;
         update_option($opt,$job,false);
-        log_event(wp_get_current_user()->user_login,$job['tool'].' • '.$result['status']);
+        log_event(wp_get_current_user()->user_login,$job['tool'].' • '.$result['status'].' • '.site_identity().' • '.($job['request']??$id));
         return $result['error']??($action==='approve'?'درخواست اجرا شد.':'درخواست رد شد.');
     }finally{unlock_mutation($lock);}
 }
@@ -150,7 +155,8 @@ function panel(){
     <div><h1>اتصال به ChatGPT</h1>
     <?php if(gateway()===CENTRAL_GATEWAY):?>
     <p>با زدن دکمه، نشانی سایت و مجوز یک‌بارمصرف به درگاه رایگان <bdi dir="ltr"><?=esc_html(wp_parse_url(CENTRAL_GATEWAY,PHP_URL_HOST))?></bdi> منتقل می‌شود. حساب و دامنه را در درگاه تأیید کنید.</p>
-    <p>دسترسی ۹۰روزه فقط برای خواندن نوشته‌ها و برگه‌های عمومیِ بدون رمز و پیشنهاد تغییر یا پیش‌نویس است. هر تغییر به تأیید شما نیاز دارد. استفاده در ChatGPT فعلاً به امکان افزودن کانکتور سفارشی در حساب شما نیاز دارد. <a href="<?=esc_url(CENTRAL_GATEWAY.'/privacy')?>" target="_blank" rel="noopener noreferrer">حریم خصوصی</a></p>
+    <p>اعتبار کلید ۹۰ روز است. حالت پیش‌فرض فقط محتوای عمومی را می‌خواند و ویرایش یا پیش‌نویس پیشنهاد می‌دهد. هر تغییر را باید در وردپرس تأیید کنید. برای تغییر سطح دسترسی، اتصال جدید بسازید و مجوز قبلی را لغو کنید. <a href="<?=esc_url(CENTRAL_GATEWAY.'/privacy')?>" target="_blank" rel="noopener noreferrer">حریم خصوصی</a></p>
+    <p>دسترسی تخصصی می‌تواند اطلاعات رسانه، تنظیمات طراحی، داده‌های سئو، وضعیت سفارش و مبلغ آن یا اطلاعات فنی را با دستیار به اشتراک بگذارد. فقط موارد لازم را انتخاب کنید.</p>
     <?php elseif(gateway()):?>
     <p>درگاه خصوصی <bdi dir="ltr"><?=esc_html(gateway())?></bdi> مجوز اتصال را دریافت می‌کند. دامنه و حساب مقصد را تأیید کنید.</p>
     <?php endif;?>
@@ -197,18 +203,20 @@ bearer_token_env_var = "<?=esc_html($env)?>"</pre>
     <?php action_form(!empty($item['quick'])?'slow':'fast',$id);?><button><?=empty($item['quick'])?'اجازهٔ ساخت مستقیم پیش‌نویس جدید':'تأیید دستی پیش‌نویس جدید'?> · <?=esc_html($item['name'])?></button></form>
     <?php endif;?>
     <?php if(!empty($item['central'])):?>
-    <p>درگاه مرکزی فقط به محتوای عمومی و پیشنهاد تغییر دسترسی دارد. مدیریت سایت و ساخت مستقیم پیش‌نویس برای این کلید غیرفعال است.</p>
+    <p>درگاه مرکزی · <?=esc_html(central_profiles()[$item['profile']??'content']??'غیرفعال')?></p>
+    <?php if(owner($item)):?><details><summary>ابزارهای مجاز این کلید</summary><p dir="ltr"><?=esc_html(implode(', ',central_names($item)))?></p></details><?php endif;?>
     <?php elseif(!empty($item['product'])&&owner($item)&&$item['user']===get_current_user_id()&&$item['mode']==='review'):?>
     <div><strong><?=esc_html($item['name'])?> · <?=management($item)?'مدیریت سایت':'فقط محتوا'?></strong>
     <p>با فعال‌سازی، دستیار به فایل‌های قالب و تنظیمات سایت دسترسی خواندن دارد. فایل‌ها ممکن است اطلاعات حساس داشته باشند. تغییرات فایل، افزونه‌ها، تنظیمات و محتوا پس از بررسی و تأیید شما اجرا می‌شوند.</p>
     <?php action_form(management($item)?'restrict':'expand',$id);?><button><?=management($item)?'محدود کردن به محتوا':'فعال‌سازی مدیریت سایت'?></button></form></div>
     <?php endif;?>
-    <div class="row"><strong><?=esc_html($item['name'])?></strong><span><?=$modes[$item['mode']]?></span><span><?=owner($item)?'فعال تا '.esc_html(wp_date('Y/m/d',$item['until'])):'غیرفعال'?></span><?php action_form('revoke',$id);?><button class="danger">لغو دسترسی</button></form></div>
+    <div class="row"><strong><?=esc_html($item['name'])?></strong><span><?=$modes[($item['profile']??'')==='read'?'read':$item['mode']]?></span><span><?=owner($item)?'فعال تا '.esc_html(wp_date('Y/m/d',$item['until'])):'غیرفعال'?></span><?php action_form('revoke',$id);?><button class="danger">لغو دسترسی</button></form></div>
     <?php endforeach;?></section>
     <section id="requests" class="view" hidden>
     <?php if(!$pending)echo '<p>درخواستی برای بررسی وجود ندارد.</p>';
     foreach($pending as $id=>$j):?>
     <article><strong><?=esc_html(($keys[$j['key']]['name']??'لغوشده').' / '.$j['tool'].' '.($j['theme']??''))?></strong>
+    <p>سایت <bdi dir="ltr"><?=esc_html($j['site']??'—')?></bdi> · شناسهٔ درخواست <bdi dir="ltr"><?=esc_html($j['request']??$id)?></bdi> · انقضا <?=esc_html(wp_date('Y/m/d H:i',$j['expires']))?></p>
     <pre dir="ltr"><?=esc_html(wp_json_encode($j['review']??$j['args'],JSON_UNESCAPED_UNICODE|JSON_PRETTY_PRINT|JSON_UNESCAPED_SLASHES))?></pre>
     <p>فقط درخواست‌هایی را اجرا کن که محتوا و اثرشان را بررسی کرده‌ای. کد جاوااسکریپت می‌تواند در مرورگر بازدیدکننده اجرا شود.</p>
     <?php action_form('approve',$id);?><button>تأیید و اجرا</button></form> <?php action_form('reject',$id);?><button class="danger">رد درخواست</button></form></article>

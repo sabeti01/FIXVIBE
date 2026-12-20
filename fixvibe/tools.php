@@ -60,18 +60,20 @@ function execute($name,$a,$kid){
     $key=get_option('fxv_keys')[$kid]??null;
     if(!owner($key)||$key['user']!==get_current_user_id()) throw new \Exception('Access revoked');
     if(!operation_allowed($key,$name))throw new \Exception('Operation disabled for this key');
+    $central=!empty($key['central']);
+    if($central&&!in_array($name,central_names($key),true))throw new \Exception('Outside the selected profile');
     if(in_array($name,precision_names(),true)){
-        if(!in_array($name,['connector_status','approval_status'],true)&&!management($key))throw new \Exception('Enable site management first');
+        if(!$central&&!in_array($name,['connector_status','approval_status'],true)&&!management($key))throw new \Exception('Enable site management first');
         return precision($name,$a,$kid,$key);
     }
     if(in_array($name,extra_names(),true)){
-        if(!management($key))throw new \Exception('Enable site management first');
+        if(!$central&&!management($key))throw new \Exception('Enable site management first');
         return operations($name,$a,$kid);
     }
     $limit=max(1,min(100,$a['limit']??20));
     switch ($name){
         case 'site_info':
-            return ['url'=>home_url(),'title'=>get_bloginfo('name'),'wordpress'=>get_bloginfo('version'),'theme'=>get_stylesheet(),'mode'=>$key['mode'],'fixvibe'=>'3.2.0','access'=>management($key)?'management':(content_only($key)?'content':'local'),'namespaces'=>rest_get_server()->get_namespaces(),'additional_css'=> $key['mode']==='read'?null:wp_get_custom_css()];
+            return ['url'=>home_url(),'title'=>get_bloginfo('name'),'wordpress'=>get_bloginfo('version'),'theme'=>get_stylesheet(),'mode'=>$key['mode'],'fixvibe'=>'3.3.0','access'=>management($key)?'management':(content_only($key)?'content':'local'),'namespaces'=>rest_get_server()->get_namespaces(),'additional_css'=> $key['mode']==='read'?null:wp_get_custom_css()];
         case 'rest_api':
             $method=strtoupper($a['method']??'GET');
             if(!in_array($method,['GET','POST','PUT','PATCH','DELETE'],true)||($key['mode']==='read'&&$method!=='GET')) throw new \Exception('Method disabled');
@@ -202,7 +204,7 @@ function execute($name,$a,$kid){
             if(get_stylesheet()!==$a['slug'])throw new \Exception('Switch failed');
             return ['previous'=>$old,'active'=>get_stylesheet()];
         case 'flush_cache':
-            if(!management($key)||is_multisite()||!current_user_can('manage_options'))throw new \Exception('Cache flush denied');
+            if((!$central&&!management($key))||is_multisite()||!current_user_can('manage_options'))throw new \Exception('Cache flush denied');
             return ['flushed'=>wp_cache_flush()];
         default:
             if(!management($key)&&in_array($name,['edit_file','write_file','delete_file'],true)&&!preg_match('~(?:^|/)[\w-]+(?:\.min)?\.(js|css)$~D',$a['path']))throw new \Exception('Requires site management');
