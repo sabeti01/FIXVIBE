@@ -1,6 +1,7 @@
 <?php
 namespace Fixvibe;
 defined('ABSPATH')||exit;
+require_once __DIR__.'/v4-recovery.php';
 function v4_package_names(){
     return ['plugin_activate','plugin_deactivate','activate_theme','package_update','plugin_install','install_theme','plugin_uninstall','theme_delete'];
 }
@@ -45,7 +46,10 @@ function v4_inventory($name,$args){
 function v4_recovery_ready($name){
     if(is_multisite()||!in_array($name,v4_package_names(),true)||!wp_is_file_mod_allowed('fixvibe'))return false;
     // A provider outage must not take down the WordPress permissions screen.
-    try{return has_filter('fixvibe_v4_recovery')&&apply_filters('fixvibe_v4_recovery',null,'available',['tool'=>$name,'site'=>site_identity()])===true;}
+    try{
+        if(v4_bridge_configured())return $name==='package_update'&&v4_bridge_available();
+        return has_filter('fixvibe_v4_recovery')&&apply_filters('fixvibe_v4_recovery',null,'available',['tool'=>$name,'site'=>site_identity()])===true;
+    }
     catch(\Throwable $error){return false;}
 }
 function v4_package_tool($kind,$action){
@@ -118,7 +122,7 @@ function v4_package_state($kind,$slug,$inspect=true){
         'trees'=>$trees,
         'dependents'=>$deps,'active'=>$active,'kind'=>$kind,'slug'=>$slug];
 }
-function v4_preflight($a){
+function v4_preflight($a,&$inspected=null){
     $kind=$a['kind'];$slug=$a['slug'];$act=$a['action'];$tool=v4_package_tool($kind,$act);
     $plugin=$kind==='plugin';
     v4_assert($tool&&current_user_can($plugin?'activate_plugins':'edit_theme_options'),'package_denied');
@@ -126,9 +130,16 @@ function v4_preflight($a){
         &&!preg_match('~(^|/)(fixvibe|sqlite-database-integration)(/|[.]|$)~i',$slug),'protected_package');
     v4_assert(!apply_filters('fixvibe_v4_protected_package',false,$kind,$slug),'protected_package');
     $ready=v4_recovery_ready($tool);
-    $state=v4_package_state($kind,$slug,$ready);
+    $bridge=v4_bridge_configured();
+    $listed=!$bridge||($tool==='package_update'&&v4_bridge_listed($kind,$slug));
+    $state=v4_package_state($kind,$slug,$ready&&$listed);
     $current=$state['value'];$issues=[];
     if(!$ready)$issues[]='independent_recovery_required';
+    if($bridge){
+        if($tool!=='package_update')$issues[]='recovery_operation_unsupported';
+        elseif(!$listed)$issues[]='package_not_allowlisted';
+        elseif($current['installed']&&!v4_bridge_inactive($state))$issues[]='inactive_single_package_required';
+    }
     if(!wp_is_file_mod_allowed('fixvibe'))$issues[]='file_modifications_disabled';
     if($state['network']||is_multisite())$issues[]='network_not_supported';
     if($current['installed']===($act==='install'))$issues[]='installation_state_mismatch';
@@ -150,12 +161,14 @@ function v4_preflight($a){
             !function_exists('validate_theme_requirements')||is_wp_error(validate_theme_requirements($slug))))$issues[]='requirements_not_met';
     }
     $step=!$issues?'submit_for_owner_review':($issues===['independent_recovery_required']?'configure_independent_recovery':'resolve_preflight_issues');
+    $inspected=$issues?null:$state;
+    if($bridge&&!$issues)$step='obtain_host_approval_before_dry_run';
     return ['tool'=>$tool,'target'=>$slug,'current'=>$current,'issues'=>$issues,'sha256'=>v4_obj_hash([$tool,$state]),
         'recovery_ready'=>$ready,'next_step'=>$step,'review'=>'owner_reauthentication',
         'active_dependents'=>array_values(array_intersect($state['active'],$state['dependents']))];
 }
 function v4_provider_check($stage,$binding){
-    $r=apply_filters('fixvibe_v4_recovery',null,$stage,$binding);
+    $r=v4_bridge_configured()?v4_bridge_post($stage,$binding):apply_filters('fixvibe_v4_recovery',null,$stage,$binding);
     v4_assert(is_array($r)&&($r['verified']??false)===true&&($r['binding']??'')===v4_obj_hash($binding)
         &&($r['healthy']??false)===true&&is_int($r['expires']??null)&&$r['expires']>time(),'recovery_unavailable');
     return $r;
@@ -172,11 +185,14 @@ function v4_extra_plan($name,$a,$correlation=null){
     v4_assert(v4_recovery_ready($name),'independent_recovery_required');
     $kind=$a['kind']??(str_contains($name,'theme')?'theme':'plugin');
     $action=match($name){'plugin_activate','activate_theme'=>'activate','plugin_deactivate'=>'deactivate','package_update'=>'update','plugin_install','install_theme'=>'install','plugin_uninstall','theme_delete'=>'delete'};
-    $slug=$a['slug'];$check=v4_preflight(compact('kind','action','slug'));
+    $slug=$a['slug'];$check=v4_preflight(compact('kind','action','slug'),$inspected);
     v4_assert(!$check['issues']&&$check['tool']===$name&&hash_equals($check['sha256'],$a['sha256']),'package_not_ready');
     v4_assert(v4_uuid_ok($correlation),'invalid_operation');
     $binding=['site'=>site_identity(),'installation'=>raw_option('fxv_v4_installation')['id'],'owner'=>get_current_user_id(),'request_id'=>$correlation,
         'tool'=>$name,'slug'=>$slug,'kind'=>$kind,'sha256'=>$check['sha256']];
+    if(v4_bridge_configured()){
+        $binding+=['before'=>$inspected['value'],'before_tree_sha256'=>$inspected['trees'][$slug]];
+    }
     // Owner-authenticated immutable catalog. No URL or code from a tool argument.
     $proof=v4_provider_check('prepared',$binding);
     $ticket=$proof['snapshot_id']??'';
@@ -225,7 +241,9 @@ function v4_extra_apply($name,$a,$plan){
     $target=$plan['provider'];$slug=$target['slug'];$kind=$target['kind'];
     v4_assert(v4_recovery_ready($name)&&v4_obj_hash(v4_package_state($kind,$slug))===v4_obj_hash($plan['before']),'package_changed');
     v4_provider_check('armed',$target);
-    v4_assert(v4_recovery_ready($name)&&v4_obj_hash(v4_package_state($kind,$slug))===v4_obj_hash($plan['before']),'package_changed');
+    $current=v4_package_state($kind,$slug);
+    v4_assert(v4_recovery_ready($name)&&v4_obj_hash($current)===v4_obj_hash($plan['before']),'package_changed');
+    if(v4_bridge_configured())v4_assert($name==='package_update'&&v4_bridge_inactive($current),'package_changed');
     if($name==='plugin_activate')checked(activate_plugin($slug,'',false,false));
     elseif($name==='plugin_deactivate')deactivate_plugins($slug,false,false);
     elseif($name==='activate_theme')switch_theme($slug);
@@ -244,6 +262,7 @@ function v4_extra_verify($name,$a,$plan,$result){
     }
     $target=$plan['provider'];
     $after=v4_package_state($target['kind'],$target['slug']);
+    if(v4_bridge_configured())v4_assert($name==='package_update'&&v4_bridge_inactive($after),'unexpected_package_change');
     v4_assert(v4_obj_hash($after['value'])===v4_obj_hash($plan['expected']),'package_mismatch');
     if($plan['expected']['installed'])v4_assert(hash_equals($target['tree_sha256'],$after['trees'][$target['slug']]),'package_digest_mismatch');
     $expected=$plan['before']['active'];

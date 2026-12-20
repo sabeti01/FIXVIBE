@@ -20,7 +20,7 @@ const approved={
  fixvibe:/^[\w.-]+\.(?:txt|php|js|css|woff2)$/,
  tests:/^[\w.-]+\.(?:mjs|php|txt)$/,
  'php-tests':/^[\w.-]+\.(?:mjs|md|txt)$/,
- host:/^(?:settings\.example\.json|README\.fa\.md|fxv-host\.service|fxv-monitor\.(?:service|timer)\.example|outage\.mjs|(?:actions|managed|monitor|providers|runner|test_host|test_managed|test_monitor)\.py)$/,
+ host:/^(?:settings\.example\.json|README\.fa\.md|fxv-host\.service|fxv-recovery\.service\.example|fxv-monitor\.(?:service|timer)\.example|outage\.mjs|(?:actions|managed|monitor|providers|runner|recovery|test_recovery|test_host|test_managed|test_monitor)\.py)$/,
  qa:/^(?:Dockerfile|\.gitignore|\.dockerignore|README\.md|package(?:-lock)?\.json|server\.mjs|audit\.mjs)$/,
  'qa/test':/^[\w.-]+\.test\.mjs$/,
  docs:/^[\w.-]+\.(?:json|md)$/,

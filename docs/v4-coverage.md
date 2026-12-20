@@ -1,4 +1,4 @@
-# Public v4 · 4.0.0-beta.1
+# Public v4 · 4.0.0-beta.2
 
 Availability is local to this build. A test ID identifies a required check, not a pass. Provider operations stay off until independent recovery is configured. The old profiles retain their original routes.
 

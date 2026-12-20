@@ -20,7 +20,10 @@ const sqlite = 'wp-content/plugins/sqlite-database-integration'
 assert.ok(fs.existsSync(path.join(fixture, sqlite, 'db.copy')), 'SQLite fixture missing')
 const worker = fs.readFileSync('dist/central/index.js', 'utf8')
 const zip = unzipSync(fs.readFileSync('dist/FIXVIBE-' + pkg.version + '.zip'))
-const php = new PHP(await loadNodeRuntime('8.3', { emscriptenOptions: { processId: 23 } }))
+const phpVersion = process.env.FXV_TEST_PHP || '8.3'
+assert.ok(['8.1', '8.3'].includes(phpVersion), 'FXV_TEST_PHP must be 8.1 or 8.3')
+console.log('WordPress integration PHP', phpVersion)
+const php = new PHP(await loadNodeRuntime(phpVersion, { emscriptenOptions: { processId: 23 } }))
 
 function copy(src, dest) {
   php.mkdir(dest)

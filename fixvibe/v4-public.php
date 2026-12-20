@@ -19,22 +19,32 @@ function v4_enabled(){
 }
 // Only an explicit admin check or v4 pairing triggers this outbound probe.
 // No ticket, site URL, cookie, policy, account or access token is sent.
-function v4_gateway_check(){
+function v4_gateway_check(&$detail=null){
+    $detail=[];
     v4_require(is_ssl()&&current_user_can('manage_options')&&gateway()===CENTRAL_GATEWAY,'policy_denied');
     $r=wp_safe_remote_get(CENTRAL_GATEWAY.'/health',['timeout'=>7,'redirection'=>0,'sslverify'=>true,
         'user-agent'=>'FIXVIBE/4','limit_response_size'=>4096,'headers'=>['Accept'=>'application/json','Cache-Control'=>'no-cache']]);
     if(is_wp_error($r))return 'network';
     $status=wp_remote_retrieve_response_code($r);
+    $ray=wp_remote_retrieve_header($r,'cf-ray');
+    $marker=wp_remote_retrieve_header($r,'cf-mitigated');
+    $body=wp_remote_retrieve_body($r);
+    if(is_string($ray)&&preg_match('/^[0-9a-f]{16,24}-[A-Z]{3}$/D',$ray))$detail['ray']=$ray;
+    if(in_array($status,[403,429,503],true)&&($marker==='challenge'||(isset($detail['ray'])&&
+        preg_match('~Attention Required! \| Cloudflare|cf-error-details|/cdn-cgi/challenge-platform/~i',$body))))return 'edge_block';
     if($status===403)return 'blocked';
+    if($status===429)return 'rate_limited';
     if($status!==200)return 'http';
-    $data=json_decode(wp_remote_retrieve_body($r),true,8);
+    $data=json_decode($body,true,8);
     if(!is_array($data)||($data['service']??null)!=='FIXVIBE Connect'||($data['mcp']??null)!==CENTRAL_GATEWAY.'/api/mcp')return 'invalid';
     if(($data['ready']??null)!==true)return 'unavailable';
     if(!is_array($data['profiles']??null)||!in_array('public_v4',$data['profiles'],true)||($data['revision']??null)!==V4_REVISION)return 'incompatible';
     return 'ready';
 }
-function v4_gateway_notice($code){
-    return match($code){
+function v4_gateway_notice($code,$detail=[]){
+    $note=match($code){
+        'edge_block'=>'مسیر این میزبان در Cloudflare متوقف شد. شناسهٔ خطا و زمان را به مسئول درگاه بدهید. این بررسی پیش از ورود به حساب انجام می‌شود.',
+        'rate_limited'=>'تعداد درخواست‌ها زیاد است. چند دقیقه بعد دوباره بررسی کنید.',
         'blocked'=>'درگاه به درخواست این میزبان پاسخ ۴۰۳ داد. دسترسی خروجی میزبان و محدودیت‌های درگاه را بررسی کنید.',
         'network'=>'ارتباط امن با درگاه برقرار نشد. DNS، گواهی TLS و دسترسی خروجی وردپرس را بررسی کنید.',
         'unavailable'=>'درگاه در حال حاضر آمادهٔ پذیرش اتصال نیست. کمی بعد دوباره امتحان کنید.',
@@ -42,6 +52,10 @@ function v4_gateway_notice($code){
         'ready'=>'درگاه از این میزبان در دسترس است و فهرست ابزارها سازگار است. هنوز ورود به حساب و مجوز اجرای ابزارها بررسی نشده است.',
         default=>'پاسخ معتبر از درگاه دریافت نشد. وضعیت سرویس و مسیر HTTPS را بررسی کنید.'
     };
+    if($code!=='ready'&&is_string($detail['ray']??null)&&preg_match('/^[0-9a-f]{16,24}-[A-Z]{3}$/D',$detail['ray'])){
+        $note.=' شناسهٔ پیگیری '.$detail['ray'].' · '.gmdate('Y-m-d H:i').' UTC';
+    }
+    return $note;
 }
 function v4_current_policy($uid){
     $local=raw_option('fxv_v4_installation');
@@ -165,11 +179,11 @@ function v4_status_live($kid,$key){
         $tools[$name]=$mode==='direct_low_risk'&&$v['direct_until']<=time()?'review':$mode;
     }
     return ['profile'=>'public_v4','central'=>true,'review'=>true,'read'=>true,'management'=>false,'draft_direct'=>false,
-        'tools'=>(object)$tools,'fixvibe'=>'4.0.0-beta.1','expires'=>gmdate('c',$key['until'])]+$v;
+        'tools'=>(object)$tools,'fixvibe'=>'4.0.0-beta.2','expires'=>gmdate('c',$key['until'])]+$v;
 }
 function v4_read($name,$args,$kid,$key,$ctx){
     switch($name){
-        case 'site_info':return ['site'=>site_identity(),'url'=>home_url(),'title'=>wp_strip_all_tags(get_bloginfo('name')),'wordpress'=>get_bloginfo('version'),'fixvibe'=>'4.0.0-beta.1','profile'=>'public_v4'];
+        case 'site_info':return ['site'=>site_identity(),'url'=>home_url(),'title'=>wp_strip_all_tags(get_bloginfo('name')),'wordpress'=>get_bloginfo('version'),'fixvibe'=>'4.0.0-beta.2','profile'=>'public_v4'];
         case 'capabilities':return v4_status_live($kid,$key);
         case 'diagnose':return ['site'=>site_identity(),'https'=>is_ssl(),'permalinks'=>(bool)get_option('permalink_structure'),'multisite'=>is_multisite(),
             'recovery'=>v4_recovery_ready('package_update'),'wordpress'=>get_bloginfo('version'),'php'=>PHP_MAJOR_VERSION.'.'.PHP_MINOR_VERSION,'cron_disabled'=>defined('DISABLE_WP_CRON')&&DISABLE_WP_CRON];

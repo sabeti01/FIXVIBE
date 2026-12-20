@@ -1,0 +1,111 @@
+// Isolated WordPress fixture. Only the test process can issue operator
+// approval. The PHP application can call the five bounded proof stages.
+function recovery_test($ok,$label){
+    if(!$ok)throw new \RuntimeException('Failed '.$label);
+}
+function recovery_denied($call,$label){
+    try{$call();}catch(\Throwable $error){return;}
+    throw new \RuntimeException('Unexpected acceptance of '.$label);
+}
+add_filter('pre_http_request',function($prev,$args,$url){
+    if($prev!==false)return $prev;
+    if($url===CENTRAL_GATEWAY.'/api/grant/check'){
+        $body=json_decode($args['body'],true);
+        if($body['proof']!=='package-proof')return new \WP_Error('revoked');
+        unset($body['proof']);
+        return ['response'=>['code'=>200],'body'=>wp_json_encode(['valid'=>true]+$body),'headers'=>[]];
+    }
+    if($url!=='https://recovery.example.org/v4/recovery')return new \WP_Error('fixture_blocked');
+    recovery_test($args['method']==='POST'&&$args['sslverify']===true&&$args['redirection']===0
+        &&$args['reject_unsafe_urls']===true&&$args['limit_response_size']===4097,'restricted transport');
+    $request=json_decode($args['body'],true);
+    $authorization=$args['headers']['Authorization'];
+    $reply=json_decode(post_message_to_js(wp_json_encode(compact('request','authorization'))),true);
+    return ['response'=>['code'=>$reply['status']],'headers'=>['content-type'=>'application/json; charset=utf-8'],'body'=>wp_json_encode($reply['body'])];
+},10,3);
+function recovery_bad_responses(){
+    $binding=['site'=>site_identity(),'tool'=>'package_update'];
+    foreach(['status','type','nonce','binding','verified','healthy','expired','far_future','oversize','malformed','exception'] as $fault){
+        $intercept=static function($prev,$args,$url)use($fault){
+            $input=json_decode($args['body'],true);
+            $proof=['verified'=>true,'healthy'=>true,'nonce'=>$input['nonce'],'binding'=>v4_obj_hash($input['binding']),'expires'=>time()+30];
+            if($fault==='exception')throw new \RuntimeException('Do not return '.FIXVIBE_V4_RECOVERY_ORIGIN);
+            if(in_array($fault,['nonce','binding'],true))$proof[$fault]='mismatch';
+            if(in_array($fault,['verified','healthy'],true))$proof[$fault]=1;
+            if($fault==='expired')$proof['expires']=time()-1;
+            if($fault==='far_future')$proof['expires']=time()+3600;
+            if($fault==='oversize')$proof['noise']=str_repeat('x',4097);
+            return ['response'=>['code'=>$fault==='status'?302:200],
+                'headers'=>['content-type'=>$fault==='type'?'text/plain':'application/json'],
+                'body'=>$fault==='malformed'?'{':wp_json_encode($proof)];
+        };
+        add_filter('pre_http_request',$intercept,1,3);
+        $reason=null;
+        try{v4_bridge_post('available',$binding);}
+        catch(\Throwable $error){$reason=$error->getMessage();}
+        finally{remove_filter('pre_http_request',$intercept,1);}
+        recovery_test($reason==='recovery_unavailable','invalid reply '.$fault);
+    }
+}
+function recovery_preflight(){
+    recovery_bad_responses();
+    wp_set_current_user(0);
+    $probe=new \WP_REST_Request('GET','/fixvibe/v1/recovery-health');
+    $probe->set_query_params(['fxv_probe'=>'invalid']);
+    recovery_test(rest_do_request($probe)->get_status()===400,'reject arbitrary probe text');
+    $challenge=bin2hex(random_bytes(16));
+    $probe->set_query_params(['fxv_probe'=>$challenge]);
+    $answer=rest_do_request($probe);
+    recovery_test($answer->get_status()===200&&$answer->get_data()===['boot'=>'fixvibe-ready','challenge'=>$challenge]
+        &&str_contains($answer->get_headers()['Cache-Control'],'no-store'),'public probe returns only the challenge and fixed marker');
+    wp_set_current_user(1);
+    $slug='fx-demo/fx-demo.php';
+    $check=v4_preflight(['kind'=>'plugin','slug'=>$slug,'action'=>'update']);
+    recovery_test(v4_recovery_ready('package_update')&&!v4_recovery_ready('plugin_install')&&!v4_recovery_ready('plugin_activate'),'only package updates');
+    recovery_test(in_array('package_not_allowlisted',v4_preflight(['kind'=>'plugin','slug'=>'other/other.php','action'=>'update'])['issues'],true),'unlisted package');
+    $state=v4_package_state('plugin',$slug);
+    $state['value']['active']=true;
+    recovery_test(!v4_bridge_inactive($state),'inactive only');
+    $state['value']['active']=false;$state['dependents']=['other/other.php'];
+    recovery_test(!v4_bridge_inactive($state),'no dependents');
+    $state['dependents']=[];
+    $state['active'][]='fx-demo/additional.php';
+    recovery_test(!v4_bridge_inactive($state),'no shared directory');
+    $selected=['operation_status'=>'read','package_update'=>'review'];
+    v4_set_policy($selected);
+    recovery_denied(fn()=>v4_extra_plan('package_update',['kind'=>'plugin','slug'=>$slug,'sha256'=>$check['sha256']],wp_generate_uuid4()),'unapproved deployment');
+    return $check;
+}
+function recovery_apply($id,$hash){
+    $kid='abcdef0123456789';
+    $key=['name'=>'fixture','user'=>1,'until'=>time()+DAY_IN_SECONDS,'mode'=>'review','central'=>true,
+        'product'=>true,'hash'=>hash('sha256','example'),'profile'=>'public_v4','v4'=>v4_current_policy(1)];
+    update_option('fxv_keys',[$kid=>$key],false);
+    $ctx=['actor'=>hash('sha256','person'),'grant'=>wp_generate_uuid4(),'proof'=>'package-proof','direct'=>false];
+    $a=['kind'=>'plugin','slug'=>'fx-demo/fx-demo.php','sha256'=>$hash];
+    $preview=v4_submit('package_update',$a,$kid,$key,$id,$ctx,'dry_run');
+    recovery_test($preview['status']==='planned'&&$preview['risk']==='R3','dry run');
+    $commit_id=wp_generate_uuid4();
+    $proposal=v4_submit('package_update',$a,$kid,$key,$commit_id,$ctx,'commit',$preview['plan_id'],$preview['plan_hash']);
+    recovery_test($proposal['risk']==='R3'&&$proposal['status']==='awaiting_approval','separate review');
+    $op=$proposal['operation_id'];
+    add_filter('send_auth_cookies','__return_false');
+    add_action('set_logged_in_cookie',function($cookie){$_COOKIE[LOGGED_IN_COOKIE]=$cookie;});
+    $password=wp_generate_password(24,true);
+    wp_set_password($password,1);
+    $_COOKIE[LOGGED_IN_COOKIE]=wp_generate_auth_cookie(1,time()+600,'logged_in');
+    recovery_denied(fn()=>v4_decide($op,'approve',v4_review_nonce($op,'approve')),'missing local reauthentication');
+    recovery_test(get_plugins()[$a['slug']]['Version']==='1.0.0','no earlier effect');
+    echo "PASS approved snapshot, dry run and separate WordPress reauthentication gate\n";
+    v4_decide($op,'reauth',v4_review_nonce($op,'reauth'));
+    $_POST['redirect_to']=v4_review_url($op);
+    $user=wp_signon(['user_login'=>'owner','user_password'=>$password],true);
+    unset($_POST['redirect_to']);
+    recovery_test(!is_wp_error($user),'local login');
+    $out=v4_decide($op,'approve',v4_review_nonce($op,'approve'));
+    recovery_test($out['status']==='verified','decision '.$out['status']);
+    recovery_test($out['verification']['version']==='1.1.0'&&$out['verification']['active']===false&&$out['verification']['healthy']===true,'verified state');
+    recovery_test(!str_contains(wp_json_encode($out),FIXVIBE_V4_RECOVERY_KEY)&&!str_contains(wp_json_encode($out),FIXVIBE_V4_RECOVERY_ORIGIN),'redacted receipt');
+    recovery_test(v4_submit('package_update',$a,$kid,$key,$commit_id,$ctx,'commit',$preview['plan_id'],$preview['plan_hash'])===$out,'same receipt on replay');
+    echo "PASS verified package update with host-backed snapshot, fresh readback and replay protection\n";
+}

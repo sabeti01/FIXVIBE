@@ -11,7 +11,8 @@ function v4_panel(){
     $notice='';
     if(isset($_POST['fxv_gateway_test'])&&($_SERVER['REQUEST_METHOD']??'')==='POST'){
         check_admin_referer('fxv_v4_check','fxv_v4_test_nonce');
-        $notice=v4_gateway_notice(v4_gateway_check());
+        $result=v4_gateway_check($detail);
+        $notice=v4_gateway_notice($result,$detail);
     }
     if(isset($_POST['fxv_permissions'])&&($_SERVER['REQUEST_METHOD']??'')==='POST'){
         check_admin_referer('fxv_v4_policy','fxv_v4_nonce');
