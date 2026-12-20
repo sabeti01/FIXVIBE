@@ -3,12 +3,15 @@ import {metadata,resource,authorize,token,revoke,register} from './central-oauth
 import {mcp} from './central-tools.js'
 import {checkGrant} from './central-grant.js'
 import {version} from '../package.json'
+import {revision} from './v4-catalog.js'
 import shell from './connect.html'
 import regular from '../fixvibe/regular.woff2'
 import bold from '../fixvibe/bold.woff2'
 
 const github='https://github.com/sabeti01/FIXVIBE'
-const guide=github+'/blob/main/docs/README.fa.md'
+const preview=version.includes('-')
+const guide=github+(preview?'/blob/feature/public-v4/docs/V4.fa.md':'/blob/main/docs/README.fa.md')
+const download=preview?github+'/raw/refs/heads/feature/public-v4/preview/':github+'/releases/download/v'+version+'/'
 const consentInfo='<p>فقط از سایت‌هایی استفاده کنید که مجوز مدیریت آن‌ها را دارید. هیچ اطلاعات درمانی قابل شناسایی، دادهٔ پرداخت یا اطلاعات محرمانه وارد نکنید.</p>'
 const pages={
  '/privacy':['حریم خصوصی','<p>با تأیید شما، FIXVIBE برای ثبت اتصال، از شناسهٔ مختص این سرویس در ChatGPT استفاده می‌کند. نشانی ایمیل فقط برای نمایش حساب در همین صفحه استفاده می‌شود. درگاه به گذرواژهٔ شما دسترسی ندارد.</p><p>برای عبور از صفحهٔ ورود، مجوز یک‌بارمصرف وردپرس موقتاً در همین زبانه نگهداری می‌شود و حداکثر ده دقیقه اعتبار دارد. شناسهٔ حساب به شکل درهم‌سازی‌شده، نشانی سایت، کلید محدود وردپرس و مجوزهای اتصال در فضای خصوصی سرویس به‌صورت رمزگذاری‌شده نگهداری می‌شوند. اعتبار کلید وردپرس ۹۰ روز و مجوز دستیار حداکثر ۳۰ روز است. پایان اعتبار به‌تنهایی به معنای حذف فوری رکورد ذخیره‌شده نیست.</p><p>درگاه روی زیرساخت ChatGPT Sites کار می‌کند. درخواست‌های مجاز بین دستیار، درگاه و وردپرس شما منتقل می‌شوند. در نسخهٔ ۴، درگاه اثرانگشت درخواست و زمان ثبت را برای جلوگیری از تکرار، در فضای رمزگذاری‌شده نگه می‌دارد. متن مقاله و تغییر پیشنهادی در پایگاه دادهٔ درگاه ذخیره نمی‌شود. سرویس میزبان، ChatGPT و وردپرس سیاست‌های خود را برای نگهداری داده و گزارش‌ها دارند.</p><p>برای حذف داده‌های اتصال درگاه، در صفحهٔ اصلی وارد شوید، دسترسی دستیارها را لغو کنید و سایت را قطع کنید. لغو کلید را در وردپرس نیز بررسی کنید. تغییرات پیشین و سابقهٔ گفتگو به‌صورت جداگانه مدیریت می‌شوند.</p>'+consentInfo],
@@ -20,18 +23,18 @@ function dashboard(owner,env){
  if(!owner)return '<p>با حساب خودتان سایت‌های وردپرسی را به FIXVIBE متصل کنید. برای استفاده از درگاه مرکزی به سرور جدا یا اشتراک FIXVIBE نیاز ندارید.</p><p id="signin-note" role="status">اتصال وردپرس را از دکمهٔ «اتصال به ChatGPT» در پیشخوان آغاز کنید.</p><a class="action" target="_top" href="/signin-with-chatgpt?return_to=%2F" id="login">ورود با ChatGPT</a><p class="fine">ادامه با پذیرش <a href="/terms">شرایط استفاده</a> و <a href="/privacy">حریم خصوصی</a> است. استفاده در گفتگو به مجوز نصب اتصال در حساب شما بستگی دارد.</p>'
  return '<section id="pairing" hidden><h2>تأیید دامنه</h2><code id="domain"></code><strong id="profile"></strong><p>کلید اتصال ۹۰ روز اعتبار دارد. دسترسی با سطح انتخاب‌شده در وردپرس صادر می‌شود. اتصال قبلی همین نصب در این حساب جایگزین و مجوزهای قبلی لغو می‌شوند. در نسخهٔ ۴ می‌توانید هنگام اتصال به ChatGPT ابزارها را محدودتر کنید. تغییر نقش و بازگردانی نیازمند تأیید مستقل مدیرند. برای اجرای مستقیم عملیات کم‌خطر، مجوز جداگانه در پیشخوان و فرم اتصال لازم است.</p>'+consentInfo+
  '<button id="accept">تأیید اتصال سایت</button> <a class="minor" href="/">لغو</a></section><p id="status" role="status">در حال بررسی اتصال…</p><div id="sites"></div><button hidden class="minor" id="revoke">لغو مجوز دستیارها</button><section id="next" hidden><h2>استفاده در ChatGPT</h2>'+
- (listing?'<a class="action" href="'+esc(listing)+'">نصب در ChatGPT</a>':'<p>سایت به درگاه متصل است. برای استفاده در گفتگو، در حساب دارای امکان افزودن MCP، بخش Plugins و سپس Add custom MCP server را باز کنید. این نشانی را با OAuth اضافه کنید و به همین حساب مجوز دهید. اگر قبلاً متصل بوده‌اید، پس از افزودن سایت جدید مجوز را تمدید کنید.</p><code id="endpoint">'+audience+'</code><button class="minor" id="copy">کپی آدرس MCP</button> <a href="https://chatgpt.com/plugins" target="_blank" rel="noopener">باز کردن Plugins</a><p class="fine">اگر حساب شما گزینهٔ Add ZIP file دارد، می‌توانید <a href="'+github+'/releases/download/v'+version+'/FIXVIBE-ChatGPT-'+version+'.zip">بستهٔ مخصوص ChatGPT</a> را هم از بخش Plugins وارد کنید. مجوز اتصال جداگانه است. نصب از فهرست عمومی به تأیید OpenAI نیاز دارد.</p>')+
+ (listing?'<a class="action" href="'+esc(listing)+'">نصب در ChatGPT</a>':'<p>سایت به درگاه متصل است. برای استفاده در گفتگو، در حساب دارای امکان افزودن MCP، بخش Plugins و سپس Add custom MCP server را باز کنید. این نشانی را با OAuth اضافه کنید و به همین حساب مجوز دهید. اگر قبلاً متصل بوده‌اید، پس از افزودن سایت جدید مجوز را تمدید کنید.</p><code id="endpoint">'+audience+'</code><button class="minor" id="copy">کپی آدرس MCP</button> <a href="https://chatgpt.com/plugins" target="_blank" rel="noopener">باز کردن Plugins</a><p class="fine">اگر حساب شما گزینهٔ Add ZIP file دارد، می‌توانید <a href="'+download+'FIXVIBE-ChatGPT-'+version+'.zip">بستهٔ مخصوص ChatGPT</a> را هم از بخش Plugins وارد کنید. مجوز اتصال جداگانه است. نصب از فهرست عمومی به تأیید OpenAI نیاز دارد.</p>')+
  '<p>برای بررسی دسترسی از دستیار بخواهید نام و نشانی سایت متصل را با <bdi>site_info</bdi> گزارش کند.</p></section>'
 }
 async function handle(req,env){
  const url=new URL(req.url),p=url.pathname,get=req.method==='GET',post=req.method==='POST'
  if(url.origin!==origin)fail(400,'invalid_origin')
- if(get&&p==='/health')return json({service:'FIXVIBE Connect',version,ready:Boolean(env.BUCKET&&env.FXV_SECRET),mcp:audience,profiles:['legacy','public_v4']})
+ if(get&&p==='/health')return json({service:'FIXVIBE Connect',version,ready:Boolean(env.BUCKET&&env.FXV_SECRET),mcp:audience,profiles:['legacy','public_v4'],revision})
  if(post&&p==='/api/grant/check')return checkGrant(req,env)
  if(get&&['/.well-known/oauth-protected-resource','/.well-known/oauth-protected-resource/api/mcp'].includes(p))return json(resource)
  if(get&&p==='/.well-known/oauth-authorization-server')return json(metadata)
  if(get&&p==='/.well-known/openai-apps-challenge'&&env.FXV_DOMAIN_CHALLENGE)return new Response(env.FXV_DOMAIN_CHALLENGE,{headers:{'Content-Type':'text/plain','Cache-Control':'no-store'}})
- if(get&&p==='/plugin.zip')return Response.redirect(github+'/releases/download/v'+version+'/FIXVIBE-'+version+'.zip',302)
+ if(get&&p==='/plugin.zip')return Response.redirect(download+'FIXVIBE-'+version+'.zip',302)
  if(get&&p==='/favicon.ico')return new Response(null,{status:204})
  if(get&&p==='/robots.txt')return new Response('User-agent: *\nDisallow: /oauth/\nDisallow: /setup\n')
  const owner=await principal(req)

@@ -19,7 +19,12 @@ def rid():return str(uuid.uuid4())
 
 class HostTest(unittest.TestCase):
     def setUp(self):
-        temp=tempfile.TemporaryDirectory()
+        # A Windows app-container TEMP plus account hash, operation UUID
+        # and a nested theme can exceed MAX_PATH. Keep the fixture in TEMP.
+        root=str(Path(tempfile.gettempdir()).resolve())
+        if os.name=="nt" and not root.startswith("\\\\"):
+            root="\\\\?\\"+root
+        temp=tempfile.TemporaryDirectory(dir=root)
         self.addCleanup(temp.cleanup)
         self.base=Path(temp.name).resolve()
         self.root=self.base/"site"
@@ -133,6 +138,69 @@ class HostTest(unittest.TestCase):
         with zipfile.ZipFile(invalid,"w") as z:z.writestr("demo/demo.php","<?php /* Plugin Name: demo */")
         actions.unpack(invalid,self.base/"tested",{"entry":"demo.php"},Path("demo"))
         self.assertTrue((self.base/"tested/demo.php").is_file())
+
+    def theme_fixture(self):
+        theme=self.root/"wp-content/themes/demo"
+        theme.mkdir(parents=True)
+        (theme/"style.css").write_bytes(b"/* Theme Name: Demo */")
+        (theme/"templates").mkdir()
+        (theme/"templates/index.html").write_bytes(b"before")
+        self.site["targets"]["skin"]={"kind":"theme","path":"wp-content/themes/demo"}
+        self.write()
+        source=actions.version(theme)
+        proposal=self.call("snapshot",target="skin",version=source)
+        self.assertEqual(proposal["status"],"pending_approval")
+        receipt=self.approve(proposal)
+        self.assertEqual(receipt["status"],"completed",receipt)
+        snapshot=receipt["data"]["snapshot"]
+        (theme/"templates/index.html").write_bytes(b"changed")
+        return theme,source,snapshot
+
+    def test_theme_restore_requires_operator_and_preserves_siblings(self):
+        theme,source,snapshot=self.theme_fixture()
+        sibling=theme.parent/"sibling.txt"
+        sibling.write_bytes(b"preserve")
+        before=actions.version(theme)
+        with self.assertRaisesRegex(Refused,"theme_recovery_only"):
+            self.call("deploy",target="skin",artifact="other",version=before)
+        proposal=self.call("restore",target="skin",version=before,snapshot=snapshot)
+        self.assertEqual(proposal["status"],"pending_approval")
+        self.assertEqual(actions.version(theme),before)
+        with patch("providers.fetch",return_value=b"ready"):
+            result=self.approve(proposal)
+        self.assertEqual(result["status"],"completed")
+        self.assertEqual(result["data"]["version"],source)
+        self.assertEqual(actions.version(theme),source)
+        self.assertEqual(sibling.read_bytes(),b"preserve")
+        self.assertEqual(self.approve(proposal),result)
+
+    def test_theme_restore_blocks_corrupt_staging_and_keeps_later_edits(self):
+        theme,source,snapshot=self.theme_fixture()
+        before=actions.version(theme)
+        pending=self.call("restore",target="skin",version=before,snapshot=snapshot)
+        original=actions.copy
+        def faulty_copy(src,dest):
+            original(src,dest)
+            if dest.name=="stage":(dest/"style.css").write_bytes(b"corrupt")
+        with patch("actions.copy",side_effect=faulty_copy):
+            self.assertEqual(self.approve(pending)["error"],"snapshot_mismatch")
+        self.assertEqual(actions.version(theme),before)
+        pending=self.call("rollback",target="skin",version=before,snapshot=snapshot)
+        (theme/"editor.txt").write_bytes(b"new")
+        self.assertEqual(self.approve(pending)["error"],"version_conflict")
+        self.assertEqual((theme/"editor.txt").read_bytes(),b"new")
+
+    def test_theme_recovery_health_failure_reverts_exact_tree(self):
+        theme,source,snapshot=self.theme_fixture()
+        before=actions.version(theme)
+        pending=self.call("restore",target="skin",version=before,snapshot=snapshot)
+        with patch("providers.fetch",side_effect=lambda *a,**kw:b"ready" if actions.version(theme)==before else b"offline"):
+            self.assertEqual(self.approve(pending)["error"],"rolled_back")
+        self.assertEqual(actions.version(theme),before)
+        self.site["targets"]["skin"]["path"]="wp-content/themes/demo/templates"
+        self.write()
+        with self.assertRaisesRegex(Refused,"bad_theme"):
+            self.call("snapshot",target="skin",version=before)
 
     def test_providers(self):
         cfg={"origin":"https://provider.test","user":"demo","token_env":"FXV_TEST_BEARER"}

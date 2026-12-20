@@ -1,0 +1,124 @@
+import test,{after,before} from 'node:test'
+import assert from 'node:assert/strict'
+import {randomUUID,randomBytes} from 'node:crypto'
+import {readFileSync} from 'node:fs'
+import {Miniflare} from 'miniflare'
+import {account,origin,principal,seal,now} from '../src/central-store.js'
+import {registry,revision} from '../src/v4-catalog.js'
+import {unpack,id} from '../src/core.js'
+
+const owner={'oai-authenticated-user-id':'mixed-owner'}
+const secret=randomBytes(32).toString('base64')
+const permissions=Object.fromEntries(Object.entries(registry).filter(([,row])=>!row.disabled_reason)
+ .map(([k,row])=>[k,row.min_risk==='R0'?'read':'review']))
+const site=path=>'shared.example.org/'+path
+function paired(path,legacy=false){
+ const url='https://'+site(path)+'/wp-json/fixvibe/v1/mcp'
+ const c={url,key:randomUUID(),link:randomUUID(),expires:new Date(Date.now()+3600000).toISOString()}
+ return legacy?{...c,profile:'seo',allowed:['seo_read','seo_edit','link_edit','redirect_save']}:
+   {...c,profile:'public_v4',v4:{revision,installation_id:randomUUID(),rest_url:url,epoch:1,direct_until:0,tools:{...permissions}}}
+}
+const old=paired('legacy',true),a=paired('a'),b=paired('b')
+const polls=[],env={FXV_SECRET:secret}
+const mf=new Miniflare({modules:true,compatibilityDate:'2026-06-01',script:readFileSync('dist/central/index.js','utf8'),
+  bindings:{FXV_SECRET:secret,FXV_PUBLIC_V4_WRITES:'1',FXV_V4_PILOT:a.v4.installation_id},r2Buckets:['BUCKET'],
+  async outboundService(req){
+   const {params:p}=await req.json()
+   const c=[old,a,b].find(s=>s.url===req.url)
+   assert.ok(c&&req.headers.get('authorization')==='Bearer '+c.key)
+   assert.equal(p.site_id,id(c))
+   polls.push([p.name,p.site_id])
+   const site=id(c)
+   const result=value=>Response.json({result:{content:[{type:'text',text:JSON.stringify(value)}]}})
+   if(['connector_status','capabilities'].includes(p.name))return result({site,central:true,profile:c.profile,...c.v4})
+   if(p.name==='seo_read')return result({site,mode:p.v4?'v4':'legacy'})
+   if(p.name==='recent_activity')return result({items:[{action:'operation_rollback',source_action:'member_role'},
+     {action:'operation_rollback',source_action:'draft_create'},{action:'operation_rollback'},{action:'draft_create'}],next:null})
+   throw Error('Unexpected upstream tool')
+ }})
+let sub,bearer,grant
+before(async()=>{
+ env.BUCKET=await mf.getR2Bucket('BUCKET')
+ sub=await principal(new Request(origin,{headers:owner}))
+ const {state,save}=await account(env,sub)
+ state.sites=[old,a,b]
+ grant={id:randomUUID(),cid:randomUUID(),refresh:randomUUID(),until:now()+1200,scope:'wordpress',
+   links:state.sites.map(s=>s.link),permissions:{[a.link]:{...permissions},[b.link]:{site_info:'read',capabilities:'read',operation_status:'read',draft_create:'review'}}}
+ delete grant.permissions[a.link].member_role
+ state.grants=[grant]
+ await save()
+ const access=await seal(env,'access',{sub,gid:grant.id,cid:grant.cid,scope:grant.scope},now()+900)
+ bearer={Authorization:'Bearer '+access}
+})
+after(()=>mf.dispose())
+const rpc=(method,params={},headers=bearer,path='/api/mcp')=>mf.dispatchFetch(origin+path,{
+ method:'POST',headers:{'Content-Type':'application/json',...headers},body:JSON.stringify({jsonrpc:'2.0',id:1,method,params})})
+const invoke=async(name,args={},...rest)=>(await (await rpc('tools/call',{name,arguments:args},...rest)).json()).result
+
+test('Mixed accounts preserve a single descriptor per tool, installation restrictions and cursor binding',async()=>{
+ const tools=[]
+ let cursor,first
+ do{
+   const r=await rpc('tools/list',cursor?{cursor}:{})
+   const page=await r.text()
+   assert.ok(Buffer.byteLength(page)<24576)
+   const {result}=JSON.parse(page)
+   tools.push(...result.tools);cursor=result.nextCursor
+   first??=cursor
+ }while(cursor)
+ assert.ok(first)
+ assert.equal(new Set(tools.map(t=>t.name)).size,tools.length)
+ const input=name=>tools.find(t=>t.name===name).inputSchema
+ const read=input('seo_read')
+ assert.deepEqual(read.properties.site.enum,[id(old),id(a)])
+ assert.ok(read.properties.result_hash)
+ assert.deepEqual(input('draft_create').properties.site.enum,[id(a)])
+ assert.deepEqual(input('change_content').properties.site.enum,[id(old)])
+ assert.equal(unpack(await invoke('seo_read',{site:id(old),id:5})).mode,'legacy')
+ assert.equal(unpack(await invoke('seo_read',{site:id(a),id:5})).mode,'v4')
+ const before=polls.length
+ assert.ok((await invoke('seo_read',{site:id(b),id:5})).isError)
+ assert.ok((await invoke('seo_read',{site:id(a),id:5,result_offset:0})).isError)
+ assert.equal(polls.length,before)
+ // Another site still grants site_info. The union of names stays unchanged.
+ delete b.v4.tools.site_info
+ try{
+   const changed=await (await rpc('tools/list',{cursor:first})).json()
+   assert.equal(changed.error.code,-32602)
+ }finally{b.v4.tools.site_info='read'}
+})
+test('Gate-aware diagnostics and recovery metadata never reintroduce a removed permission',async()=>{
+ const status=unpack(await invoke('connection_status'))
+ assert.equal(status.sites[2].mode,'read')
+ assert.equal(status.sites[2].writes_enabled,false)
+ const reason=async(site,query)=>unpack(await invoke('capabilities',{site,query})).reason
+ assert.equal(await reason(id(b),'draft_create'),'writes_disabled')
+ assert.equal(await reason(id(a),'member_role'),'not_in_pairing_or_oauth_grant')
+ const rows=unpack(await invoke('recent_activity',{site:id(a)})).items
+ assert.deepEqual(rows,[{action:'operation_rollback'},{action:'draft_create'}])
+})
+test('Native v4 guidance does not expose a hostname or delegate the OAuth grant',async()=>{
+ const mixed=unpack(await invoke('connection_status',{},owner,'/mcp'))
+ assert.deepEqual(mixed.sites.map(c=>c.site),[id(old)])
+ assert.equal(mixed.public_v4.endpoint,origin+'/api/mcp')
+ assert.ok((await invoke('site_info',{site:id(a)},owner,'/mcp')).isError)
+ const {state,save}=await account(env,sub)
+ state.sites=state.sites.filter(c=>c.v4)
+ await save()
+ const native=await (await rpc('tools/list',{},owner,'/mcp')).json()
+ assert.deepEqual(native.result.tools.map(t=>t.name),['connection_status'])
+ const guidance=unpack(await invoke('connection_status',{},owner,'/mcp'))
+ assert.equal(guidance.public_v4.oauth_required,true)
+ assert.equal(guidance.sites.length,0)
+ assert.ok(!JSON.stringify(guidance).includes('shared.example.org'))
+})
+test('Revoked bearer discovery triggers OAuth, anonymous discovery still bootstraps',async()=>{
+ const {state,save}=await account(env,sub)
+ state.grants=[]
+ await save()
+ const response=await rpc('tools/list')
+ assert.equal(response.status,401)
+ assert.match(response.headers.get('www-authenticate'),/oauth-protected-resource/)
+ const anonymous=await (await rpc('tools/list',{},{})).json()
+ assert.equal(anonymous.result.tools.length,5)
+})

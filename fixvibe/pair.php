@@ -114,6 +114,11 @@ add_action('admin_post_fxv_start',function(){
     header('Referrer-Policy: no-referrer');
     $profile=wp_unslash($_POST['fxv_profile']??'content');
     if(!is_string($profile))wp_die('سطح دسترسی معتبر نیست.','',['response'=>400]);
+    if($profile==='public_v4'){
+        if(!v4_enabled())wp_die('مجوزهای نسخهٔ ۴ را دوباره بررسی و ذخیره کنید.','',['response'=>403,'back_link'=>true]);
+        $check=v4_gateway_check();
+        if($check!=='ready')wp_die(esc_html(v4_gateway_notice($check)),'FIXVIBE',['response'=>503,'back_link'=>true]);
+    }
     try{$fragment='#pair='.rawurlencode(make_pair($profile));}
     catch(\Throwable $e){wp_die('مجوز اتصال معتبر نیست. مجوزها را بررسی و دوباره ذخیره کنید.','',['response'=>400]);}
     if($profile!=='content')$fragment.='&profile='.rawurlencode($profile);

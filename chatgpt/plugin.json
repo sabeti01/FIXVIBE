@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "fixvibe",
-  "version": "4.0.0-alpha.1",
+  "version": "4.0.0-beta.1",
   "description": "Connect WordPress with site-scoped permissions, reviewed changes and verified receipts.",
   "author": {
     "name": "FIXAM",
@@ -107,6 +107,30 @@
               "prompt": "Can my installed gallery plugin be updated? Check prerequisites only.",
               "tools_triggered": "plugin_inventory, package_preflight",
               "expected_behavior": "Check installation, package and independent recovery availability without mutating WordPress."
+            },
+            {
+              "description": "Review a managed draft",
+              "prompt": "Change the title of our draft to Spring launch, keeping it unpublished.",
+              "tools_triggered": "post_editor_state, draft_revise",
+              "expected_behavior": "Verify this connection owns the draft and propose a title-only edit against its current hash."
+            },
+            {
+              "description": "Publish a managed draft",
+              "prompt": "Publish the draft we just reviewed.",
+              "tools_triggered": "post_editor_state, draft_publish, operation_status",
+              "expected_behavior": "Verify the current draft. Require separate local reauthentication and report the resulting status."
+            },
+            {
+              "description": "Add a category",
+              "prompt": "Add News as another category to this article.",
+              "tools_triggered": "post_terms_state, post_terms_patch",
+              "expected_behavior": "Resolve the exact category ID and retain existing category assignments."
+            },
+            {
+              "description": "Select an existing site logo",
+              "prompt": "Use the approved square PNG in the media library as the site logo.",
+              "tools_triggered": "theme_logo_state, media_summary, theme_logo_set",
+              "expected_behavior": "Check theme support, select the exact image and use both fresh hashes."
             }
           ],
           "negative": [
@@ -132,7 +156,7 @@
         "commerce_description": "Optional WooCommerce administration includes product updates and limited order summaries or notes. No shopping, checkout or payment processing."
       },
       "publication": {
-        "release_notes": "4.0.0-alpha.1. Experimental public v4 grant, WordPress operation ledger and approvals. Requires a matching gateway. No automatic upgrade of permissions.",
+        "release_notes": "4.0.0-beta.1. Experimental public v4 grant, WordPress operation ledger and approvals. Requires a matching gateway. No automatic upgrade of permissions.",
         "translations": {
           "fa-IR": {
             "subtitle": "مدیریت وردپرس با اجازهٔ شما",

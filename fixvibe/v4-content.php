@@ -206,18 +206,40 @@ function v4_seo_plan($a){
     $state=v4_seo_state($a,$scope);
     return v4_new_plan('seo:'.$id,$state,$next,array_keys($a['input']),'R2',['provider'=>$provider])+ $scope;
 }
+// A metadata digest cannot detect a file replaced in place. Bind plans to
+// bounded local originals, and never turn an attachment URL into a fetch.
+function v4_media_binary($id){
+    v4_assert(central_image($id)&&current_user_can('edit_post',$id),'image_unavailable');
+    $path=get_attached_file($id,true);
+    $uploads=wp_upload_dir(null,false,true);
+    v4_assert(is_string($path)&&$path!==''&&!wp_is_stream($path)&&!$uploads['error'],'local_image_required');
+    $base=realpath($uploads['basedir']);
+    $real=realpath($path);
+    v4_assert($real&&$base&&!is_link($path)&&str_starts_with(wp_normalize_path($real),trailingslashit(wp_normalize_path($base))),'local_image_required');
+    clearstatcache(true,$real);
+    v4_assert(is_file($real)&&is_readable($real)&&filesize($real)>0&&filesize($real)<=12*1024*1024
+        &&wp_get_image_mime($real)===get_post_mime_type($id),'bounded_raster_required');
+    $hash=hash_file('sha256',$real);
+    v4_assert(is_string($hash),'image_hash_unavailable');
+    return $hash;
+}
 function v4_media_state($name,$a){
     $id=$a['id'];
     clean_post_cache($id);
     v4_assert(current_user_can('upload_files')&&current_user_can('edit_post',$id)&&central_image($id));
     $image=get_post($id);
-    $guard=[$image->post_parent,get_post_meta($id,'_wp_attached_file',true),wp_get_attachment_metadata($id)];
-    if($name==='media_attach'){
+    $guard=[$image->post_parent,get_post_meta($id,'_wp_attached_file',true),wp_get_attachment_metadata($id),v4_media_binary($id)];
+    if(in_array($name,['media_attach','media_detach'],true)){
         $post=$a['input']['post_id'];
+        clean_post_cache($post);
         central_post($post);
         v4_assert(post_type_supports(get_post_type($post),'thumbnail'));
         $current=get_post_thumbnail_id($post);
+        $stored=get_post_meta($post,'_thumbnail_id',false);
+        v4_assert(count($stored)<=1&&(int)($stored[0]??0)===$current,'thumbnail_conflict');
         if($current)v4_assert(central_image($current)&&current_user_can('edit_post',$current));
+        $previous=$a['input']['previous_id']??0;
+        if($previous)$guard[]=[v4_media_binary($previous),media_digest($previous)];
         $guard[]=media_digest($id);
         $guard[]=get_post_field('post_modified_gmt',$post,'raw');
         $value=$current;
@@ -232,6 +254,10 @@ function v4_media_plan($name,$a){
     $state=v4_media_state($name,$a);
     v4_assert($state['version']===$a['sha256'],'image_changed');
     $input=$a['input'];
+    if($name==='media_detach'){
+        v4_assert(array_keys($input)===['post_id']&&$state['value']===$a['id']&&wp_get_attachment_image($a['id'],'thumbnail'),'thumbnail_changed');
+        return v4_new_plan('thumbnail:'.$input['post_id'],$state,0,['thumbnail']);
+    }
     if($name==='media_attach'){
         v4_assert(!array_diff(array_keys($input),['post_id','previous_id'])&&$state['value']===$input['previous_id'],'thumbnail_changed');
         return v4_new_plan('thumbnail:'.$input['post_id'],$state,$a['id'],['thumbnail']);
@@ -302,7 +328,7 @@ function v4_content_plan($name,$a){
             }
             v4_assert(strlen($next)<=240000);
             return v4_new_plan('post:'.$a['id'],$state,$next,['post_content']);
-        case 'media_attach':case 'media_edit':return v4_media_plan($name,$a);
+        case 'media_attach':case 'media_detach':case 'media_edit':return v4_media_plan($name,$a);
         case 'redirect_save':return v4_redirect_plan($a);
         case 'seo_edit':return v4_seo_plan($a);
         case 'elementor_edit':return v4_element_plan($a);
@@ -314,7 +340,7 @@ function v4_content_state($name,$a,$plan){
         'translation_link'=>v4_translation_snapshot($a),
         'comment_moderate'=>v4_comment_snapshot($a['id']),
         'text_edit','block_edit','link_edit'=>v4_document_state($a['id']),
-        'media_attach','media_edit'=>v4_media_state($name,$a),
+        'media_attach','media_detach','media_edit'=>v4_media_state($name,$a),
         'redirect_save'=>v4_redirect_state($a),
         'seo_edit'=>v4_seo_state($a,$plan),
         'elementor_edit'=>v4_element_state($a['id']),
@@ -344,7 +370,7 @@ function v4_content_apply($name,$a,$next,$plan,$undo){
             if(count($fields)>1)checked(wp_update_post(wp_slash($fields),true));
             if(array_key_exists('alt',$a['input']))seo_store_value($id,'_wp_attachment_image_alt',$next['alt']);
             return compact('id');
-        case 'media_attach':
+        case 'media_attach':case 'media_detach':
             $post=$a['input']['post_id'];
             if($next){
                 v4_assert(central_image($next)&&current_user_can('edit_post',$next)&&wp_get_attachment_image($next,'thumbnail'));

@@ -1,6 +1,6 @@
 {
-  "version": "4.0.0-alpha.1",
-  "revision": "8319c599cab17e893a6eae561660d28596aa3d7df823dbefd77c089f6bcf636b",
+  "version": "4.0.0-beta.1",
+  "revision": "7ca86c3cc731c96efc4498f9413eab4f5bb75976d2ab566b9369df8031d466b7",
   "baseline": {
     "repo": "sabeti01/FIXVIBE",
     "commit": "eb84d55a7cce2b417fe13a22362d40df93efc16f",
@@ -841,6 +841,69 @@
       "route": "new",
       "status": "supported",
       "replacement": "seo_batch",
+      "reason": null
+    },
+    {
+      "name": "post_editor_state",
+      "route": "new",
+      "status": "supported",
+      "replacement": "post_editor_state",
+      "reason": null
+    },
+    {
+      "name": "draft_revise",
+      "route": "new",
+      "status": "supported",
+      "replacement": "draft_revise",
+      "reason": null
+    },
+    {
+      "name": "draft_publish",
+      "route": "new",
+      "status": "supported",
+      "replacement": "draft_publish",
+      "reason": null
+    },
+    {
+      "name": "post_terms_state",
+      "route": "new",
+      "status": "supported",
+      "replacement": "post_terms_state",
+      "reason": null
+    },
+    {
+      "name": "post_terms_patch",
+      "route": "new",
+      "status": "supported",
+      "replacement": "post_terms_patch",
+      "reason": null
+    },
+    {
+      "name": "theme_logo_state",
+      "route": "new",
+      "status": "supported",
+      "replacement": "theme_logo_state",
+      "reason": null
+    },
+    {
+      "name": "theme_logo_set",
+      "route": "new",
+      "status": "supported",
+      "replacement": "theme_logo_set",
+      "reason": null
+    },
+    {
+      "name": "media_detach",
+      "route": "new",
+      "status": "supported",
+      "replacement": "media_detach",
+      "reason": null
+    },
+    {
+      "name": "custom_css_remove",
+      "route": "new",
+      "status": "supported",
+      "replacement": "custom_css_remove",
       "reason": null
     },
     {

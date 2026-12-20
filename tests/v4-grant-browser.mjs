@@ -89,11 +89,17 @@ async function run(browser){
      if(width>400){
        await input('read_0').uncheck()
        await page.locator('button[data-select="none"]').click()
+       const search=page.locator('.tool-search')
+       await search.fill('draft_create')
+       assert.ok(await checkbox.isVisible()&&!await status.isVisible())
        await checkbox.check()
+       assert.ok(await page.locator('.tool-warning').isVisible())
        await direct.check()
        await page.locator('button[value="allow"]').click()
        await page.locator('#choice-error').waitFor()
        await status.check()
+       assert.equal(await search.inputValue(),'')
+       assert.ok(!await page.locator('.tool-warning').isVisible())
        await input('tool_0_site_info').check()
      }
      await page.locator('button[value="allow"]').click()

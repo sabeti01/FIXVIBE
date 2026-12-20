@@ -87,7 +87,9 @@ function pairingV4(p,live,url,others){
     !Object.entries(tools).every(([k,v])=>validMode(k,v))||
     !Number.isSafeInteger(direct_until)||direct_until<0||direct_until>8640000000000)fail(403,'invalid_scope')
  if(others.some(other=>other.v4?.installation_id===installation_id&&other.url!==url))fail(409,'installation_conflict')
- return {installation_id,epoch,rest_url,tools:dependentScopes(tools),direct_until,revision}
+ const permitted=dependentScopes(tools)
+ if(!Object.keys(permitted).length||live.site.length>512)fail(403,'invalid_scope')
+ return {installation_id,epoch,rest_url,tools:permitted,direct_until,revision}
 }
 export function visible(sites,grants=[]){
  return {connected:sites.length>0,sites:sites.map(c=>{
@@ -224,6 +226,7 @@ export async function setup(req,env,sub){
    if(profile==='public_v4'){
      c.v4=pairingV4(p,live,mcp,state.sites)
    }else{
+     if(Array.isArray(live.allowed_tools)&&live.allowed_tools.length>512)fail(403,'invalid_scope')
      c.allowed=Array.isArray(live.allowed_tools)?[...new Set(live.allowed_tools.filter(k=>typeof k==='string'&&/^[a-z_]{1,48}$/.test(k)))]:[]
    }
    c.version=String(live.fixvibe||'').slice(0,30)

@@ -58,7 +58,7 @@ async function run(code,tag){
 }
 try{
  const init=start+"define('WP_INSTALLING',true);"+wp+"wp_install('FIXVIBE Demo','owner','a@example.org',false,'',wp_generate_password(24,true));wp_installing(false);wp_set_current_user(1); echo get_bloginfo('version');"
- if(!slug)await run(init+testScript,'PASS actions')
+ if(!slug)await run(init+testScript,'PASS editorial actions')
  else{
   const file=slug==='wordpress-seo'?'wordpress-seo/wp-seo.php':slug==='seo-by-rank-math'?'seo-by-rank-math/rank-math.php':slug+'/'+slug+'.php'
   const helpers=testScript.slice(testScript.indexOf('function ensure_v4('),testScript.indexOf('$draft='))

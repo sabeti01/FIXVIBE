@@ -112,6 +112,12 @@ async function run(browser,cookie,width){
    await policy.waitFor()
    assert.equal(await profile.inputValue(),'read')
    assert.equal(await profile.locator('[value=public_v4]').count(),0)
+   const checked=page.waitForNavigation({waitUntil:'load'})
+   await policy.locator('button[name=fxv_gateway_test]').click()
+   await checked
+   assert.match(await policy.locator('[role=status]').innerText(),/درگاه/)
+   assert.deepEqual(await state(),{epoch:0,tools:{},ttl:0},'preflight cannot save policy')
+   assert.equal(await profile.locator('[value=public_v4]').count(),0)
    assert.equal(await rows.count(),Object.keys(registry).length)
    const values=()=>rows.evaluateAll(elements=>Object.fromEntries(elements.map(row=>{
      const select=row.querySelector('select')

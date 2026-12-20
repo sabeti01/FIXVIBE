@@ -155,6 +155,7 @@ class Runner:
             if "target" in p:
                 require(asset_version(site,p)==p["version"],"version_conflict")
                 if op=="deploy":
+                    require(site["targets"][p["target"]]["kind"]!="theme","theme_recovery_only")
                     item=site.get("artifacts",{}).get(p["artifact"])
                     require(item and item["target"]==p["target"],"unknown_artifact")
             if op.startswith("db_"):require("db" in site,"db_disabled")

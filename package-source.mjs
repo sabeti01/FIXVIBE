@@ -51,12 +51,13 @@ pack('source',source)
 pack('central',{
  'dist/central/index.js':clean('dist/central/index.js'),
  'dist/manifest.json':clean('dist/manifest.json'),
- 'docs/V4.fa.md':clean('docs/V4.fa.md'),
+ 'docs/V4.fa.md':gatewayGuide('docs/V4.fa.md'),
  'LICENSE':clean('LICENSE')
 })
 // The standalone gateway does not ship every linked source file.
 function gatewayGuide(file){
- const base='https://github.com/sabeti01/FIXVIBE/blob/v'+ver+'/'+file
+ const ref=ver.includes('-')?'feature/public-v4':'v'+ver
+ const base='https://github.com/sabeti01/FIXVIBE/blob/'+ref+'/'+file
  return Buffer.from(clean(file).toString('utf8').replace(/\]\((?!https?:|#)([^)]+)\)/g,(_,p)=>']('+new URL(p,base).href+')'))
 }
 pack('gateway',{

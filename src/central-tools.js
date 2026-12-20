@@ -1,7 +1,7 @@
 import {wp,id,msg,unpack,hash} from './core.js'
 import {extended,eligible,diagnostic} from './central-catalog.js'
-import {visible,throttle,body,json} from './central-store.js'
-import {nativeContext} from './central-grant.js'
+import {visible,throttle,body,json,audience} from './central-store.js'
+import {nativeContext,writesEnabled} from './central-grant.js'
 import {discovery,publicCall} from './v4-public.js'
 import {isFleet,fleetCall} from './v4-fleet.js'
 import {authorized,challenge} from './central-oauth.js'
@@ -32,12 +32,27 @@ function valid(x,s){
  if(s.type==='integer')return Number.isSafeInteger(x)&&x>=(s.minimum??1)&&x<=(s.maximum??Number.MAX_SAFE_INTEGER)
  return typeof x==='string'&&(!s.pattern||new RegExp(s.pattern).test(x))&&(s.format!=='uuid'||/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(x))
 }
-async function call(ctx,spec,a){
+function connections(env,ctx){
+ const result=visible(ctx.sites)
+ for(const [index,c] of ctx.sites.entries()){
+   if(!c.v4)continue
+   const entry=result.sites[index]
+   entry.writes_enabled=writesEnabled(env,c.v4.installation_id)
+   if(!entry.writes_enabled){
+     entry.mode='read'
+     entry.permitted_count=Object.values(c.v4.tools).filter(v=>v==='read').length
+   }
+ }
+ if(ctx.oauth_required)result.public_v4={oauth_required:true,endpoint:audience,
+   guidance:'Use the OAuth endpoint and select the installation and its tools. This native connection cannot use public v4 grants.'}
+ return msg(result)
+}
+async function call(env,ctx,spec,a){
  const {name}=spec
  if(!valid(a,spec.inputSchema))return invalid()
- if(name==='connection_status')return msg(visible(ctx.sites))
+ if(name==='connection_status')return connections(env,ctx)
  const c=ctx.sites.find(s=>id(s)===a.site)
- if(!c)return msg({error:'Unknown, expired or unapproved site.'},true)
+ if(!c)return msg(ctx.oauth_required?{error:'Unknown site or OAuth required for public v4.',endpoint:audience}:{error:'Unknown, expired or unapproved site.'},true)
  throttle('wp/'+ctx.sub,90)
  const extra=extended.includes(spec)
  if((extra||name==='change_content')&&!eligible(c,name))return msg({error:'This tool is unavailable under this site profile or grant. Check capabilities and WordPress permissions.'},true)
@@ -112,12 +127,15 @@ export async function mcp(req,env,owner,external){
  if(q.method?.startsWith?.('notifications/'))return new Response(null,{status:202})
  if(!['tools/call','tools/list'].includes(q.method))return json({...base,error:{code:-32601,message:'Method not found'}})
  const ctx=external?await authorized(req,env):await nativeContext(env,owner)
- if(q.method==='tools/list'){
+ // Only truly anonymous discovery receives the five public bootstrap tools.
+ // A stale bearer must trigger reauthentication, not an anonymous downgrade.
+ if(q.method==='tools/list'&&(ctx||!external||!req.headers.has('Authorization'))){
    const legacy=ctx?.sites.filter(c=>!c.v4)||[]
-   const available=legacy.length?[...tools.filter(t=>t.annotations.readOnlyHint||legacy.some(c=>eligible(c,t.name))),...extended.filter(t=>legacy.some(c=>eligible(c,t.name)))]:ctx?.sites.length?[tools[0]]:tools
+   const legacyAllows=(c,t)=>tools.includes(t)&&t.annotations.readOnlyHint||eligible(c,t.name)
+   const available=legacy.length?[...tools,...extended].filter(t=>legacy.some(c=>legacyAllows(c,t))):ctx?.sites.length||ctx?.oauth_required?[tools[0]]:tools
    if(ctx?.sites.some(c=>c.v4)){
      throttle('list/'+ctx.sub,30)
-     const page=await discovery(env,ctx,available,q.params?.cursor)
+     const page=await discovery(env,ctx,available,q.params?.cursor,legacyAllows)
      return page?rpc(page):json({...base,error:{code:-32602,message:'Invalid or expired cursor'}})
    }
    if(q.params?.cursor!==undefined)return json({...base,error:{code:-32602,message:'Invalid cursor'}})
@@ -134,5 +152,5 @@ export async function mcp(req,env,owner,external){
  const dest=ctx.sites.find(c=>id(c)===args.site)
  if(dest?.v4)return rpc(await publicCall(env,ctx,dest,q.params?.name,args))
  const spec=[...tools,...extended].find(t=>t.name===q.params?.name)
- return rpc(spec?await call(ctx,spec,q.params.arguments??{}):invalid())
+ return rpc(spec?await call(env,ctx,spec,q.params.arguments??{}):invalid())
 }

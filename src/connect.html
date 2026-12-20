@@ -30,6 +30,8 @@ footer{display:flex;justify-content:center;flex-wrap:wrap;gap:.3rem 1.2rem;margi
 .scope-tool{padding:.65rem 0;display:grid;gap:.12rem;text-align:right}
 .scope-tool+.scope-tool{border-top:1px solid #e4e9f4}.scope-tool bdi{font:.86rem/1.6 monospace;overflow-wrap:anywhere}
 .scope-tool small{padding-inline-start:1.75rem}.scope-tool .direct{color:#794600;padding:.3rem;background:#fff2db;border-radius:.5rem}
+.scope .tool-search{display:block;width:100%;height:auto;box-sizing:border-box;font:inherit;border:1px solid #819bcc;border-radius:.5rem;padding:.3rem .6rem;margin:.5rem 0}
+.tool-warning{color:#883314;background:#fff2db;border-radius:.5rem;padding:.5rem .75rem;margin:.5rem 0}
 .scope-tool:has(input:disabled){color:#566a86}
 #sites details{width:100%;margin-top:.25rem}summary{cursor:pointer;color:#1048be}
 #sites details>div{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.35rem;padding:.3rem 0}
@@ -47,8 +49,18 @@ if(location.pathname==='/oauth/authorize'){
  for(const list of form?.querySelectorAll('.tool-choices')||[]){
    const row=list.closest('.scope'),site=row.querySelector('input[name^=site_]'),readonly=row.querySelector('input[name^=read_]')
    const tools=[...list.querySelectorAll('input[name^=tool_]')]
+   const search=list.querySelector('.tool-search'),warning=list.querySelector('.tool-warning')
+   search.hidden=false
+   search.oninput=()=>{
+     const query=search.value.trim().toLowerCase()
+     for(const tool of tools){
+       const entry=tool.closest('.scope-tool')
+       entry.hidden=!entry.textContent.toLowerCase().includes(query)
+     }
+   }
    function refresh(){
      list.hidden=!site.checked
+     document.getElementById('choice-error').hidden=true
      for(const tool of tools){
        const entry=tool.closest('.scope-tool'),direct=entry.querySelector('input[name^=direct_]')
        tool.disabled=!site.checked||readonly.checked&&entry.dataset.mode!=='read'
@@ -58,11 +70,15 @@ if(location.pathname==='/oauth/authorize'){
          if(direct.disabled)direct.checked=false
        }
      }
+     const write=list.querySelector('.scope-tool:not([data-mode="read"]) input:enabled:checked')
+     const status=list.querySelector('input[name$="_operation_status"]')
+     warning.hidden=!(write&&!status?.checked)
+     warning.textContent=warning.hidden?'':'برای ثبت و پیگیری تغییر، ابزار «پیگیری با شناسهٔ درخواست» را هم انتخاب کنید.'
    }
    for(const button of list.querySelectorAll('[data-select]')){
      button.hidden=false
      button.onclick=()=>{
-       for(const tool of tools)tool.checked=!tool.disabled&&button.dataset.select==='all'
+       for(const tool of tools)if(!tool.closest('.scope-tool').hidden)tool.checked=!tool.disabled&&button.dataset.select==='all'
        for(const direct of list.querySelectorAll('input[name^=direct_]'))direct.checked=false
        refresh()
      }
@@ -92,6 +108,8 @@ if(location.pathname==='/oauth/authorize'){
        e.preventDefault();issue.hidden=false
        const missing=write&&!status?.checked?status:seo
        issue.textContent=missing===status?'برای ثبت تغییر، ابزار پیگیری درخواست را انتخاب کنید.':'برای سئوی گروهی، ابزار خواندن سئو را هم انتخاب کنید.'
+       const search=list.querySelector('.tool-search')
+       search.value='';search.oninput()
        missing?.focus()
        return
      }

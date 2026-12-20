@@ -72,7 +72,7 @@ const groups=Object.entries(plan.inventory).flatMap(([route,names])=>names.map(n
 const routes=new Map(groups)
 assert.equal(groups.length,110)
 assert.equal(routes.size,110)
-const byDomain=name=>/^member|^role/.test(name)?'users':/^plugin|^package|^install/.test(name)?'plugins':/theme|css|elementor/.test(name)?'design':/seo|redirect|link/.test(name)?'seo':/^media/.test(name)?'media':/^shop/.test(name)?'shop':/draft|text_|block|content|page|document/.test(name)?'content':'system'
+const byDomain=name=>/^member|^role/.test(name)?'users':/^plugin|^package|^install_plugin/.test(name)?'plugins':/theme|css|elementor/.test(name)?'design':/seo|redirect|link/.test(name)?'seo':/^media/.test(name)?'media':/^shop/.test(name)?'shop':/^post_|draft|text_|block|content|page|document/.test(name)?'content':'system'
 const all={...Object.fromEntries(Object.entries(reads).map(([name,[title,schema=object(),caps]])=>[name,{title,schema,caps,risk:'R0'}])),...actions,...extra,...fleet}
 const registry={}
 for(const [name,row] of Object.entries(all)){
@@ -81,6 +81,7 @@ for(const [name,row] of Object.entries(all)){
  const write=risk!=='R0',domain=byDomain(name),provider=!!row.provider
  const deps=provider?['independent_recovery']:name.startsWith('shop_')?['woocommerce']:name.startsWith('elementor_')?['elementor']:name==='seo_edit'?['one_seo_provider']:name==='translation_link'?['polylang']:['discover_abilities','get_ability_info'].includes(name)?['abilities']:[]
  if(name==='upload_media')deps.push('image_decode')
+ if(name.startsWith('theme_logo_'))deps.push('custom_logo')
  const tests=provider?['T19','T20']:({draft_create:['T17'],operation_status:['T12','T13'],operation_rollback:['T15','T16'],member_role:['T18','T21'],custom_css_patch:['T22'],upload_media:['T28'],redirect_list:['T27'],redirect_save:['T27']}[name]||[domain==='shop'?'T29':domain==='users'?'T21':domain==='seo'?'T26':domain==='media'?'T28':domain==='content'?'T25':domain==='design'?'T24':'T03'])
  registry[name]={id:name,canonical_action:name,aliases:[],version:4,domain,route:'public_v4',schema_in:schema,
   schema_out:write?'operation_receipt':'bounded_projection',target_selector:Object.keys(schema.properties).filter(k=>['id','other_id','path','slug','original_id','selector','route','ids'].includes(k)),

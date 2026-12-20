@@ -71,18 +71,32 @@ function v4_projection($name,$a){
 function v4_history($name,$a,$kid,$key,$ctx){
     global $wpdb;
     $empty=['items'=>[],'next'=>null];
-    if((int)get_option('fxv_v4_schema',0)!==1)return $empty;
+    if((int)get_option('fxv_v4_schema',0)!==1||!get_option('fxv_v4_scope_index'))return $empty;
     $offset=$a['offset']??0;$limit=$a['limit']??10;$items=[];
-    $ids=$wpdb->get_col($wpdb->prepare("SELECT operation_id FROM {$wpdb->prefix}fxv_operations WHERE owner_id=%d AND purge_at>%d ORDER BY updated DESC,operation_id DESC LIMIT %d OFFSET %d",get_current_user_id(),time(),$limit+1,$offset));
-    foreach(array_slice($ids,0,$limit) as $op){
+    $scope=v4_ledger_scope($kid,$key,$ctx);
+    $backup=$name==='list_backups'?" AND state='verified'":'';
+    // Limit both decryption work and result size. Only scan this grant, even
+    // when several ChatGPT accounts have the same WordPress administrator.
+    $budget=max(12,2*$limit);
+    $ids=$wpdb->get_col($wpdb->prepare("SELECT operation_id FROM {$wpdb->prefix}fxv_operations WHERE scope=%s AND owner_id=%d AND purge_at>%d $backup ORDER BY updated DESC,operation_id DESC LIMIT %d OFFSET %d",$scope,get_current_user_id(),time(),$budget+1,$offset));
+    v4_require(!$wpdb->last_error);
+    $scanned=0;
+    foreach(array_slice($ids,0,$budget) as $op){
+        if(count($items)===$limit)break;
+        ++$scanned;
         try{
             $r=v4_record($op,true);
             v4_record_access($r,$kid,$key,$ctx);
             $receipt=v4_receipt($r);
             if($name==='list_backups'&&!$receipt['rollback_available'])continue;
-            $items[]=array_intersect_key($receipt,array_flip(['operation_id','request_id','action','status','risk','backup_id']))+['at'=>gmdate('c',$r['updated']),'retained_until'=>gmdate('c',$r['purge_at'])];
+            if($r['name']==='operation_rollback'){
+                $source=$r['plan']['source_action']??'';
+                v4_guard($kid,$key,$source,$ctx,null);
+                $receipt['source_action']=$source;
+            }
+            $items[]=array_intersect_key($receipt,array_flip(['operation_id','request_id','action','source_action','status','risk','backup_id']))+['at'=>gmdate('c',$r['updated']),'retained_until'=>gmdate('c',$r['purge_at'])];
         }catch(\Throwable $error){continue;}
     }
     // Count only our page. Never return another grant's metadata or total.
-    return ['items'=>$items,'next'=>count($ids)>$limit&&count($items)===$limit?$offset+$limit:null];
+    return ['items'=>$items,'next'=>count($ids)>$scanned?$offset+$scanned:null];
 }

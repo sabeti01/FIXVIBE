@@ -61,7 +61,7 @@ async function fixture(){
    const result=value=>Response.json({result:{content:[{type:'text',text:JSON.stringify(value)}]}})
    if(p.name==='connector_status')return result({site,central:true,profile:'public_v4',...c.v4,
      epoch:behavior.stale===site?99:c.v4.epoch,tools:behavior.disabled===site?{site_info:'read'}:c.v4.tools})
-   if(p.name==='site_info')return result({site,wordpress:'6.9.4',fixvibe:'4.0.0-alpha.1',url:'https://'+site,title:'Private test title'})
+   if(p.name==='site_info')return result({site,wordpress:'6.9.4',fixvibe:'4.0.0-beta.1',url:'https://'+site,title:'Private test title'})
    if(p.name==='operation_status')return result(records.get(p.arguments.original_id)?.receipt||{})
    assert.equal(p.name,'settings_patch')
    assert.equal(url,c.url.replace(/mcp$/,'intent'))

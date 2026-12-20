@@ -36,9 +36,10 @@ function v4_plan_for($name,$args,$kid,$key,$ctx,$correlation){
         $plan=v4_rollback_plan($src['name'],$src['args'],$src['plan'],$src['result'],$src['after']);
         $plan['risk']='R3';
         $plan['rollback']=false;
+        $plan['source_action']=$src['name'];
         $plan['original_hash']=v4_fingerprint([$src['operation_id'],$src['plan_hash'],$src['after']]);
     }else{
-        $plan=v4_action_plan($name,$args,$correlation);
+        $plan=v4_action_plan($name,$args,$correlation,v4_ledger_scope($kid,$key,$ctx));
     }
     $floor=v4_registry()[$name]['min_risk']??'';
     $levels=['R1'=>1,'R2'=>2,'R3'=>3];

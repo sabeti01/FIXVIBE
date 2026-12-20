@@ -9,6 +9,10 @@ function v4_panel(){
     }
     $uid=get_current_user_id();
     $notice='';
+    if(isset($_POST['fxv_gateway_test'])&&($_SERVER['REQUEST_METHOD']??'')==='POST'){
+        check_admin_referer('fxv_v4_check','fxv_v4_test_nonce');
+        $notice=v4_gateway_notice(v4_gateway_check());
+    }
     if(isset($_POST['fxv_permissions'])&&($_SERVER['REQUEST_METHOD']??'')==='POST'){
         check_admin_referer('fxv_v4_policy','fxv_v4_nonce');
         try{
@@ -29,13 +33,21 @@ function v4_panel(){
         }
     }
     $policy=get_option('fxv_v4_policies',[])[$uid]??[];
+    if(!$notice&&!empty($policy['tools'])&&!v4_enabled())$notice='تنظیمات ذخیره‌شده مربوط به نسخه یا نشانی قبلی سایت است. برای اتصال دوباره، مجوزها را بررسی و ذخیره کنید.';
     $rules=$policy['tools']??['site_info'=>'read','capabilities'=>'read','read_content'=>'read','operation_status'=>'read'];
     $labels=['users'=>'کاربران و نقش‌ها','plugins'=>'افزونه‌ها','design'=>'پوسته و ظاهر','seo'=>'سئو و پیوندها','media'=>'رسانه','shop'=>'فروشگاه','content'=>'محتوا','system'=>'سایت و پیگیری'];
     $reasons=['woocommerce'=>'نیازمند ووکامرس','elementor'=>'نیازمند المنتور','one_seo_provider'=>'فقط یکی از افزونه‌های Yoast یا Rank Math فعال باشد','independent_recovery'=>'نیازمند بازیابی مستقل آزمایش‌شده و مجوز میزبان','polylang'=>'نیازمند نسخهٔ سازگار Polylang','abilities'=>'نیازمند پشتیبانی وردپرس از قابلیت‌ها'];
+    $reasons['custom_logo']='نیازمند پشتیبانی قالب فعال از لوگوی وردپرس';
+    $reasons['image_decode']='برای بازسازی امن تصویر، کتابخانهٔ سازگار GD لازم است';
     ?>
     <details class="v4" id="fxv-permissions" <?=($notice||empty($policy))?'open':''?>>
     <summary>نسخهٔ ۴ آزمایشی · چه کارهایی مجاز است؟</summary>
     <?php if($notice):?><p class="note" role="status"><?=esc_html($notice)?></p><?php endif;?>
+    <form method="post" action="#fxv-permissions">
+    <?php wp_nonce_field('fxv_v4_check','fxv_v4_test_nonce',false);?>
+    <button type="submit" name="fxv_gateway_test" value="1">آزمایش درگاه پیش از اتصال</button>
+    <small>این بررسی مجوزها را ذخیره نمی‌کند. پیش از ویرایش مجوزها انجام دهید.</small>
+    </form>
     <p>۱. ابزارها را انتخاب و ذخیره کنید. ۲. بالای صفحه «نسخهٔ ۴» را انتخاب کنید. ۳. در درگاه، حساب، سایت و مجوزها را بررسی کنید. فعال‌سازی این بخش به درگاه سازگار نسخهٔ ۴ نیاز دارد.</p>
     <p><bdi><?=esc_html(site_identity())?></bdi> · وردپرس <?=esc_html(get_bloginfo('version'))?> · <?=is_multisite()?'شبکه با دسترسی محدود':'تک‌سایت'?> · <?=get_option('permalink_structure')?'پیوند یکتا':'مسیر سادهٔ REST'?> · <?=function_exists('openssl_encrypt')?'رمزگذاری محلی فعال':'رمزگذاری در دسترس نیست'?></p>
     <form method="post" action="#fxv-permissions">

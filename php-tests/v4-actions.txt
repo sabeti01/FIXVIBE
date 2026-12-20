@@ -9,12 +9,12 @@ function v4_refuse($cb,$label){
     try{$cb();}catch(Exception $e){ensure_v4(true,$label);return;}
     throw new Exception('Should refuse '.$label);
 }
-function exercise_v4($name,$payload,$check,$undo=true){
+function exercise_v4($name,$payload,$check,$undo=true,$scope=null){
     ensure_v4(Fixvibe\v4_validate(json_decode(wp_json_encode($payload)),Fixvibe\v4_registry()[$name]['schema_in']),"$name input schema");
     $correlation=wp_generate_uuid4();
-    $snapshot=Fixvibe\v4_action_plan($name,$payload,$correlation);
+    $snapshot=Fixvibe\v4_action_plan($name,$payload,$correlation,$scope);
     $plan=json_decode(wp_json_encode($snapshot),true);
-    ensure_v4($plan===$snapshot&&$plan===Fixvibe\v4_action_plan($name,$payload,$correlation),"$name immutable plan");
+    ensure_v4($plan===$snapshot&&$plan===Fixvibe\v4_action_plan($name,$payload,$correlation,$scope),"$name immutable plan");
     $result=Fixvibe\v4_action_apply($name,$payload,$plan);
     $verified=Fixvibe\v4_action_verify($name,$payload,$plan,$result);
     ensure_v4($verified===Fixvibe\v4_action_verify($name,$payload,$plan,[])&&$check($verified['receipt'],$plan),"$name readback");
@@ -139,3 +139,58 @@ update_post_meta($id,'_thumbnail_id',$attachment);
 v4_refuse($held,'do not remove a referenced image');
 ensure_v4(is_file(get_attached_file($attachment)),'preserve referenced image');
 echo "PASS actions\n";
+
+$scope=hash('sha256','draft-grant-one');
+foreach(['post','page'] as $type){
+    $seed=array_replace($draft,['type'=>$type]);
+    exercise_v4('draft_create',$seed,function($r)use(&$draftId){$draftId=$r['id'];return $r['status']==='draft';},false,$scope);
+    $readDraft=fn()=>Fixvibe\v4_editor_read($draftId,$scope);
+    ensure_v4($readDraft()['content']===$seed['content'],'same scope can read managed draft');
+    v4_refuse(fn()=>Fixvibe\v4_editor_read($draftId,hash('sha256','another grant')),'another connection cannot read a draft');
+    $revision=['id'=>$draftId,'sha256'=>$readDraft()['sha256'],'input'=>['content'=>'Revised draft content','excerpt'=>'Revised excerpt']];
+    exercise_v4('draft_revise',$revision,fn()=>$readDraft()['content']==='Revised draft content'&&$readDraft()['status']==='draft',true,$scope);
+    ensure_v4($readDraft()['content']===$seed['content'],'draft text restored');
+    $publish=['id'=>$draftId,'sha256'=>$readDraft()['sha256']];
+    v4_refuse(fn()=>Fixvibe\v4_action_plan('draft_publish',$publish,wp_generate_uuid4(),hash('sha256','other')),'publish across accounts denied');
+    $noPublish=function($caps){unset($caps['publish_posts'],$caps['publish_pages']);return $caps;};
+    add_filter('user_has_cap',$noPublish);
+    v4_refuse(fn()=>Fixvibe\v4_action_plan('draft_publish',$publish,wp_generate_uuid4(),$scope),'publish capability rechecked');
+    remove_filter('user_has_cap',$noPublish);
+    $dateBefore=get_post($draftId)->post_date;
+    exercise_v4('draft_publish',$publish,fn($receipt,$plan)=>$receipt['status']==='publish'&&$plan['risk']==='R3'&&is_post_publicly_viewable($draftId),true,$scope);
+    ensure_v4(get_post_status($draftId)==='draft'&&$readDraft()['content']===$seed['content']&&get_post($draftId)->post_date===$dateBefore
+        &&get_post($draftId)->post_name==='','return to draft preserves original title, body, date and empty slug');
+    wp_update_post(['ID'=>$draftId,'post_content'=>'A human edit']);
+    v4_refuse(fn()=>Fixvibe\v4_action_plan('draft_publish',$publish,wp_generate_uuid4(),$scope),'publish stale draft refused');
+}
+$unmanaged=wp_insert_post(['post_type'=>'post','post_status'=>'draft','post_title'=>'Editor only']);
+v4_refuse(fn()=>Fixvibe\v4_editor_read($unmanaged,$scope),'unmanaged draft withheld');
+$categories=Fixvibe\v4_terms_read($id);
+$testCategory=wp_insert_term('New topic','category')['term_id'];
+$testTag=wp_insert_term('Testing','post_tag')['term_id'];
+foreach(['category'=>$testCategory,'post_tag'=>$testTag] as $tax=>$term){
+    $a=['id'=>$id,'sha256'=>Fixvibe\v4_terms_read($id)['sha256'],'taxonomy'=>$tax,'term_ids'=>[$term]];
+    exercise_v4('post_terms_patch',$a,fn()=>Fixvibe\v4_terms_read($id)['assigned'][$tax]===[$term]);
+    ensure_v4(Fixvibe\v4_terms_read($id)['assigned']===$categories['assigned'],'original terms restored');
+}
+v4_refuse(fn()=>Fixvibe\v4_action_plan('post_terms_patch',array_replace($a,['term_ids'=>[$testCategory]])),'foreign taxonomy denied');
+v4_refuse(fn()=>Fixvibe\v4_action_plan('post_terms_patch',array_replace($a,['term_ids'=>[231321]])),'unknown term denied');
+$tablet=['selector'=>'.headline','viewport'=>'tablet','input'=>['font_weight'=>600,'line_height_pct'=>145,'gap_px'=>24,'border_color'=>'#445566']];
+exercise_v4('custom_css_patch',$tablet,fn()=>str_contains(Fixvibe\v4_design_rule('tablet:.headline',$tablet['input']),'font-weight:600;line-height:145%;gap:24px'),false);
+exercise_v4('custom_css_remove',['selector'=>'.headline','viewport'=>'tablet'],fn()=>!isset(Fixvibe\v4_css_read()['rules']['tablet:.headline']));
+ensure_v4(Fixvibe\v4_css_read()['rules']['tablet:.headline']===$tablet['input'],'tablet rule restored');
+add_theme_support('custom-logo');
+$logo=Fixvibe\v4_logo_read();
+$setLogo=['id'=>$image,'image_sha256'=>Fixvibe\media_digest($image),'sha256'=>$logo['sha256']];
+exercise_v4('theme_logo_set',$setLogo,fn()=>Fixvibe\v4_logo_read()['attachment_id']===$image&&str_contains(get_custom_logo(),'custom-logo'));
+ensure_v4(Fixvibe\v4_logo_read()===$logo,'logo state restored');
+v4_refuse(fn()=>Fixvibe\v4_action_plan('theme_logo_set',array_replace($setLogo,['image_sha256'=>str_repeat('0',64)])),'stale image denied');
+exercise_v4('media_detach',['id'=>$attachment,'sha256'=>Fixvibe\media_digest($attachment),'input'=>['post_id'=>$id]],fn()=>get_post_thumbnail_id($id)===0&&is_file(get_attached_file($attachment)));
+ensure_v4(get_post_thumbnail_id($id)===$attachment,'featured image restored');
+$replacement=['id'=>$image,'sha256'=>Fixvibe\media_digest($image),'input'=>['post_id'=>$id,'previous_id'=>$attachment]];
+$rollback=exercise_v4('media_attach',$replacement,fn()=>get_post_thumbnail_id($id)===$image,false);
+// A host-side replacement can leave both the file name and metadata unchanged.
+file_put_contents(get_attached_file($attachment),'changed',FILE_APPEND);
+v4_refuse($rollback,'do not reattach an image with different bytes');
+ensure_v4(get_post_thumbnail_id($id)===$image,'failed restore preserves current thumbnail');
+echo "PASS editorial actions\n";

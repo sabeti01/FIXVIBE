@@ -14,8 +14,34 @@ function v4_location(){
         'network_id'=>is_multisite()?(int)get_current_network_id():0];
 }
 function v4_enabled(){
-    return is_ssl()&&gateway()===CENTRAL_GATEWAY&&!(defined('FIXVIBE_DISABLE_PUBLIC_V4')&&FIXVIBE_DISABLE_PUBLIC_V4)
-        &&!empty(get_option('fxv_v4_policies',[])[get_current_user_id()]['tools']);
+    try{v4_current_policy(get_current_user_id());return true;}
+    catch(\Throwable $error){return false;}
+}
+// Only an explicit admin check or v4 pairing triggers this outbound probe.
+// No ticket, site URL, cookie, policy, account or access token is sent.
+function v4_gateway_check(){
+    v4_require(is_ssl()&&current_user_can('manage_options')&&gateway()===CENTRAL_GATEWAY,'policy_denied');
+    $r=wp_safe_remote_get(CENTRAL_GATEWAY.'/health',['timeout'=>7,'redirection'=>0,'sslverify'=>true,
+        'user-agent'=>'FIXVIBE/4','limit_response_size'=>4096,'headers'=>['Accept'=>'application/json','Cache-Control'=>'no-cache']]);
+    if(is_wp_error($r))return 'network';
+    $status=wp_remote_retrieve_response_code($r);
+    if($status===403)return 'blocked';
+    if($status!==200)return 'http';
+    $data=json_decode(wp_remote_retrieve_body($r),true,8);
+    if(!is_array($data)||($data['service']??null)!=='FIXVIBE Connect'||($data['mcp']??null)!==CENTRAL_GATEWAY.'/api/mcp')return 'invalid';
+    if(($data['ready']??null)!==true)return 'unavailable';
+    if(!is_array($data['profiles']??null)||!in_array('public_v4',$data['profiles'],true)||($data['revision']??null)!==V4_REVISION)return 'incompatible';
+    return 'ready';
+}
+function v4_gateway_notice($code){
+    return match($code){
+        'blocked'=>'درگاه به درخواست این میزبان پاسخ ۴۰۳ داد. دسترسی خروجی میزبان و محدودیت‌های درگاه را بررسی کنید.',
+        'network'=>'ارتباط امن با درگاه برقرار نشد. DNS، گواهی TLS و دسترسی خروجی وردپرس را بررسی کنید.',
+        'unavailable'=>'درگاه در حال حاضر آمادهٔ پذیرش اتصال نیست. کمی بعد دوباره امتحان کنید.',
+        'incompatible'=>'نسخهٔ درگاه با ابزارهای این بسته همخوان نیست. برای نسخهٔ ۴ باید افزونه و درگاه سازگار باشند. اتصال‌های قبلی تغییری نکرده‌اند.',
+        'ready'=>'درگاه از این میزبان در دسترس است و فهرست ابزارها سازگار است. هنوز ورود به حساب و مجوز اجرای ابزارها بررسی نشده است.',
+        default=>'پاسخ معتبر از درگاه دریافت نشد. وضعیت سرویس و مسیر HTTPS را بررسی کنید.'
+    };
 }
 function v4_current_policy($uid){
     $local=raw_option('fxv_v4_installation');
@@ -42,6 +68,7 @@ function v4_available($name,$uid){
             'woocommerce'=>function_exists('wc_get_product'),
             'polylang'=>function_exists(__NAMESPACE__.'\v4_polylang_ready')&&v4_polylang_ready(),
             'abilities'=>function_exists('wp_get_abilities'),
+            'custom_logo'=>function_exists(__NAMESPACE__.'\v4_logo_ready')&&v4_logo_ready(),
             'image_decode'=>function_exists(__NAMESPACE__.'\v4_upload_ready')&&v4_upload_ready(),
             'independent_recovery'=>v4_recovery_ready($name),
             default=>false
@@ -138,16 +165,19 @@ function v4_status_live($kid,$key){
         $tools[$name]=$mode==='direct_low_risk'&&$v['direct_until']<=time()?'review':$mode;
     }
     return ['profile'=>'public_v4','central'=>true,'review'=>true,'read'=>true,'management'=>false,'draft_direct'=>false,
-        'tools'=>(object)$tools,'fixvibe'=>'4.0.0-alpha.1','expires'=>gmdate('c',$key['until'])]+$v;
+        'tools'=>(object)$tools,'fixvibe'=>'4.0.0-beta.1','expires'=>gmdate('c',$key['until'])]+$v;
 }
 function v4_read($name,$args,$kid,$key,$ctx){
     switch($name){
-        case 'site_info':return ['site'=>site_identity(),'url'=>home_url(),'title'=>wp_strip_all_tags(get_bloginfo('name')),'wordpress'=>get_bloginfo('version'),'fixvibe'=>'4.0.0-alpha.1','profile'=>'public_v4'];
+        case 'site_info':return ['site'=>site_identity(),'url'=>home_url(),'title'=>wp_strip_all_tags(get_bloginfo('name')),'wordpress'=>get_bloginfo('version'),'fixvibe'=>'4.0.0-beta.1','profile'=>'public_v4'];
         case 'capabilities':return v4_status_live($kid,$key);
         case 'diagnose':return ['site'=>site_identity(),'https'=>is_ssl(),'permalinks'=>(bool)get_option('permalink_structure'),'multisite'=>is_multisite(),
             'recovery'=>v4_recovery_ready('package_update'),'wordpress'=>get_bloginfo('version'),'php'=>PHP_MAJOR_VERSION.'.'.PHP_MINOR_VERSION,'cron_disabled'=>defined('DISABLE_WP_CRON')&&DISABLE_WP_CRON];
         case 'operation_status':return v4_status($args['original_id'],$kid,$key,$ctx);
         case 'post_summary':return v4_post_summary($args['id']);
+        case 'post_editor_state':return v4_editor_read($args['id'],v4_ledger_scope($kid,$key,$ctx));
+        case 'post_terms_state':return v4_terms_read($args['id']);
+        case 'theme_logo_state':return v4_logo_read();
         case 'recent_activity':case 'list_backups':return v4_history($name,$args,$kid,$key,$ctx);
         case 'rest_routes':case 'discover_abilities':case 'get_ability_info':case 'get_page_html':return v4_projection($name,$args);
         case 'member_read':return v4_member_read($args['id']);

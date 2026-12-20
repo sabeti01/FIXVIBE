@@ -1,6 +1,6 @@
 ---
 name: get-started
-description: Use FIXVIBE to connect an authorized WordPress site, read posts and pages, propose a draft or editorial revision, and check a review ticket.
+description: Use FIXVIBE to connect an authorized WordPress site, check permissions, manage supported content and settings, and verify reviewed changes.
 ---
 
 # Get started with FIXVIBE
@@ -20,6 +20,14 @@ When connection_status reports public_v4, verify the destination with site_info 
 For changes, identify the target and use a fresh object hash where required. Use mode dry_run and a new lowercase UUID. Explain the changed fields, risk and restoration prerequisites. Commit only the requested change with identical arguments, the unexpired plan_id and plan_hash and a separate UUID. A draft can run directly only within the prior double opt-in. WordPress may require review even then. For awaiting_approval show the review URL for the verified site. Only the WordPress owner can approve. Sensitive changes require fresh local authentication. Never collect a login or claim a chat response is sufficient.
 
 Poll operation_status by original_id with the same account. Report verified only after the actual receipt and any necessary readback. For uncertain results, preserve the original request_id. Request operation_rollback only when the user asks for restoration, with the original request UUID, separate review and reauthentication. Avoid duplicate submission. Do not retry with a new UUID. Host and package changes require a registered independent recovery service and explicit owner authorization. If preflight fails, explain the missing requirement. For fleet jobs, enumerate exact sites, stage a single site and verify its receipt before continuing. Cancellation stops further stages.
+
+### Editing and publishing
+
+For plain drafts created through this same connection, use `post_editor_state` to identify the draft and read its current hash. Propose only the requested fields with `draft_revise`. Publication requires a separate explicit request, a fresh hash, `draft_publish` and fresh WordPress authentication. Review can return a published item to draft. That cannot retract announcements or content already seen. A draft from another grant remains unavailable.
+
+For taxonomy edits, read `post_terms_state`, preserve unrelated term IDs and show the full replacement list for the requested taxonomy before proposing `post_terms_patch`. Verify the list again after approval. For a logo, verify the active theme with `theme_logo_state` and the selected image with `media_summary`. Use both hashes when proposing `theme_logo_set`. To remove only a featured image association use `media_detach` and leave the underlying media file intact.
+
+When the public profile is unavailable, the administrator can run **آزمایش درگاه پیش از اتصال** in WordPress. A successful service check still requires separate account consent. A 403 at this step is a hosting or gateway access issue. Never ask for secrets or disable a firewall.
 
 ## Legacy profiles
 

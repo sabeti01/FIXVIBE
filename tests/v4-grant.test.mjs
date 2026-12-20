@@ -148,10 +148,51 @@ test('T07/T10 live grant proof covers every callback field, survives rotation, f
  await assert.rejects(check(rollback),error('invalid_grant'))
  const limited=await session.context()
  await assert.rejects(v4Context(env,limited,limited.sites[0],'operation_status',null,target),error('invalid_scope'))
+ await assert.rejects(v4Context(env,limited,limited.sites[0],'operation_status',null,{original_id:rollback.request_id}),error('invalid_scope'))
  assert.ok((await check(other)).valid)
  await session.cancel()
  assert.equal(await session.context(),null)
  await assert.rejects(check(other),error('invalid_grant'))
+})
+test('Read-only rollout is enforced at display and submission, including a pilot change in another tab',async()=>{
+ const owner=hex(32),install=randomUUID()
+ await pair(owner,one,{pair:{installation_id:install}})
+ await pair(owner,two)
+ try{
+   env.FXV_V4_PILOT=install
+   const form=await consent(owner)
+   assert.match(form.html,/name="tool_0_draft_create"/)
+   assert.doesNotMatch(form.html,/name="tool_1_draft_create"/)
+   delete env.FXV_V4_PILOT
+   await assert.rejects(form.accept({site_1:'1',tool_1_operation_status:'1',tool_1_draft_create:'1'}),error('invalid_request'))
+   delete env.FXV_PUBLIC_V4_WRITES
+   await assert.rejects(form.accept(draft),error('invalid_request'))
+   const limited=await consent(owner)
+   assert.doesNotMatch(limited.html,/name="tool_\d+_draft_create"/)
+   const session=await limited.issue(read)
+   env.FXV_PUBLIC_V4_WRITES='1'
+   await session.refresh()
+   assert.deepEqual((await session.context()).sites[0].v4.tools,{site_info:'read'})
+ }finally{env.FXV_PUBLIC_V4_WRITES='1';delete env.FXV_V4_PILOT}
+})
+test('Revocation retries after a conditional write collision and invalidates outstanding consent',async()=>{
+ const owner=hex(32)
+ await pair(owner)
+ const first=await (await consent(owner)).issue(write)
+ const retained=await (await consent(owner)).issue(read)
+ const stale=await consent(owner)
+ const bucket=env.BUCKET
+ let race=true
+ env.BUCKET={get:key=>bucket.get(key),put:(...args)=>{
+   if(race){race=false;return null}
+   return bucket.put(...args)
+ }}
+ try{await first.cancel()}finally{env.BUCKET=bucket}
+ assert.equal(race,false)
+ assert.equal(await first.context(),null)
+ assert.ok(await retained.context())
+ const denied=await stale.accept(write)
+ assert.equal(new URL(denied.headers.get('Location')).searchParams.get('error'),'invalid_request')
 })
 test('T08 sibling installations and second account have distinct receipts and independent revocation',async()=>{
  const a=hex(32),b=hex(32)

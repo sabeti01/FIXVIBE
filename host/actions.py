@@ -26,18 +26,20 @@ def asset(site,params):
     managed=spec["kind"] in ("php_limits","cron")
     root=Path(spec["directory"] if managed else site["root"])
     require(root.is_absolute() and root.is_dir() and root.resolve()==root and root.parent!=root,"bad_root")
-    require(safe_name(spec["path"]) and spec["kind"] in ("file","plugin","php_limits","cron")
+    require(safe_name(spec["path"]) and spec["kind"] in ("file","plugin","theme","php_limits","cron")
             and Path(spec["path"]).name.lower() not in ("wp-config.php","wp-config-sample.php"),"bad_target")
     path=root/spec["path"]
     require(path.parent.is_dir() and path.resolve()==path and path.is_relative_to(root),"unsafe_path")
     if spec["kind"]=="plugin":
         require(re.fullmatch(r"wp-content/plugins/[A-Za-z0-9_-]+",spec["path"]),"bad_plugin")
+    if spec["kind"]=="theme":
+        require(re.fullmatch(r"wp-content/themes/[A-Za-z0-9_-]+",spec["path"]),"bad_theme")
     if managed:
         require(path.is_file() and path.parent==root and path.stat().st_nlink==1 and path.stat().st_size<=32768,"managed_file_required")
         require(not root.is_relative_to(Path(site["root"]).resolve()),"public_settings_directory")
         require(path.suffix==".ini" if spec["kind"]=="php_limits" else path.suffix in ("",".cron"),"invalid_settings_file")
     if path.exists():
-        require(path.is_dir() if spec["kind"]=="plugin" else path.is_file(),"wrong_target_kind")
+        require(path.is_dir() if spec["kind"] in ("plugin","theme") else path.is_file(),"wrong_target_kind")
     return spec,path
 
 def files(path):
@@ -111,7 +113,8 @@ def lint(site,new,path):
             checked_process([php,"-n","-l",str(p)],stdout=subprocess.DEVNULL,stdin=subprocess.DEVNULL)
 
 def metadata(folder):
-    require(folder.is_dir() and (folder/"meta.json").is_file(),"missing_snapshot")
+    require(folder.is_dir() and folder.resolve()==folder and not (folder/"meta.json").is_symlink()
+            and (folder/"meta.json").is_file(),"missing_snapshot")
     return json.loads((folder/"meta.json").read_text())
 
 def asset_version(site,p):
@@ -139,9 +142,12 @@ def restore_or_deploy(site,op,params,folder,healthcheck=health):
     binding=digest(json.dumps(stamp,sort_keys=True).encode())
     if target["kind"]=="sftp_file":return sftp_operation(site,op,params,folder,healthcheck,binding)
     spec,path=asset(site,params)
+    if spec["kind"]=="theme":
+        require(op in ("snapshot","rollback","restore"),"theme_recovery_only")
     old=version(path)
     require(old==params.get("version"),"version_conflict")
     if op=="snapshot":
+        if spec["kind"]=="theme":require((path/"style.css").is_file(),"missing_theme_stylesheet")
         save_snapshot(folder,path,params["target"],old,binding)
         return {"snapshot":folder.name,"version":old}
     require("health" in site,"health_required")
@@ -169,6 +175,10 @@ def restore_or_deploy(site,op,params,folder,healthcheck=health):
             require(meta["kind"]=="files" and meta["target"]==params["target"] and meta.get("binding")==binding and
                     version(backup/"content")==meta["version"],"snapshot_mismatch")
             copy(backup/"content",stage)
+            # Verify the exact data being installed, even if a snapshot changed
+            # between its first integrity check and the private staging copy.
+            require(version(stage)==meta["version"]==version(backup/"content"),"snapshot_mismatch")
+            if spec["kind"]=="theme":require((stage/"style.css").is_file(),"missing_theme_stylesheet")
         result={}
         if spec["kind"] in ("php_limits","cron"):
             require(stage.stat().st_size<=32768,"configuration_too_large")
@@ -182,6 +192,7 @@ def restore_or_deploy(site,op,params,folder,healthcheck=health):
             stage.rename(path)
             require(version(path)==new,"verification_failed")
             healthcheck(site)
+            require(version(path)==new,"manual_recovery_required")
         except Exception:
             if path.exists():
                 require(version(path)==new,"manual_recovery_required")

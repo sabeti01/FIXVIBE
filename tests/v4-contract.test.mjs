@@ -35,6 +35,10 @@ test('T03 identical WordPress ZIP and Worker validator decisions on typed, neste
  try{
    const valid=[
     ['site_info',{}],['site_inventory',{input:{fields:['theme','builders']}}],
+    ['draft_publish',{id:4,sha256:'f'.repeat(64)}],
+    ['draft_revise',{id:4,sha256:'a'.repeat(64),input:{content:'ویرایش دوم'}}],
+    ['post_terms_patch',{id:6,sha256:'1'.repeat(64),taxonomy:'category',term_ids:[1,3]}],
+    ['theme_logo_set',{id:7,sha256:'2'.repeat(64),image_sha256:'3'.repeat(64)}],
     ['draft_create',{title:'خبر',type:'post'}],['draft_create',{title:'📝'.repeat(240),type:'page'}],
     ['settings_patch',{input:{start_of_week:0}}],['role_patch',{slug:'fxv_sample',input:{read:true,edit_posts:false}}],
     ['seo_batch',{ids:[3,42]}],['custom_css_patch',{selector:'#info',viewport:'mobile',input:{padding_px:0}}],
@@ -42,6 +46,10 @@ test('T03 identical WordPress ZIP and Worker validator decisions on typed, neste
    ]
    const invalid=[
     ['site_info',[]],['site_info',{site:'other'}],['draft_create',{type:'post',title:'x',approved:true}],
+    ['draft_publish',{id:4,sha256:'f'.repeat(64),approved:true}],
+    ['draft_revise',{id:4,sha256:'f'.repeat(64),input:{status:'publish'}}],
+    ['post_terms_patch',{id:6,sha256:'1'.repeat(64),taxonomy:'category',term_ids:[3,3]}],
+    ['theme_logo_set',{id:7,sha256:'2'.repeat(64)}],
     ['draft_create',{type:'post',title:'📝'.repeat(241)}],['draft_create',{type:'page'}],
     ['settings_patch',{input:[]}],['settings_patch',{input:{siteurl:'https://example.org'}}],
     ['settings_patch',{input:{start_of_week:7}}],['site_inventory',{input:{fields:['theme','theme']}}],

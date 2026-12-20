@@ -1,7 +1,7 @@
 import {msg,wp,id,unpack,hash} from './core.js'
 import {registry,revision} from './v4-catalog.js'
-import {v4Context,writesEnabled} from './central-grant.js'
-import {open,seal,now,validMode} from './central-store.js'
+import {v4Context,writesEnabled,fleetScopes} from './central-grant.js'
+import {open,seal,now,validMode,dependentScopes} from './central-store.js'
 
 export function validate(value,s){
  if(s.enum&&!s.enum.includes(value))return false
@@ -42,11 +42,47 @@ function current(c,live){
   if(name==='seo_batch'&&(!c.v4.tools.seo_read||!live.tools.seo_read))continue
   allowed[name]=local==='review'&&mode==='direct_low_risk'?'review':mode
  }
- return allowed
+ const scoped=dependentScopes(allowed)
+ if(!scoped.site_info)delete scoped.fleet_status
+ if(!fleetScopes.every(k=>scoped[k]))for(const name of ['fleet_request','fleet_continue','fleet_progress'])delete scoped[name]
+ if(!scoped.operation_status)delete scoped.recent_activity
+ if(!scoped.operation_rollback)delete scoped.list_backups
+ return scoped
 }
-export async function discovery(env,ctx,legacy,cursor){
- const pool=new Map(legacy.map(t=>[t.name,t]))
+function forSites(spec,sites){
+ const schema=spec.inputSchema
+ if(!schema.properties.site)return spec
+ return {...spec,inputSchema:{...schema,properties:{...schema.properties,site:{...schema.properties.site,enum:sites}}}}
+}
+// One MCP name can serve two contracts. Keep an object at the schema root
+// and combine only the affected fields. Invocation always runs the original
+// strict validator for the chosen site, never this discovery projection.
+function mixed(legacy,v4){
+ const first=legacy.inputSchema,second=v4.inputSchema
+ const properties={...first.properties,...second.properties}
+ for(const [name,value] of Object.entries(first.properties)){
+   const other=second.properties[name]
+   if(other&&JSON.stringify(other)!==JSON.stringify(value)){
+     properties[name]=name==='site'?{type:'string',enum:[...value.enum,...other.enum]}:
+       {anyOf:[{...value,title:'Legacy'},{...other,title:'Public v4'}]}
+   }
+ }
+ for(const [name,value] of Object.entries(properties)){
+   const profile=!first.properties[name]?'Public v4':!second.properties[name]?'Legacy':null
+   if(profile)properties[name]={...value,description:profile+' only. '+(value.description||'')}
+ }
+ return {...v4,description:v4.description+' For a legacy installation use its site-specific arguments and WordPress review.',
+   inputSchema:{type:'object',properties,required:first.required.filter(k=>second.required.includes(k)),additionalProperties:false}}
+}
+export async function discovery(env,ctx,legacy,cursor,legacyAllows){
+ const pool=new Map(),targets=new Map(),policy=[]
  const sites=ctx.sites.filter(c=>c.v4)
+ const old=ctx.sites.filter(c=>!c.v4)
+ for(const t of legacy){
+   if(t.name==='connection_status'){pool.set(t.name,t);continue}
+   const eligible=old.filter(c=>legacyAllows(c,t)).map(id)
+   if(eligible.length)pool.set(t.name,forSites(t,eligible))
+ }
  // Pair-time grants are only a ceiling. Re-fetch the installation policy on list.
  for(let start=0;start<sites.length;start+=4){
   const batch=sites.slice(start,start+4)
@@ -54,18 +90,29 @@ export async function discovery(env,ctx,legacy,cursor){
    try{
     const response=await wp(c,'connector_status')
     const active=!response.isError&&current(c,unpack(response))
-    if(active&&!writesEnabled(env,c.v4.installation_id))for(const k of Object.keys(active))if(active[k]!=='read')delete active[k]
+    if(active&&!writesEnabled(env,c.v4.installation_id))for(const k of Object.keys(active))if(active[k]!=='read'||k==='fleet_progress')delete active[k]
     return active
    }catch{return null}
   }))
-  for(const snapshot of snapshots)for(const name of Object.keys(snapshot||{}))pool.set(name,inputs.get(name))
+  for(const [index,snapshot] of snapshots.entries()){
+    const c=batch[index]
+    policy.push([c.link,c.v4.epoch,snapshot])
+    for(const name of Object.keys(snapshot||{})){
+      if(!targets.has(name))targets.set(name,[])
+      targets.get(name).push(id(c))
+    }
+  }
+ }
+ for(const [name,allowed] of targets){
+   const spec=ctx.sites.length>1?forSites(inputs.get(name),allowed):inputs.get(name)
+   pool.set(name,pool.has(name)?mixed(pool.get(name),spec):spec)
  }
  const all=[...pool.values()]
- const binding=await hash(JSON.stringify([ctx.sub,ctx.grant,sites.map(c=>[c.link,c.v4.epoch]),all.map(t=>t.name),revision]))
+ const binding=await hash(JSON.stringify([ctx.sub,ctx.grant,policy,old.map(c=>[c.link,c.profile,c.allowed]),all.map(t=>t.name),revision]))
  let pos=0
  if(cursor!==undefined){
   const state=await open(env,'catalog_page',cursor)
-  if(!state||state.binding!==binding||!Number.isInteger(state.pos)||state.pos>=all.length)return null
+  if(!state||state.binding!==binding||!Number.isInteger(state.pos)||state.pos<0||state.pos>=all.length)return null
   pos=state.pos
  }
  const tools=[]
@@ -88,6 +135,8 @@ export async function publicCall(env,ctx,c,name,a,fleet=undefined){
  if(site!==id(c)||!validate(payload,registry[name].schema_in)||
   (mode==='commit'?!(plan_id&&plan_hash):plan_id!==undefined||plan_hash!==undefined))return deny('invalid_arguments')
  if(name==='seo_batch'&&!c.v4.tools.seo_read)return deny('seo_read_required')
+ if((name==='list_backups'||name==='recent_activity')&&!c.v4.tools.operation_status)return deny('operation_status_required')
+ if(name==='list_backups'&&!c.v4.tools.operation_rollback)return deny('operation_rollback_required')
  let dispatched=false
  try{
   const intent=write?{payload,mode:mode||'submit',plan_id,plan_hash,fleet}:payload
@@ -101,17 +150,28 @@ export async function publicCall(env,ctx,c,name,a,fleet=undefined){
     const active=current(c,data)
     if(!active)return deny('reconnect_required')
     const enabled=writesEnabled(env,c.v4.installation_id)
-    const tools=Object.fromEntries(Object.entries(active).filter(([k,mode])=>(mode==='read'||enabled)&&(!a.query||k.includes(a.query))).map(([k,mode])=>[k,{mode,risk:registry[k].min_risk}]))
-    return msg({site,profile:'public_v4',version:data.fixvibe,epoch:data.epoch,expires:data.expires,writes_enabled:enabled,tools})
+    const tools=Object.fromEntries(Object.entries(active).filter(([k,mode])=>(enabled||mode==='read'&&k!=='fleet_progress')&&(!a.query||k.includes(a.query))).map(([k,mode])=>[k,{mode,risk:registry[k].min_risk}]))
+    let reason
+    if(a.query&&!Object.keys(tools).length){
+      reason=!inputs.has(a.query)?'unknown_tool':!Object.hasOwn(c.v4.tools,a.query)?'not_in_pairing_or_oauth_grant':
+        !enabled&&active[a.query]?'writes_disabled':'wordpress_or_dependency_unavailable'
+    }
+    return msg({site,profile:'public_v4',version:data.fixvibe,epoch:data.epoch,expires:data.expires,writes_enabled:enabled,tools,reason})
   }
   if(name==='site_info'&&(data?.site!==site||new URL(data.url).origin!==new URL(c.url).origin))return deny('site_mismatch')
   if(write&&(data?.request_id!==request_id||data?.action!==name||typeof data.status!=='string'))throw Error('receipt')
+  if(new TextEncoder().encode(result.content[0].text).length>64000)return deny('narrow_the_query')
   if(name==='list_backups'||name==='recent_activity'){
-    const items=data.items.filter(row=>Object.hasOwn(c.v4.tools,row.action)&&c.v4.tools.operation_status&&(name!=='list_backups'||c.v4.tools.operation_rollback))
+    const items=[]
+    for(const {source_action,...row} of data.items){
+      if(!Object.hasOwn(c.v4.tools,row.action)||!c.v4.tools.operation_status||name==='list_backups'&&!c.v4.tools.operation_rollback)continue
+      if(row.action==='operation_rollback'&&(typeof source_action!=='string'||source_action==='operation_rollback'||
+        !Object.hasOwn(c.v4.tools,source_action)||c.v4.tools[source_action]==='read'))continue
+      items.push(row)
+    }
     return msg({items,next:data.next})
   }
-  if((write||name==='operation_status')&&data.rollback_available&&!c.v4.tools.operation_rollback)return msg({...data,rollback_available:false})
-  if(result.content[0].text.length>64000)return deny('narrow_the_query')
+  if((write||name==='operation_status')&&data.rollback_available&&(!c.v4.tools.operation_rollback||!writesEnabled(env,c.v4.installation_id)))return msg({...data,rollback_available:false})
   return result
  }catch(e){
    if(write&&dispatched)return msg({error:'unknown',request_id,detail:'Check operation_status before retry. Never change the UUID to repeat this operation.'},true)

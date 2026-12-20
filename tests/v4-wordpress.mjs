@@ -13,6 +13,10 @@ export async function exercise({php,admin,mf,site,gateway,setup,first,ids,zip}){
     body:form?new URLSearchParams(value).toString():JSON.stringify(value)})
  const approved=[]
  php.onMessage(async raw=>{
+   if(raw==='health'){
+     const r=await request('/health')
+     return JSON.stringify({status:r.status,body:await r.text()})
+   }
    const body=JSON.parse(raw)
    assert.ok(body.proof&&body.tool)
    const r=await post('/api/grant/check',body)
@@ -22,8 +26,11 @@ export async function exercise({php,admin,mf,site,gateway,setup,first,ids,zip}){
  php.mkdir('/wp/wp-content/mu-plugins')
  php.writeFile('/wp/wp-content/mu-plugins/local-check.php',`<?php
  add_filter('pre_http_request',function($prev,$args,$url){
-  if($url!=='${gateway}/api/grant/check')return $prev;
-  $r=json_decode(post_message_to_js($args['body']),true);
+  if($url==='${gateway}/health'){
+   if($args['method']!=='GET'||$args['redirection']!==0||!$args['sslverify']||$args['user-agent']!=='FIXVIBE/4')throw new Exception('invalid probe');
+   $r=json_decode(post_message_to_js('health'),true);
+  }elseif($url==='${gateway}/api/grant/check')$r=json_decode(post_message_to_js($args['body']),true);
+  else return $prev;
   return ['response'=>['code'=>$r['status']],'headers'=>[],'body'=>$r['body']];
  },10,3);`)
  const writePlugin=contents=>{for(const [file,bytes] of Object.entries(contents)){
@@ -55,6 +62,11 @@ export async function exercise({php,admin,mf,site,gateway,setup,first,ids,zip}){
  }
  Fixvibe\\v4_set_policy($policy,60);
  echo wp_json_encode(array_keys($policy));`))
+ assert.equal(await admin("echo Fixvibe\\v4_gateway_check();"),'ready')
+ const archive=await request('/plugin.zip')
+ assert.equal(archive.status,302)
+ assert.ok(archive.headers.get('Location').endsWith('/FIXVIBE-'+pkg.version+'.zip'))
+ console.log('PASS WordPress preflight matches public Worker registry, endpoint and package version')
  const ticket=await admin("echo Fixvibe\\make_pair('public_v4');")
  const paired=await setup(owner,'pair',ticket,'public_v4')
  assert.ok(paired.connected,'v4 pair '+JSON.stringify(paired.error))
@@ -125,6 +137,12 @@ export async function exercise({php,admin,mf,site,gateway,setup,first,ids,zip}){
  assert.ok((await call('list_backups')).items.some(x=>x.request_id===commit.request_id))
  assert.ok((await call('recent_activity')).items.some(x=>x.request_id===commit.request_id))
  assert.equal(await admin(`echo get_post_status(${applied.verification.id});`),'draft')
+ const authorView=await call('post_editor_state',{id:applied.verification.id})
+ assert.equal(authorView.editable_draft,true)
+ assert.equal(authorView.title,draft.title)
+ assert.equal(authorView.content,draft.content)
+ await call('post_editor_state',{id:ids.private},true)
+ assert.equal((await call('post_terms_state',{id:ids.public})).id,ids.public)
  const approve=async(op,step=true)=>JSON.parse(await admin(`
  $_COOKIE[LOGGED_IN_COOKIE]=wp_generate_auth_cookie(1,time()+600,'logged_in');
  $op='${op}';

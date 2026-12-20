@@ -1,4 +1,4 @@
-# Public v4 · 4.0.0-alpha.1
+# Public v4 · 4.0.0-beta.1
 
 Availability is local to this build. A test ID identifies a required check, not a pass. Provider operations stay off until independent recovery is configured. The old profiles retain their original routes.
 
@@ -114,7 +114,7 @@ Availability is local to this build. A test ID identifies a required check, not 
 | host_db_restore | host_provider | — | requires_service | — | — | — | independent_provider_required | — | — |
 | host_cache_purge | host_provider | — | requires_service | — | — | — | independent_provider_required | — | — |
 | visual_check | visual_provider | — | requires_service | — | — | — | independent_provider_required | — | — |
-| post_summary | new | post_summary | supported | R0 | none | manage_options, edit_post | — | عنوان و چکیدهٔ نوشته یا برگهٔ عمومی | T03 |
+| post_summary | new | post_summary | supported | R0 | none | manage_options, edit_post | — | عنوان و چکیدهٔ نوشته یا برگهٔ عمومی | T25 |
 | plugin_inventory | new | plugin_inventory | supported | R0 | none | manage_options, activate_plugins | — | نسخه و وابستگی افزونه‌ها | T03 |
 | settings_read | new | settings_read | supported | R0 | none | manage_options | — | تنظیمات نمایش وردپرس | T03 |
 | roles_read | new | roles_read | supported | R0 | none | manage_options, list_users, promote_users | — | نقش‌ها و توانایی‌های قابل واگذاری | T21 |
@@ -123,6 +123,15 @@ Availability is local to this build. A test ID identifies a required check, not 
 | operation_status | new | operation_status | supported | R0 | none | manage_options | — | پیگیری با شناسهٔ درخواست | T12, T13 |
 | package_preflight | new | package_preflight | supported | R0 | none | manage_options | — | بررسی پیش‌نیاز تغییر افزونه یا پوسته | T03 |
 | seo_batch | new | seo_batch | supported | R0 | none | manage_options, edit_post | — | بازبینی سئوی حداکثر ۲۰ صفحه | T26 |
+| post_editor_state | new | post_editor_state | supported | R0 | none | manage_options, edit_post | — | متن پیش‌نویس همین اتصال یا وضعیت نوشتهٔ عمومی | T25 |
+| draft_revise | new | draft_revise | supported | R2 | review | manage_options, edit_post | — | ویرایش متن پیش‌نویس شخصی همین اتصال | T25 |
+| draft_publish | new | draft_publish | supported | R3 | reauth | manage_options, edit_post | — | انتشار عمومی یک پیش‌نویس همین اتصال با تأیید مستقل | T25 |
+| post_terms_state | new | post_terms_state | supported | R0 | none | manage_options, edit_post | — | دسته‌ها و برچسب‌های قابل واگذاری به یک نوشته | T25 |
+| post_terms_patch | new | post_terms_patch | supported | R2 | review | manage_options, edit_post | — | تغییر دسته یا برچسب نوشته با شناسه‌های موجود | T25 |
+| theme_logo_state | new | theme_logo_state | supported | R0 | none | manage_options, edit_theme_options, upload_files | custom_logo | بررسی لوگوی سایت و پوستهٔ فعال | T24 |
+| theme_logo_set | new | theme_logo_set | supported | R2 | review | manage_options, edit_theme_options, upload_files | custom_logo | انتخاب لوگوی سایت از کتابخانهٔ رسانه | T24 |
+| media_detach | new | media_detach | supported | R2 | review | manage_options, upload_files, edit_post | — | برداشتن تصویر شاخص بدون حذف فایل | T28 |
+| custom_css_remove | new | custom_css_remove | supported | R2 | review | manage_options, edit_css, edit_theme_options | — | حذف یک قاعدهٔ ظاهری مدیریت‌شده | T24 |
 | comment_moderate | new | comment_moderate | supported | R2 | review | manage_options, moderate_comments | — | تأیید یا بازگرداندن یک دیدگاه به صف بررسی | T03 |
 | draft_create | new | draft_create | supported | R1 | review_or_explicit_direct | manage_options, edit_posts | — | ایجاد یک پیش‌نویس شخصی | T17 |
 | role_create | new | role_create | supported | R3 | reauth | manage_options, list_users, promote_users, edit_users | — | ساخت نقش محدود جدید | T21 |
@@ -130,7 +139,7 @@ Availability is local to this build. A test ID identifies a required check, not 
 | role_delete | new | role_delete | supported | R3 | reauth | manage_options, list_users, promote_users, edit_users | — | حذف نقش سفارشی خالی | T21 |
 | settings_patch | new | settings_patch | supported | R2 | review | manage_options | — | تغییر تنظیمات نمایش و زمان وردپرس | T03 |
 | custom_css_patch | new | custom_css_patch | supported | R2 | review | manage_options, edit_css, edit_theme_options | — | ویرایش ظاهر یک کلاس یا شناسه در پوسته | T22 |
-| post_revise | new | post_revise | supported | R2 | review | manage_options, edit_post | — | ویرایش عنوان و چکیدهٔ عمومی | T03 |
+| post_revise | new | post_revise | supported | R2 | review | manage_options, edit_post | — | ویرایش عنوان و چکیدهٔ عمومی | T25 |
 | operation_rollback | new | operation_rollback | supported | R3 | reauth | manage_options | — | بازگردانی یک تغییر تأییدشده | T15, T16 |
 | plugin_activate | new | plugin_activate | requires_service | R3 | reauth | manage_options, activate_plugins | independent_provider_required | فعال کردن افزونه | T19, T20 |
 | plugin_deactivate | new | plugin_deactivate | requires_service | R3 | reauth | manage_options, activate_plugins | independent_provider_required | غیرفعال کردن افزونه | T19, T20 |

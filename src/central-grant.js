@@ -15,7 +15,10 @@ export function writesEnabled(env,installation){
 export async function nativeContext(env,owner){
  if(!owner)return null
  const {state}=await account(env,owner)
- return {sub:owner,sites:state.sites.filter(c=>!c.v4&&c.profile!=='public_v4')}
+ const sites=state.sites.filter(c=>!c.v4&&c.profile!=='public_v4')
+ // Never borrow an OAuth grant on the native endpoint, even for the same
+ // Sites user. The hint is deliberately free of hostnames and site counts.
+ return {sub:owner,sites,oauth_required:sites.length!==state.sites.length}
 }
 
 // Reapply the service ceiling and the consent at every resource request and
@@ -118,7 +121,8 @@ async function originalScope(env,c,actor,grant,original_id,undo){
  if(!isUUID(original_id))fail(403,'invalid_scope')
  const key=await intentKey({actor,installation_id:c.v4.installation_id,request_id:original_id})
  const record=(await readRecord(env,key))?.data
- if(!record||record.grant!==grant||!Object.hasOwn(c.v4.tools,record.tool)||undo&&record.tool==='operation_rollback')fail(403,'invalid_scope')
+ if(!record||record.grant!==grant||!Object.hasOwn(c.v4.tools,record.tool)||
+   record.tool==='operation_rollback'&&(undo||!record.original||!Object.hasOwn(c.v4.tools,record.original)))fail(403,'invalid_scope')
  return record.tool
 }
 
@@ -175,7 +179,8 @@ export async function checkGrant(req,env){
    const job=(await readRecord(env,await fleetKey(p.sub,job_id)))?.data
    if(!job||job.cancelled||job.expires<=now()||job.grant!==grant.id||job.client!==p.cid||job.revision!==revision||
      step%2!==1||step!==job.calls.length-1||job.calls[step].child!==q.request_id||
-     job.targets[Math.floor(step/2)].link!==p.link||!fleetSites(state,grant,job.targets))deny()
+     job.targets[Math.floor(step/2)].link!==p.link||!job.targets.every(t=>writesEnabled(env,t.installation_id))||
+     !fleetSites(state,grant,job.targets))deny()
  }
  return json({...p.identity,valid:true})
 }

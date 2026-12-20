@@ -27,6 +27,24 @@ global $wpdb;
 add_filter('send_auth_cookies','__return_false');
 add_action('set_logged_in_cookie',function($cookie){$_COOKIE[LOGGED_IN_COOKIE]=$cookie;});
 login4();
+$probe=null;
+add_filter('pre_http_request',function($prev,$args,$url)use(&$probe){
+    return $url===CENTRAL_GATEWAY.'/health'?$probe:$prev;
+},8,3);
+$probe=new \WP_Error('test');
+ok4(v4_gateway_check()==='network','connection failure before pairing');
+$probe=['response'=>['code'=>403],'headers'=>[],'body'=>'<html>no</html>'];
+ok4(v4_gateway_check()==='blocked','HTTP 403 distinguished from account failures');
+$probe['response']['code']=200;
+ok4(v4_gateway_check()==='invalid','unexpected HTML from proxy');
+$health=['service'=>'FIXVIBE Connect','mcp'=>CENTRAL_GATEWAY.'/api/mcp','ready'=>true,'profiles'=>['legacy']];
+$probe['body']=wp_json_encode($health);
+ok4(v4_gateway_check()==='incompatible','legacy gateway not eligible for public v4');
+$health['profiles'][]='public_v4';
+$probe['body']=wp_json_encode($health+['revision'=>str_repeat('0',64)]);
+ok4(v4_gateway_check()==='incompatible','mismatched tool contract');
+$probe['body']=wp_json_encode($health+['revision'=>V4_REVISION]);
+ok4(v4_gateway_check()==='ready','matching public gateway accepted');
 v4_ledger_install();
 v4_ledger_install();
 ok4(get_option('fxv_v4_schema')==1,'repeatable schema migration');
@@ -84,6 +102,22 @@ denied4(fn()=>v4_submit('settings_patch',$settings,$kid,$key,wp_generate_uuid4()
 ob_start();v4_review_panel();$html=ob_get_clean();
 ok4(str_contains($html,'Fixture after review')&&!str_contains($html,$ctx['proof']),'local review preview');
 ok4(decide4($commit['operation_id'])['status']==='verified'&&get_option('blogname')==='Fixture after review','R2 local review');
+$foreign=array_replace($review,['grant'=>wp_generate_uuid4()]);
+$foreignIntent=v4_submit('settings_patch',['input'=>['blogname'=>'Other grant']],$kid,$key,wp_generate_uuid4(),$foreign,'dry_run');
+$foreignHistory=v4_history('recent_activity',[], $kid,$key,$foreign);
+ok4(array_column($foreignHistory['items'],'request_id')===[$foreignIntent['request_id']]&&$foreignHistory['next']===null,'only current grant in activity index');
+$seen=[];$next=0;$undoSource=null;
+do{
+    $page=v4_history('recent_activity',['limit'=>1,'offset'=>$next],$kid,$key,$review);
+    $next=$page['next'];
+    foreach($page['items'] as $item){
+        $seen[]=$item['request_id'];
+        if($item['action']==='operation_rollback')$undoSource=$item['source_action']??null;
+    }
+}while($next!==null&&count($seen)<10);
+ok4(count(array_unique($seen))===4&&count($seen)===4&&!in_array($foreignIntent['request_id'],$seen,true)&&$undoSource==='draft_create','scoped activity pagination and rollback origin');
+$currentBackups=v4_history('list_backups',['limit'=>1],$kid,$key,$review);
+ok4(array_column($currentBackups['items'],'request_id')===[$commit['request_id']],'only verified reversible backups');
 update_option('blogname','Human edit');
 denied4(fn()=>v4_submit('operation_rollback',['original_id'=>$commit['request_id']],$kid,$key,wp_generate_uuid4(),$review),'rollback stale target');
 $c=v4_submit('settings_patch',$settings,$kid,$key,wp_generate_uuid4(),$review);

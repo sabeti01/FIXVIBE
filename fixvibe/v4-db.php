@@ -42,7 +42,7 @@ function v4_unlock($token){
 function v4_ledger_install(){
     global $wpdb;
     if(!wp_next_scheduled('fxv_v4_gc'))wp_schedule_event(time()+HOUR_IN_SECONDS,'daily','fxv_v4_gc');
-    if((int)get_option('fxv_v4_schema',0)===1)return;
+    if((int)get_option('fxv_v4_schema',0)===1&&get_option('fxv_v4_scope_index'))return;
     $table=$wpdb->prefix.'fxv_operations';
     $charset=$wpdb->get_charset_collate();
     $ok=$wpdb->query("CREATE TABLE IF NOT EXISTS $table (
@@ -50,6 +50,7 @@ function v4_ledger_install(){
         operation_id char(36) NOT NULL,
         source_ref char(37) NOT NULL,
         owner_id bigint unsigned NOT NULL,
+        scope char(64) NULL,
         target_hash char(64) NOT NULL,
         state varchar(32) NOT NULL,
         revision bigint unsigned NOT NULL,
@@ -61,17 +62,27 @@ function v4_ledger_install(){
         UNIQUE KEY op (operation_id),
         UNIQUE KEY commit_once (source_ref),
         KEY owner_queue (owner_id,state,expires),
+        KEY grant_history (scope,updated,operation_id),
         KEY resource (target_hash,state),
         KEY retention (purge_at)
     ) $charset");
     v4_require($ok!==false&&$wpdb->query("SELECT identity_hash,operation_id,source_ref,owner_id,target_hash,state,revision,updated,expires,purge_at,sealed FROM $table LIMIT 0")!==false);
+    // The alpha stored this opaque fingerprint only in the sealed snapshot.
+    // Preserve all rows. New grants cannot inherit an old grant's history.
+    if(!in_array('scope',$wpdb->get_col("SHOW COLUMNS FROM $table"),true)){
+        v4_require($wpdb->query("ALTER TABLE $table ADD COLUMN scope char(64) NULL")!==false);
+        v4_require($wpdb->query("CREATE INDEX grant_history ON $table (scope,updated,operation_id)")!==false);
+    }
+    v4_require($wpdb->query("SELECT scope FROM $table LIMIT 0")!==false);
     update_option('fxv_v4_schema',1,false);
+    update_option('fxv_v4_scope_index',1,false);
 }
 function v4_purge(){
     global $wpdb;
     if((int)get_option('fxv_v4_schema',0)!==1)return;
     // Keep an irreversible tombstone so expiry cannot turn a retry into a new mutation.
-    $wpdb->query($wpdb->prepare("UPDATE {$wpdb->prefix}fxv_operations SET sealed='', state='expired', owner_id=0, target_hash='', revision=revision+1, purge_at=0 WHERE purge_at>0 AND purge_at<=%d",time()));
+    $forget_scope=get_option('fxv_v4_scope_index')?'scope=NULL,':'';
+    $wpdb->query($wpdb->prepare("UPDATE {$wpdb->prefix}fxv_operations SET $forget_scope sealed='', state='expired', owner_id=0, target_hash='', revision=revision+1, purge_at=0 WHERE purge_at>0 AND purge_at<=%d",time()));
 }
 add_action('fxv_v4_gc',__NAMESPACE__.'\v4_purge');
 
@@ -97,6 +108,7 @@ function v4_unpack_record($row){
     v4_require(is_string($json),'snapshot_invalid');
     $record=json_decode($json,true,64,JSON_THROW_ON_ERROR);
     unset($row['sealed']);
+    if(!isset($row['scope']))unset($row['scope']); // Pre-index rows still require the sealed scope.
     foreach($row as $k=>$v)v4_require(isset($record[$k])&&(string)$record[$k]===(string)$v,'snapshot_invalid');
     return $record;
 }
@@ -117,6 +129,7 @@ function v4_save_record(&$record){
     $next['revision']++;
     $next['updated']=time();
     $row=array_intersect_key($next,array_flip(['identity_hash','operation_id','source_ref','owner_id','target_hash','state','revision','updated','expires','purge_at']));
+    if(get_option('fxv_v4_scope_index'))$row['scope']=$next['scope'];
     $row['sealed']=v4_seal_record($next);
     $suppress=$wpdb->suppress_errors();
     try{

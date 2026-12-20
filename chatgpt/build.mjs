@@ -53,13 +53,14 @@ assert.equal(ui.logo, './assets/fixvibe.svg')
 assert.equal(ui.composerIcon, ui.logo)
 assert.match(files[paths[3]].toString(), /viewBox="0 0 128 128"/)
 const {positive, negative} = ext.review.test_cases
-assert.equal(positive.length, 9)
+assert.equal(positive.length, 13)
 assert.equal(negative.length, 4)
 assert.ok([...positive, ...negative].every(c => c.description.trim() && c.prompt.trim()))
 assert.ok(positive.every(c => c.expected_behavior.trim()))
 assert.deepEqual(new Set(positive.flatMap(c => c.tools_triggered.split(/,\s*/))),
   new Set(['connection_status','site_info','read_content','change_content','check_approval_status',
-    'capabilities','draft_create','member_read','member_role','operation_status','operation_rollback','plugin_inventory','package_preflight']))
+    'capabilities','draft_create','member_read','member_role','operation_status','operation_rollback','plugin_inventory','package_preflight',
+    'post_editor_state','draft_revise','draft_publish','post_terms_state','post_terms_patch','theme_logo_state','media_summary','theme_logo_set']))
 
 const zip = zipSync(files, {level: 8, mtime: new Date(2026, 0, 1)})
 const unpacked = unzipSync(zip)

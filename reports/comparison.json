@@ -41,19 +41,19 @@
       "saving_pct": 94.56
     },
     "cold_ms": {
-      "before": 25.2,
-      "after": 26.54,
-      "saving_pct": -5.32
+      "before": 41.55,
+      "after": 24.52,
+      "saving_pct": 40.99
     },
     "median_ms": {
-      "before": 20.99,
-      "after": 21.95,
-      "saving_pct": -4.57
+      "before": 24.49,
+      "after": 17.46,
+      "saving_pct": 28.71
     },
     "p95_ms": {
-      "before": 28.88,
-      "after": 27.14,
-      "saving_pct": 6.02
+      "before": 33.98,
+      "after": 35.13,
+      "saving_pct": -3.38
     },
     "calls": {
       "before": 1.5,
@@ -67,13 +67,13 @@
     },
     "rpc_payload_bytes": {
       "before": 7310.5,
-      "after": 613.5,
+      "after": 613,
       "saving_pct": 91.61
     },
     "wp_payload_bytes": {
       "before": 13476,
-      "after": 1050.5,
-      "saving_pct": 92.2
+      "after": 1050,
+      "saving_pct": 92.21
     }
   },
   "met_estimated_first_use": true,

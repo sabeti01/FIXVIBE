@@ -2,9 +2,13 @@
 
 # FIXVIBE
 
-**Public v4 alpha branch** · [Setup and recovery](docs/V4.fa.md) · [Coverage and limitations](docs/v4-coverage.md) · [Test evidence](docs/v4-validation.md)
+**Public v4 beta branch** · [Setup and recovery](docs/V4.fa.md) · [Coverage and limitations](docs/v4-coverage.md) · [Test evidence](docs/v4-validation.md)
 
-The public download links below refer to the current 3.3.0 release. This branch builds a separate 4.0.0-alpha.1 test package. The new profile requires a matching gateway build and fresh consent.
+**4.0.0-beta.1 for isolated tests only** · [WordPress ZIP](https://github.com/sabeti01/FIXVIBE/raw/refs/heads/feature/public-v4/preview/FIXVIBE-4.0.0-beta.1.zip) · [ChatGPT ZIP](https://github.com/sabeti01/FIXVIBE/raw/refs/heads/feature/public-v4/preview/FIXVIBE-ChatGPT-4.0.0-beta.1.zip) · [SHA-256](https://github.com/sabeti01/FIXVIBE/blob/feature/public-v4/preview/SHA256SUMS.txt)
+
+The public service remains on 3.3.0. The v4 profile requires a matching gateway registry and fresh OAuth consent. Run the preflight in WordPress before pairing. Package operations require separate host recovery. See the [Persian beta guide](docs/V4.fa.md).
+
+نسخهٔ بتا مخصوص آزمون است. درگاه عمومی هنوز روی ۳.۳ است. پیش از اتصال در پیشخوان «آزمایش درگاه پیش از اتصال» را بزنید.
 
 **Free, open-source WordPress MCP connector for AI assistants**
 
