@@ -20,7 +20,7 @@ const tools=Object.fromEntries(Object.entries(registry).filter(([,v])=>!v.disabl
 const details={site,rest_url,central:true,profile:'public_v4',installation_id:randomUUID(),epoch:2,revision,
  expires:new Date(Date.now()+86400000).toISOString()}
 const mf=new Miniflare({modules:true,compatibilityDate:'2026-06-01',script:readFileSync('dist/central/index.js','utf8'),
- bindings:{FXV_PUBLIC_V4_WRITES:'1',FXV_SECRET:randomBytes(32).toString('base64')},r2Buckets:['BUCKET'],
+ bindings:{FXV_PUBLIC_V4_WRITES:'1',FXV_V4_PILOT:details.installation_id,FXV_SECRET:randomBytes(32).toString('base64')},r2Buckets:['BUCKET'],
  async outboundService(req){
    if(req.url===rest_url.replace(/mcp$/,'pair'))return Response.json({...details,key})
    assert.equal(req.url,rest_url)

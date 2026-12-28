@@ -38,7 +38,11 @@ async function pair(owner,site=one,extra={}){
    const status={...link,read:true,review:true,management:false,draft_direct:false,tools:scopes,direct_until:now()+1800,revision,...extra.live}
    return Response.json({result:{content:[{type:'text',text:JSON.stringify(status)}]}})
  }
- try{return await call(owner,{action:'pair',site,ticket,profile:'public_v4'})}
+ try{
+   const result=await call(owner,{action:'pair',site,ticket,profile:'public_v4'})
+   if(result.connected){const ids=new Set((env.FXV_V4_PILOT||'').split(',').filter(Boolean));ids.add(link.installation_id);env.FXV_V4_PILOT=[...ids].join(',')}
+   return result
+ }
  finally{globalThis.fetch=original}
 }
 async function consent(owner){
@@ -118,16 +122,22 @@ test('T07/T10 live grant proof covers every callback field, survives rotation, f
  assert.equal(q.direct,true)
  assert.equal(other.direct,false)
  const {proof,...fields}=q
+ const pilot=env.FXV_V4_PILOT
  assert.deepEqual(await check(q),{...fields,valid:true})
  try{
    delete env.FXV_PUBLIC_V4_WRITES
    await assert.rejects(check(q),error('invalid_grant'))
    env.FXV_PUBLIC_V4_WRITES='1'
+   delete env.FXV_V4_PILOT
+   await assert.rejects(operation(ctx),error('writes_disabled'))
+   await assert.rejects(check(q),error('invalid_grant'))
+   env.FXV_V4_PILOT=q.installation_id+',bad-entry'
+   await assert.rejects(check(q),error('invalid_grant'))
    env.FXV_V4_PILOT=randomUUID()
    await assert.rejects(check(q),error('invalid_grant'))
    env.FXV_V4_PILOT=q.installation_id
    assert.deepEqual(await check(q),{...fields,valid:true})
- }finally{env.FXV_PUBLIC_V4_WRITES='1';delete env.FXV_V4_PILOT}
+ }finally{env.FXV_PUBLIC_V4_WRITES='1';env.FXV_V4_PILOT=pilot}
  for(const delta of [{epoch:2},{actor:hex(32)},{installation_id:randomUUID()},{tool:'member_role'},{grant:randomUUID()},
    {proof:session.creds.access_token},{request_id:randomUUID()},{valid:true},{direct:false}]){
    await assert.rejects(check({...q,...delta}),error('invalid_grant'))
@@ -158,6 +168,7 @@ test('Read-only rollout is enforced at display and submission, including a pilot
  const owner=hex(32),install=randomUUID()
  await pair(owner,one,{pair:{installation_id:install}})
  await pair(owner,two)
+ const pilot=env.FXV_V4_PILOT
  try{
    env.FXV_V4_PILOT=install
    const form=await consent(owner)
@@ -165,6 +176,9 @@ test('Read-only rollout is enforced at display and submission, including a pilot
    assert.doesNotMatch(form.html,/name="tool_1_draft_create"/)
    delete env.FXV_V4_PILOT
    await assert.rejects(form.accept({site_1:'1',tool_1_operation_status:'1',tool_1_draft_create:'1'}),error('invalid_request'))
+   await assert.rejects(form.accept(draft),error('invalid_request'))
+   const missing=await consent(owner)
+   assert.doesNotMatch(missing.html,/name="tool_\d+_draft_create"/)
    delete env.FXV_PUBLIC_V4_WRITES
    await assert.rejects(form.accept(draft),error('invalid_request'))
    const limited=await consent(owner)
@@ -173,7 +187,7 @@ test('Read-only rollout is enforced at display and submission, including a pilot
    env.FXV_PUBLIC_V4_WRITES='1'
    await session.refresh()
    assert.deepEqual((await session.context()).sites[0].v4.tools,{site_info:'read'})
- }finally{env.FXV_PUBLIC_V4_WRITES='1';delete env.FXV_V4_PILOT}
+ }finally{env.FXV_PUBLIC_V4_WRITES='1';env.FXV_V4_PILOT=pilot}
 })
 test('Revocation retries after a conditional write collision and invalidates outstanding consent',async()=>{
  const owner=hex(32)

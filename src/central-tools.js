@@ -56,7 +56,7 @@ async function connections(env,ctx,a){
    entry.writes_enabled=writesEnabled(env,c.v4.installation_id)
    if(!entry.writes_enabled){
      entry.mode='read'
-     entry.permitted_count=Object.values(c.v4.tools).filter(v=>v==='read').length
+     entry.permitted_count=Object.entries(c.v4.tools).filter(([name,v])=>v==='read'&&name!=='fleet_progress').length
    }
  }
  if(ctx.oauth_required)result.public_v4={oauth_required:true,endpoint:audience,
