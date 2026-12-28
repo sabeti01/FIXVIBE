@@ -44,6 +44,7 @@
 #fxv .line input{font:14px Consolas,monospace;background:#f6f9fc;margin:0;min-width:0}
 #fxv .line button{background:#e8efff;color:#1247b7}
 #fxv .secret,#fxv .note{background:#e2faf2}
+#fxv .note.fxv-warning{background:#fff5e0;border-color:#eaba67;color:#734309}
 #fxv summary{cursor:pointer;color:var(--blue);font-weight:bold;overflow-wrap:anywhere}
 #fxv nav{margin-top:26px;gap:0;background:white;border-radius:17px 17px 0 0;padding:5px 3% 0;flex-wrap:wrap}
 #fxv nav button{border-radius:0;background:white;color:#50657b;border-bottom:3px solid transparent;padding:13px}
@@ -63,3 +64,26 @@
 #fxv .web a{display:inline-block;margin:5px}
 
 #fxv .band form{display:inline-block;margin:4px 0 4px 12px}#fxv #newkey{background:transparent;color:white;border:1px solid #ffffff80}#fxv .band button:disabled{opacity:.8;cursor:default}
+#fxv{text-align:start}
+#fxv .band{border-radius:18px;padding:26px 4%;margin-bottom:16px}
+#fxv .band>div,#fxv .band form{width:100%;margin:0}
+#fxv .band form[aria-busy=true] button{opacity:.7;cursor:progress}
+#fxv .band summary{color:#d7ffef}
+#fxv .band p,#fxv .band small{max-width:76ch}
+#fxv .band small{display:block;color:#e8f2ff}
+#fxv .band select{width:auto;text-overflow:ellipsis}
+#fxv .band input[type=checkbox]{width:19px;height:19px;padding:0;min-height:0;vertical-align:middle;margin:0 4px}
+#fxv .band details{margin-block:14px}
+#fxv .band ul{padding-inline-start:20px;list-style:disc}
+#fxv #fxv-consent ul{max-height:240px;overflow:auto}
+#fxv .fxv-actions{display:flex;flex-wrap:wrap;gap:12px;margin:12px 0}
+#fxv .fxv-actions .fxv-resume{border-radius:9px;min-height:44px;background:#a8f3d9;color:#132d46;font-weight:700;text-decoration:none;padding:8px 18px}
+#fxv .fxv-actions :nth-child(2){background:white;color:#1247b7}
+#fxv .fxv-drawer{padding:14px 3%;background:white;border:1px solid var(--line);border-radius:12px;margin-block:8px}
+#fxv summary{padding:7px 0}
+#fxv .fxv-drawer[open]>summary{margin-bottom:12px}
+#fxv .fxv-drawer #newkey{color:var(--blue);border:1px solid var(--blue)}
+#fxv .v4grid small{text-align:start}
+#fxv button{white-space:normal;overflow-wrap:anywhere}
+#fxv[lang=en],#fxv[lang=en] h1{font-family:system-ui,sans-serif}
+@media(max-width:520px){#fxv .fxv-actions>*{width:100%;text-align:center}#fxv .row{grid-template-columns:1fr}#fxv header{flex-wrap:wrap}}

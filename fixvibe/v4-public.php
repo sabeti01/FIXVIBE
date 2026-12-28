@@ -17,9 +17,9 @@ function v4_enabled(){
     try{v4_current_policy(get_current_user_id());return true;}
     catch(\Throwable $error){return false;}
 }
-// Only an explicit admin check or v4 pairing triggers this outbound probe.
+// Only an explicit admin check or central pairing triggers this outbound probe.
 // No ticket, site URL, cookie, policy, account or access token is sent.
-function v4_gateway_check(&$detail=null){
+function v4_gateway_check(&$detail=null,$require_v4=true){
     $detail=[];
     v4_require(is_ssl()&&current_user_can('manage_options')&&gateway()===CENTRAL_GATEWAY,'policy_denied');
     $r=wp_safe_remote_get(CENTRAL_GATEWAY.'/health',['timeout'=>7,'redirection'=>0,'sslverify'=>true,
@@ -38,22 +38,35 @@ function v4_gateway_check(&$detail=null){
     $data=json_decode($body,true,8);
     if(!is_array($data)||($data['service']??null)!=='FIXVIBE Connect'||($data['mcp']??null)!==CENTRAL_GATEWAY.'/api/mcp')return 'invalid';
     if(($data['ready']??null)!==true)return 'unavailable';
-    if(!is_array($data['profiles']??null)||!in_array('public_v4',$data['profiles'],true)||($data['revision']??null)!==V4_REVISION)return 'incompatible';
+    if($require_v4&&(!is_array($data['profiles']??null)||!in_array('public_v4',$data['profiles'],true)||($data['revision']??null)!==V4_REVISION))return 'incompatible';
+    if(($data['form_handoff']??false)===true)$detail['form_handoff']=true;
+    if(($data['codex_loopback']??false)===true)$detail['codex_loopback']=true;
     return 'ready';
 }
 function v4_gateway_notice($code,$detail=[]){
-    $note=match($code){
+    $note=!onboarding_fa()?match($code){
+        'edge_block'=>'Cloudflare stopped this request before sign-in. Send the time and reference ID to the gateway operator.',
+        'rate_limited'=>'Too many requests. Wait a few minutes before checking again.',
+        'blocked'=>'The gateway returned HTTP 403. Check outbound access and gateway restrictions.',
+        'network'=>'Could not reach the gateway securely. Check DNS, TLS and WordPress outbound access.',
+        'unavailable'=>'The gateway is temporarily unavailable. Try again later.',
+        'incompatible'=>'Version 4 requires a matching gateway. Existing connections are unchanged.',
+        'codex_disabled'=>'Codex sign-in is unavailable on this gateway. No new site access was issued. Contact the gateway operator or choose ChatGPT.',
+        'ready'=>'The gateway is reachable and compatible. Sign-in and live permissions still need verification.',
+        default=>'Invalid gateway response. Check service status and HTTPS access.'
+    }:match($code){
         'edge_block'=>'مسیر این میزبان در Cloudflare متوقف شد. شناسهٔ خطا و زمان را به مسئول درگاه بدهید. این بررسی پیش از ورود به حساب انجام می‌شود.',
         'rate_limited'=>'تعداد درخواست‌ها زیاد است. چند دقیقه بعد دوباره بررسی کنید.',
         'blocked'=>'درگاه به درخواست این میزبان پاسخ ۴۰۳ داد. دسترسی خروجی میزبان و محدودیت‌های درگاه را بررسی کنید.',
         'network'=>'ارتباط امن با درگاه برقرار نشد. DNS، گواهی TLS و دسترسی خروجی وردپرس را بررسی کنید.',
         'unavailable'=>'درگاه در حال حاضر آمادهٔ پذیرش اتصال نیست. کمی بعد دوباره امتحان کنید.',
         'incompatible'=>'نسخهٔ درگاه با ابزارهای این بسته همخوان نیست. برای نسخهٔ ۴ باید افزونه و درگاه سازگار باشند. اتصال‌های قبلی تغییری نکرده‌اند.',
+        'codex_disabled'=>'ورود به Codex روی این درگاه فعال نیست. مجوز جدیدی صادر نشد. با مدیر درگاه تماس بگیرید یا ChatGPT را انتخاب کنید.',
         'ready'=>'درگاه از این میزبان در دسترس است و فهرست ابزارها سازگار است. هنوز ورود به حساب و مجوز اجرای ابزارها بررسی نشده است.',
         default=>'پاسخ معتبر از درگاه دریافت نشد. وضعیت سرویس و مسیر HTTPS را بررسی کنید.'
     };
     if($code!=='ready'&&is_string($detail['ray']??null)&&preg_match('/^[0-9a-f]{16,24}-[A-Z]{3}$/D',$detail['ray'])){
-        $note.=' شناسهٔ پیگیری '.$detail['ray'].' · '.gmdate('Y-m-d H:i').' UTC';
+        $note.=onboarding_text(' Reference ',' شناسهٔ پیگیری ').$detail['ray'].' · '.gmdate('Y-m-d H:i').' UTC';
     }
     return $note;
 }
@@ -179,11 +192,11 @@ function v4_status_live($kid,$key){
         $tools[$name]=$mode==='direct_low_risk'&&$v['direct_until']<=time()?'review':$mode;
     }
     return ['profile'=>'public_v4','central'=>true,'review'=>true,'read'=>true,'management'=>false,'draft_direct'=>false,
-        'tools'=>(object)$tools,'fixvibe'=>'4.0.0-beta.2','expires'=>gmdate('c',$key['until'])]+$v;
+        'tools'=>(object)$tools,'fixvibe'=>'4.0.0-beta.3','expires'=>gmdate('c',$key['until'])]+$v;
 }
 function v4_read($name,$args,$kid,$key,$ctx){
     switch($name){
-        case 'site_info':return ['site'=>site_identity(),'url'=>home_url(),'title'=>wp_strip_all_tags(get_bloginfo('name')),'wordpress'=>get_bloginfo('version'),'fixvibe'=>'4.0.0-beta.2','profile'=>'public_v4'];
+        case 'site_info':return ['site'=>site_identity(),'url'=>home_url(),'title'=>wp_strip_all_tags(get_bloginfo('name')),'wordpress'=>get_bloginfo('version'),'fixvibe'=>'4.0.0-beta.3','profile'=>'public_v4'];
         case 'capabilities':return v4_status_live($kid,$key);
         case 'diagnose':return ['site'=>site_identity(),'https'=>is_ssl(),'permalinks'=>(bool)get_option('permalink_structure'),'multisite'=>is_multisite(),
             'recovery'=>v4_recovery_ready('package_update'),'wordpress'=>get_bloginfo('version'),'php'=>PHP_MAJOR_VERSION.'.'.PHP_MINOR_VERSION,'cron_disabled'=>defined('DISABLE_WP_CRON')&&DISABLE_WP_CRON];

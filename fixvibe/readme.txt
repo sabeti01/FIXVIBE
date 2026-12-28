@@ -1,26 +1,48 @@
 === FIXVIBE ===
-Version: 4.0.0-beta.2
+Tags: ai, mcp, wordpress, editor, automation
 Requires at least: 6.4
+Tested up to: 7.2
 Requires PHP: 8.0
+Stable tag: 4.0.0-beta.3
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/old-licenses/gpl-2.0.html
 
-Experimental public v4 profile. Requires a matching central service version and a new OAuth grant. Existing keys do not gain permissions. Local review requires an authenticated WordPress administrator. Only draft creation is eligible for a time-limited direct opt-in. Package changes remain unavailable without an independent recovery adapter. Test on a disposable site before deployment. See docs/V4.fa.md in the source package.
+Connect a WordPress site to an eligible AI client. Choose what it can read and review supported changes in WordPress.
 
-Direct, stateless HTTP MCP endpoint for a single HTTPS WordPress installation.
-Install on each site individually. Open FIXVIBE in wp-admin as an administrator.
-The optional Connect button defaults to https://fixvibe-connect.fixam01.chatgpt.site and sends a one-time ticket only when you initiate a connection. Confirm your WordPress site and your own account. The hosted gateway receives a limited key valid for 90 days. It can read public posts/pages and propose edits for administrator approval. Revoke in the dashboard. See https://fixvibe-connect.fixam01.chatgpt.site/privacy and https://fixvibe-connect.fixam01.chatgpt.site/terms before connecting. Do not send sensitive or patient information. Use in ChatGPT also requires an eligible MCP installation or an approved listing. No FIXVIBE hosting fee for this path.
+== Description ==
+
+Development build for isolated staging. The public 3.3 service cannot authorize the v4 management profile. A compatible publisher deployment is required. Existing permissions are preserved. No public listing or universal account availability is implied.
+
+= External services =
+
+Choosing the hosted connection contacts [FIXVIBE Connect](https://fixvibe-connect.fixam01.chatgpt.site/) for service checks and pairing. A health check sends a server request. Pairing shares your site address, a temporary code, a scoped credential and capability data with the gateway. Once authorized, requested site data and operation results pass through the gateway to the connected client. WordPress may check current authorization with the gateway before applying a change. The service keeps account and site registrations, encrypted credentials, consent and operation metadata. Paired keys last up to 90 days. Revoke the grant in Connect and revoke the key in WordPress when disconnecting. A private gateway has its own operator and data policy.
+[Privacy](https://fixvibe-connect.fixam01.chatgpt.site/privacy) | [Terms](https://fixvibe-connect.fixam01.chatgpt.site/terms)
+
+If you connect ChatGPT or Codex, OpenAI processes prompts and responses under the terms for your account. [OpenAI privacy](https://openai.com/policies/privacy-policy/) | [Terms](https://openai.com/policies/terms-of-use/). The optional image search sends queries and download requests to Wikimedia Commons. [Wikimedia privacy](https://foundation.wikimedia.org/wiki/Policy:Privacy_policy) | [Terms](https://foundation.wikimedia.org/wiki/Policy:Terms_of_Use). Check each image license. Optional self-hosted services require separate setup. Avoid sending credentials, health records and private customer data.
+
+== Installation ==
+
+1. Back up your staging installation and check HTTPS and REST access.
+2. Upload the WordPress ZIP under Plugins, activate it, and open FIXVIBE as an administrator.
+3. Choose site access. Start with read-only. For supported v4 management, review the offered tools and explicitly authorize them.
+4. Choose ChatGPT or Codex. Sign in, verify the site and review the client's permissions. Installation or workspace approval may be required.
+5. In your client run connection_status with verify=true, then confirm the live site identity before editing. A saved key alone does not establish a working connection.
+
+== Frequently Asked Questions ==
+
+= How do I use my own gateway or another MCP client? =
+
 Existing private gateway settings remain in force. Set FIXVIBE_GATEWAY or the dashboard to a trusted HTTPS origin for independent management. Save an empty origin to disable new cloud connections. Direct MCP is independent.
 Start with a read-only key. Use a separate key per client. Keep bearer tokens private.
 Use the MCP URL in the admin screen and Authorization: Bearer <key> from a desktop client without an Origin header.
 Clients supporting fixed request headers can use X-Fixvibe-Key. Never send keys in chat. FIXVIBE is free and open source. Hosting, AI services and private gateway infrastructure are separate. Pairing expires in ten minutes. Paired review keys expire after 90 days. Revoke old keys in WordPress. POST JSON-RPC only. Direct mode has no hosted relay, OAuth flow or built-in model.
 Support depends on WordPress REST, HTTPS, PHP and host configuration. Network activation is untested.
 
-Read keys expose public content, technical inventory, ability metadata and user counts.
+Direct MCP read keys expose public content, technical inventory, ability metadata and user counts.
 Review and direct keys can also read private content and theme source, potentially including sensitive code.
 Review mode queues writes for up to 24 hours. Inspect all arguments before approval.
-Direct mode allows publishing and deletion, including content containing scripts where permitted by the key owner's capabilities.
-Cloud management is opt-in per paired key. Update in place and enable it in the keys tab. Existing paired keys remain content-only until enabled. New drafts may be created directly after separate opt-in. Other management writes require local approval. Theme file writes, CSS publication, skill saving and ability execution always require approval.
+Direct MCP mode allows publishing and deletion, including content containing scripts where permitted by the key owner's capabilities.
+Private gateway management is opt-in per paired key. Update in place and enable it in the keys tab. Existing paired keys remain content-only until enabled. New drafts may be created directly after separate opt-in. Other management writes require local approval. Theme file writes, CSS publication, skill saving and ability execution always require approval.
 Only approve trusted code. Back up the website independently. Protect database backups and exclude REST routes from caching.
 The file editor requires direct filesystem access and edit_themes. It targets either the active stylesheet or a draft created by this key.
 Read limit 2 MiB per file. Search returns up to 100 matches in files under 1 MiB. Approval payload limit 2,000,000 bytes including base64.
@@ -37,3 +59,16 @@ Data stored in site options: hashed credentials, last 100 activity records, pend
 Deactivation revokes keys and clears pending jobs and staged CSS. Uninstallation clears remaining plugin data on this site.
 Published edits, uploaded media and theme file changes remain in place.
 Vazirmatn Arabic subset via Fontsource, SIL OFL. See font-license.txt.
+
+== Changelog ==
+
+= 4.0.0-beta.3 =
+
+* Added bilingual onboarding, permission selection, protected handoff to compatible gateways and existing connection checks.
+* Added scoped live verification and an optional Codex OAuth client flow.
+
+== Upgrade Notice ==
+
+= 4.0.0-beta.3 =
+
+Test on an isolated copy. Update in place to preserve keys. Deactivation revokes access. Back up the database and plugin before upgrading.

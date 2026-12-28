@@ -1,10 +1,11 @@
 import fs from 'node:fs';
+import pkg from '../package.json' with {type:'json'}
 import {PHP} from '@php-wasm/universal';
 import {loadNodeRuntime} from '@php-wasm/node';
 const php=new PHP(await loadNodeRuntime('8.3',{emscriptenOptions:{processId:17}}));
 function copy(src,dst){php.mkdir(dst);for(const d of fs.readdirSync(src,{withFileTypes:true})){let f=src+'/'+d.name,t=dst+'/'+d.name;if(['akismet','code-snippets','wp-config.php'].includes(d.name))continue;if(d.isDirectory())copy(f,t);else php.writeFile(t,fs.readFileSync(f))}}
 copy(process.env.WP_FIXTURE,'/wp');
-php.mkdir('/wp/wp-content/plugins/fixvibe');for(const [file,bytes] of Object.entries(unzipSync(fs.readFileSync('dist/FIXVIBE-4.0.0-beta.2.zip'))))php.writeFile('/wp/wp-content/plugins/'+file,bytes);
+php.mkdir('/wp/wp-content/plugins/fixvibe');for(const [file,bytes] of Object.entries(unzipSync(fs.readFileSync('dist/FIXVIBE-'+pkg.version+'.zip'))))php.writeFile('/wp/wp-content/plugins/'+file,bytes);
 php.writeFile('/wp/wp-content/db.php',php.readFileAsBuffer('/wp/wp-content/plugins/sqlite-database-integration/db.copy'));
 php.writeFile('/wp/wp-config.php',`<?php
 define('DB_NAME','test');define('DB_HOST','localhost');define('DB_USER','test');define('DB_PASSWORD','');
@@ -22,18 +23,30 @@ assert.ok(result.text.includes('PASS deactivated'))
 const ticket=php.readFileAsText('/pair.test')
 const origin='https://cloud.test'
 import {unzipSync} from 'fflate'
-let lose=false
+let lose=false,preflightLoss=0,intents=0
 const mf=new Miniflare({modules:true,script:fs.readFileSync('dist/server/index.js','utf8'),compatibilityDate:'2026-06-01',bindings:{FXV_PROFILE:'full',FXV_SECRET:randomBytes(32).toString('base64')},r2Buckets:['BUCKET'],outboundService:async r=>{
  const url=new URL(r.url)
  const res=await php.run({scriptPath:'/wp/index.php',relativeUri:url.pathname+url.search,protocol:'https',method:'POST',headers:{host:'fixture.test',...Object.fromEntries(r.headers)},body:new Uint8Array(await r.arrayBuffer())})
 
- if(lose){lose=false;return new Response('lost',{status:504})}
+ if(url.href.endsWith('/intent')){
+   intents++
+   if(lose){lose=false;return new Response('lost',{status:504})}
+ }else if(preflightLoss>0){
+   preflightLoss--
+   return new Response('upstream unavailable',{status:503})
+ }
  return new Response(res.text,{status:res.httpStatusCode})
 }})
 const call=async(path,data)=>(await mf.dispatchFetch(origin+path,{method:'POST',headers:{origin,'oai-authenticated-user-id':'test','X-Fixvibe':'setup','Content-Type':'application/json'},body:JSON.stringify(data)})).json()
 try{
  const v=await call('/setup',{action:'pair',origin:'https://fixture.test',ticket})
  assert.equal(v.sites?.[0]?.site,'fixture.test',v.error)
+ const again=await call('/setup',{action:'pair',origin:'https://fixture.test',ticket})
+ assert.equal(again.reused,true)
+ assert.equal(again.existing,'fixture.test')
+ assert.ok(again.replacement?.box)
+ assert.deepEqual(again.sites,v.sites)
+ console.log('PASS repeated private pairing keeps the live WordPress grant')
  const specs=(await call('/mcp',{id:4,method:'tools/list'})).result.tools
  const rpc=async(name,args)=>(await call('/mcp',{id:1,method:'tools/call',params:{name,arguments:{site:'fixture.test',...(!specs.find(t=>t.name===name).annotations.readOnlyHint?{request_id:crypto.randomUUID()}:{}),...args}}})).result
  const info=await rpc('site_info',{})
@@ -104,8 +117,16 @@ const preview=await data('get_preview_url')
 assert.match(preview,/fxv_preview/)
 const edit={path,before,after,sha256:initial.sha256}
 const request_id=crypto.randomUUID()
+const count=intents
+preflightLoss=2
+const unavailable=await rpc('selective_patch',{...edit,request_id})
+assert.ok(unavailable.isError)
+assert.equal(JSON.parse(unavailable.content[0].text).state,'not_submitted')
+assert.equal(intents,count)
+preflightLoss=1
 lose=true
 const lost=await data('selective_patch',{...edit,request_id})
+assert.equal(intents,count+1)
 assert.equal(lost.reconciled,true)
 const replay=await data('selective_patch',{...edit,request_id})
 assert.equal(replay.pending_approval,lost.pending_approval)

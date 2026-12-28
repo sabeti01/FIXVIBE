@@ -88,6 +88,24 @@ test('new domain waits for consent, clears the fragment and shows verified reuse
  assert.equal(c.location.replaced,'/')
  assert.equal(c.requests.length,0)
 })
+test('keeping a private grant sends nothing, replacing sends only the bound proof with the original invitation',async()=>{
+ const replacement={iv:'stub',box:'opaque'}
+ for(const keep of [true,false]){
+  const p=await render({hash:ticket(),reply:q=>q.replace?ok:{...ok,existing:site,replacement}})
+  p.el.accept.onclick()
+  await flush()
+  assert.equal(p.el.replaceBox.hidden,false)
+  assert.equal(p.el.replaceSite.textContent,site)
+  assert.equal(p.requests.length,1)
+  if(keep)p.el.keepKey.onclick()
+  else p.el.replaceKey.onclick()
+  await flush()
+  assert.equal(p.el.replaceBox.hidden,true)
+  assert.equal(p.el.replaceKey.onclick,null)
+  assert.equal(p.requests.length,keep?1:2)
+  if(!keep)assert.deepEqual(p.requests[1].body,{...p.requests[0].body,replace:replacement})
+ }
+})
 test('automatic return only when the pending origin and installation path match',async()=>{
  for(const [suffix,other,route] of [['','','/wp-json/fixvibe/v1/pair'],['/','','/index.php?rest_route=/fixvibe/v1/pair'],['/sub/','/sub','/wp-json/fixvibe/v1/pair']]){
    const ss=store(), p=await render({session:ss})

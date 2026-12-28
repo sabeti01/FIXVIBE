@@ -31,6 +31,21 @@ function copy(src,dst){
 async function install(){
  copy(fixture,'/wp')
  copy(root+'fixvibe','/wp/wp-content/plugins/fixvibe')
+ php.mkdir('/wp/wp-content/mu-plugins')
+ php.writeFile('/wp/wp-content/mu-plugins/onboarding-fixture.php',`<?php
+ if(isset($_SERVER['HTTP_X_FIXTURE_PRIVATE'])){
+     define('FIXVIBE_GATEWAY','https://private.test');
+     if($_SERVER['HTTP_X_FIXTURE_PRIVATE']==='opt-in')define('FIXVIBE_PRIVATE_REVIEW_PAIRING',true);
+ }
+ add_filter('determine_locale',fn($locale)=>($_SERVER['HTTP_X_FIXTURE_LOCALE']??'')==='fa'?'fa_IR':'en_US');
+ add_filter('pre_http_request',function($value,$args,$url){
+     $flag=$_SERVER['HTTP_X_FIXTURE_GATEWAY']??'';
+     if(!in_array($flag,['ready','post','legacy','disabled','malformed'],true)||$url!==Fixvibe\\CENTRAL_GATEWAY.'/health')return $value;
+     $options=$flag==='legacy'?[]:['profiles'=>['legacy','public_v4'],'revision'=>Fixvibe\\V4_REVISION,
+       'form_handoff'=>$flag==='post','codex_loopback'=>$flag==='malformed'?'true':$flag!=='disabled'];
+     return ['headers'=>[],'response'=>['code'=>200],'body'=>wp_json_encode([
+       'service'=>'FIXVIBE Connect','mcp'=>Fixvibe\\CENTRAL_GATEWAY.'/api/mcp','ready'=>true]+$options)];
+ },10,3);`)
  php.writeFile('/wp/wp-content/db.php',php.readFileAsBuffer('/wp/wp-content/plugins/sqlite-database-integration/db.copy'))
  php.writeFile('/wp/wp-config.php',`<?php
  define('DB_NAME','test');define('DB_HOST','localhost');define('DB_USER','test');define('DB_PASSWORD','');
@@ -57,7 +72,53 @@ async function state(reset=false){
  return JSON.parse(r.text)
 }
 const mimes={'.css':'text/css','.js':'application/javascript','.png':'image/png','.gif':'image/gif','.svg':'image/svg+xml','.woff2':'font/woff2','.woff':'font/woff','.jpg':'image/jpeg'}
+async function privateConsent(browser,cookie){
+ const page=await browser.newPage()
+ try{
+   const loadForm=async value=>{
+     const r=await php.run({scriptPath:'/wp/wp-admin/admin.php',relativeUri:'/wp-admin/admin.php?page=fixvibe',method:'GET',protocol:'https',headers:{host,cookie,'x-fixture-private':value}})
+     assert.equal(r.httpStatusCode,200)
+     return page.evaluate(html=>{
+       const form=new DOMParser().parseFromString(html,'text/html').querySelector('#fxv-connect')
+       return {params:new URLSearchParams(new FormData(form)).toString(),present:!!form.querySelector('[value=private_review]')}
+     },r.text)
+   }
+   assert.equal((await loadForm('off')).present,false,'legacy gateway offers no management shortcut')
+   const payload=await loadForm('opt-in')
+   assert.equal(payload.present,true)
+   const submit=(profile,consent,enabled='opt-in')=>{
+     const body=new URLSearchParams(payload.params)
+     body.set('fxv_profile',profile)
+     if(consent)body.set('fxv_management','1')
+     return php.run({scriptPath:'/wp/wp-admin/admin-post.php',relativeUri:'/wp-admin/admin-post.php',method:'POST',protocol:'https',
+       headers:{host,cookie,'x-fixture-private':enabled,'content-type':'application/x-www-form-urlencoded'},body:Buffer.from(body.toString())})
+   }
+   assert.equal((await submit('private_review',false)).httpStatusCode,403,'private management requires explicit consent')
+   assert.equal((await submit('private_review',true,'off')).httpStatusCode,403,'server-side opt-in required')
+   for(const [profile,want] of [['content','content'],['private_review','review']]){
+     const r=await submit(profile,true)
+     assert.equal(r.httpStatusCode,303)
+     const url=new URL(String(r.headers.location))
+     assert.equal(url.origin,'https://private.test')
+     const t=url.hash.split('.')
+     assert.ok(/^[a-f0-9]{32}$/.test(t[2])&&/^[a-f0-9]{48}$/.test(t[3]))
+     const check=await php.run({code:start+"$_SERVER['HTTP_X_FIXTURE_PRIVATE']='opt-in';"+load+`
+       $req=new WP_REST_Request('POST','/fixvibe/v1/pair');
+       $req->set_header('x-fx-id','${t[2]}');$req->set_header('x-fx-code','${t[3]}');
+       $r=Fixvibe\\redeem($req);
+       if(is_wp_error($r))exit(1);
+       $keys=get_option('fxv_keys');$key=end($keys);
+       if(!empty($key['quick'])||$key['mode']!=='review')exit(2);
+       echo Fixvibe\\management($key)?'review':'content';
+       delete_option('fxv_keys');`})
+     assert.equal(check.exitCode,0)
+     assert.equal(check.text,want)
+   }
+   console.log('PASS Private gateway opt-in, explicit approval, content-only default and management restricted to review')
+ }finally{await page.close()}
+}
 async function run(browser,cookie,width){
+ const lang=width===390?'fa':'en'
  const context=await browser.newContext({viewport:{width,height:860},serviceWorkers:'block',proxy:{server:'http://127.0.0.1:9'}})
  const page=await context.newPage()
  const errors=[],dialogs=[]
@@ -93,7 +154,7 @@ async function run(browser,cookie,width){
    const req=route.request(),url=new URL(req.url())
    if(url.origin!==origin)return await route.abort()
    if(url.pathname==='/wp-admin/admin.php'&&url.searchParams.get('page')==='fixvibe'){
-    const headers={host,cookie,'content-type':req.headers()['content-type']||'application/x-www-form-urlencoded'}
+    const headers={host,cookie,'x-fixture-locale':lang,'content-type':req.headers()['content-type']||'application/x-www-form-urlencoded'}
     const r=await php.run({scriptPath:'/wp/wp-admin/admin.php',relativeUri:url.pathname+url.search,method:req.method(),protocol:'https',headers,body:req.postDataBuffer()||undefined})
     assert.equal(r.httpStatusCode,200,'WordPress administrator page response '+String(r.headers.location||'').split('?')[0])
     assert.ok(r.text.includes('id="fxv-permissions"'),'missing WordPress settings')
@@ -111,11 +172,98 @@ async function run(browser,cookie,width){
    await page.goto(pageURL)
    await policy.waitFor()
    assert.equal(await profile.inputValue(),'read')
+   assert.equal(await page.locator('#fxv').getAttribute('lang'),lang)
+   assert.equal(await page.locator('#fxv').getAttribute('dir'),lang==='fa'?'rtl':'ltr')
+   assert.equal(await page.locator('#endpoint').isVisible(),false)
+   assert.equal(await page.locator('#fxv-connect button[name=fxv_client]').count(),2)
+   assert.equal(await page.locator('#fxv-consent').isVisible(),false)
+   if(process.env.FXV_PANEL_CAPTURE){
+     await page.evaluate(()=>document.fonts.ready)
+     await page.screenshot({path:path.join(process.env.FXV_PANEL_CAPTURE,'onboarding-'+width+'.png')})
+   }
+   const connect=async(client,ready=false)=>{
+     const body=await page.locator('#fxv-connect').evaluate(f=>new URLSearchParams(new FormData(f)).toString())
+     return php.run({scriptPath:'/wp/wp-admin/admin-post.php',relativeUri:'/wp-admin/admin-post.php',method:'POST',protocol:'https',
+       headers:{host,cookie,'content-type':'application/x-www-form-urlencoded','x-fixture-locale':lang,'x-fixture-gateway':typeof ready==='string'?ready:ready?'ready':'offline'},
+       body:Buffer.from(body+'&fxv_client='+client)})
+   }
+   const checkHandoff=async(response,client,profile)=>{
+     assert.equal(response.httpStatusCode,200,'compatible gateway negotiates POST')
+     assert.ok(!response.headers.location,'sensitive handoff uses no redirect')
+     const check=await page.evaluate(({html,client,profile})=>{
+       const doc=new DOMParser().parseFromString(html,'text/html')
+       const f=doc.querySelector('form')
+       return f?.method==='post'&&f.action==='https://fixvibe-connect.fixam01.chatgpt.site/handoff'
+         &&f.elements.ticket?.value.startsWith('FX2.')&&f.elements.profile?.value===profile
+         &&f.elements.client?.value===client&&f.elements.lang?.value===document.querySelector('#fxv').lang
+     },{html:response.text,client,profile})
+     assert.equal(check,true,'gateway receives ticket and exact client hints in the POST form')
+   }
+   const ticketCount=async()=>Number((await php.run({code:start+load+`
+     global $wpdb;
+     echo $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM $wpdb->options WHERE option_name LIKE %s",$wpdb->esc_like('fxv_pair_').'%'));`})).text)
+   const initialCount=await ticketCount()
+   for(const flag of ['legacy','malformed','disabled','offline']){
+     assert.equal((await connect('codex',flag)).httpStatusCode,503,'unsupported Codex gateway '+flag)
+   }
+   assert.equal(await ticketCount(),initialCount,'reject unsupported Codex before issuing tickets')
+   const chat=await connect('chatgpt','legacy')
+   assert.equal(chat.httpStatusCode,303,'one-click read connection')
+   assert.ok(String(chat.headers.location).endsWith('&profile=read&client=chatgpt&lang='+lang))
+   await checkHandoff(await connect('chatgpt','post'),'chatgpt','read')
+   await profile.selectOption('content')
+   await checkHandoff(await connect('codex','post'),'codex','content')
+   await profile.selectOption('v4_review')
+   assert.equal(await page.locator('#fxv-consent').isVisible(),true)
+   assert.equal((await connect('codex',true)).httpStatusCode,403,'missing management consent')
+   await page.locator('[name=fxv_management]').check()
+   assert.equal((await connect('codex')).httpStatusCode,503,'no shortcut on incompatible gateway')
+   assert.equal((await connect('codex','disabled')).httpStatusCode,503,'Codex gate precedes saving v4 permissions')
+   assert.deepEqual(await state(),{epoch:0,tools:{},ttl:0})
+   const codex=await connect('codex',true)
+   assert.equal(codex.httpStatusCode,303,'one-click reviewed Codex connection')
+   assert.ok(String(codex.headers.location).endsWith('&profile=public_v4&client=codex&lang='+lang))
+   const grant=await state()
+   assert.ok(grant.tools.site_info==='read'&&grant.tools.draft_create==='review')
+   assert.ok(!Object.values(grant.tools).includes('direct_low_risk')&&!grant.tools.plugin_activate)
+   assert.equal((await connect('codex',true)).httpStatusCode,403,'stale form cannot replace existing policy')
+   assert.deepEqual(await state(),grant)
+   await page.goto(pageURL)
+   assert.equal(await profile.inputValue(),'public_v4')
+   await checkHandoff(await connect('codex','post'),'codex','public_v4')
+   const t=new URLSearchParams(new URL(String(codex.headers.location)).hash.slice(1)).get('pair').split('.')
+   assert.ok(/^[a-f0-9]{32}$/.test(t[2])&&/^[a-f0-9]{48}$/.test(t[3]))
+   const redeem=await php.run({code:start+load+`
+     $req=new WP_REST_Request('POST','/fixvibe/v1/pair');
+     $req->set_header('x-fx-id','${t[2]}');$req->set_header('x-fx-code','${t[3]}');
+     $result=Fixvibe\\redeem($req);
+     echo is_wp_error($result)?'failed':$result->get_status();`})
+   assert.equal(redeem.text,'200')
+   await page.goto(pageURL)
+   assert.equal(await page.locator('#fxv-connect').isVisible(),false,'reuse before pairing')
+   const links=await page.locator('.fxv-resume').evaluateAll(all=>all.map(a=>a.href))
+   assert.deepEqual(links,['chatgpt','codex'].map(c=>'https://fixvibe-connect.fixam01.chatgpt.site/#client='+c+'&lang='+lang))
+   await geometry()
+   const stale=await php.run({code:start+load+`
+     wp_set_current_user(1);
+     Fixvibe\\v4_set_policy(['site_info'=>'read'],0,1);
+     echo 'saved';`})
+   assert.equal(stale.text,'saved')
+   assert.equal((await connect('codex',true)).httpStatusCode,403,'changed saved policy invalidates consent nonce')
+   await page.goto(pageURL)
+   assert.equal(await page.locator('.fxv-resume').count(),0,'stale permission must not show resume')
+   assert.equal(await page.locator('#fxv-connect').isVisible(),true)
+   await php.run({code:start+load+"delete_option('fxv_keys');"})
+   await state(true)
+   await page.goto(pageURL)
+   await geometry()
+   await policy.locator('summary').click()
    assert.equal(await profile.locator('[value=public_v4]').count(),0)
    const checked=page.waitForNavigation({waitUntil:'load'})
    await policy.locator('button[name=fxv_gateway_test]').click()
    await checked
-   assert.match(await policy.locator('[role=status]').innerText(),/درگاه/)
+   assert.match(await policy.locator('[role=status]').innerText(),/درگاه|gateway/i)
+   assert.equal(await policy.locator('[role=status].fxv-warning').count(),1)
    assert.deepEqual(await state(),{epoch:0,tools:{},ttl:0},'preflight cannot save policy')
    assert.equal(await profile.locator('[value=public_v4]').count(),0)
    assert.equal(await rows.count(),Object.keys(registry).length)
@@ -187,6 +335,7 @@ let browser
 try{
  const cookie=await install()
  browser=await chromium.launch({executablePath:process.env.CHROME,args:['--disable-background-networking','--host-resolver-rules=MAP * ~NOTFOUND']})
+ await privateConsent(browser,cookie)
  for(const width of [1340,390])await run(browser,cookie,width)
 }finally{
  if(browser)await browser.close()

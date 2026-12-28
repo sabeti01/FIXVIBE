@@ -11,7 +11,9 @@ summary:focus-visible,a:focus-visible{outline:2px solid #164fce}button{min-heigh
 </style>
 <main><header><span>__VERSION__</span><b>FIXVIBE</b><h1>سایت‌های وردپرس من</h1><p>شناسهٔ حساب مقصد در این درگاه <bdi dir="ltr">__ACCOUNT__</bdi></p><p>برای دیدن دسترسی واقعی و آخرین عملیات، کنار دامنه «بررسی اتصال» را بزنید.</p></header>
 <section><output id="state" role="status">در حال بررسی…</output>
-<div id="approve" hidden><strong dir="ltr" id="domain"></strong><p>اگر شناسهٔ حساب بالا و دامنه درست‌اند، اتصال را تأیید کنید. اجازهٔ خواندن محتوا و پیشنهاد تغییر برای ۹۰ روز صادر می‌شود. اتصال قبلی همین سایت جایگزین می‌شود.</p><button id="accept">تأیید اتصال سایت</button> <button id="cancel">لغو</button></div>
+<div id="approve" hidden><strong dir="ltr" id="domain"></strong><p>حساب و دامنه را بررسی کنید. دسترسی انتخابی وردپرس برای ۹۰ روز صادر می‌شود. با انتخاب مدیریت، دستیار می‌تواند فایل‌های قالب و تنظیمات سایت را بخواند. تغییرات به تأیید مدیر نیاز دارند. اتصال قبلی فقط با تأیید جداگانه جایگزین می‌شود.</p><button id="accept">تأیید اتصال سایت</button> <button id="cancel">لغو</button></div>
+<div id="replaceBox" hidden><p>برای تمدید یا تغییر دسترسی <bdi id="replaceSite"></bdi> می‌توانید کلید را جایگزین کنید. ممکن است با کلید جدید دسترسی مدیریت را از دست بدهید.</p>
+<button id="keepKey">حفظ اتصال فعلی</button> <button id="replaceKey">جایگزینی با مجوز جدید</button></div>
 <div id="list"></div>
 <h2>افزودن سایت</h2><a href="/plugin.zip" download="FIXVIBE-__VERSION__.zip">دریافت افزونهٔ وردپرس FIXVIBE __VERSION__</a><p>پیش از تغییر سایت اصلی، اتصال را در یک محیط آزمایشی بررسی کنید. برای سایت متصل، افزونه را بدون غیرفعال‌سازی جایگزین کنید و در وردپرس از بخش کلیدها «فعال‌سازی مدیریت سایت» را بزنید. اتصال مجدد لازم نیست. برای سایت جدید، افزونه را فعال کنید و نشانی همین درگاه را یک بار در تنظیمات FIXVIBE ذخیره کنید. آدرس نصب را وارد کنید و در پیشخوان، «اتصال به ChatGPT» را بزنید.</p>
 <form id="start"><label>آدرس نصب وردپرس<input required type="url" id="home" placeholder="https://example.com"></label><button>رفتن به پیشخوان</button></form>
@@ -23,6 +25,8 @@ const ticket=new URLSearchParams(location.hash.slice(1)).get('pair')
 if(location.hash)history.replaceState(null,'','/')
 const state=$('state')
 async function run(data){
+ $('replaceBox').hidden=true
+ $('replaceKey').onclick=null
  const buttons=document.querySelectorAll('button')
  buttons.forEach(b=>b.disabled=true)
  state.textContent='در حال بررسی…'
@@ -31,6 +35,14 @@ async function run(data){
  if(!r.ok)throw Error()
  const d=await r.json()
  if(d.error){state.textContent=d.error;return}
+ if(d.replacement&&d.existing){
+   $('replaceSite').textContent=d.existing
+   $('replaceBox').hidden=false
+   $('keepKey').onclick=()=>{$('replaceBox').hidden=true;$('replaceKey').onclick=null}
+   $('replaceKey').onclick=()=>{
+     if(confirm('مجوز فعلی '+d.existing+' با کلید جدید جایگزین شود؟'))run({...data,replace:d.replacement})
+   }
+ }
  $('list').replaceChildren()
  state.textContent=d.notice||(d.connected?'تعداد اتصال‌های ثبت‌شده  '+d.sites.length.toLocaleString('fa-IR'):'هنوز سایتی متصل نیست.')
  for(const s of d.sites){

@@ -1,0 +1,68 @@
+// Uses the user's installed Codex CLI. No shell, external helper, URL override
+// or token argument is accepted by this installer.
+import {spawnSync} from 'node:child_process'
+import {writeFileSync} from 'node:fs'
+import {pathToFileURL} from 'node:url'
+
+export const endpoint='https://fixvibe-connect.fixam01.chatgpt.site/api/mcp'
+const name='fixvibe'
+const dcr=['--oauth-client-registration','dcr']
+function invoke(args,interactive=false){
+ const result=spawnSync('codex',['mcp',...args],{shell:false,encoding:'utf8',
+   ...(interactive?{stdio:'inherit'}:{timeout:10000,windowsHide:true})})
+ if(result.error)throw Error('Codex CLI unavailable. Install a supported Codex CLI or use the manual instructions.')
+ return result
+}
+function existing(run){
+ const read=run(['get',name,'--json'])
+ if(read.status!==0){
+  if(read.status===1&&/^Error: No MCP server named 'fixvibe' found\.\r?$/m.test(read.stderr??''))return false
+  throw Error('Cannot read the named Codex server. No registration attempted.')
+ }
+ let config
+ try{config=JSON.parse(read.stdout)}catch{throw Error('Could not verify the Codex configuration.')}
+ const t=config?.transport
+ if(config?.name!==name||config.enabled!==true||t?.type!=='streamable_http'||t.url!==endpoint||
+    t.bearer_token_env_var||t.http_headers_helper||Object.keys(t.http_headers||{}).length||Object.keys(t.env_http_headers||{}).length){
+  throw Error('The fixvibe name has other settings. Review that server in Codex before continuing.')
+ }
+ return true
+}
+export function projectReference(site){
+ let url
+ try{url=new URL('https://'+site)}catch{}
+ if(!url||site.length>350||url.username||url.password||url.port||!url.hostname.includes('.')||
+    !/^[a-z0-9][a-z0-9.-]+(?:\/[a-zA-Z0-9._~-]+)*$/.test(site)||site!==url.hostname+url.pathname.replace(/\/$/,'')){
+   throw Error('Use an exact canonical site identifier from connection_status, e.g. example.org/shop.')
+ }
+ return JSON.stringify({site},null,2)+'\n'
+}
+export async function setup(args,{run=invoke,request=fetch,write=writeFileSync}={}){
+ if(args.length===2&&args[0]==='--project-site'){
+  write('.fixvibe.project.json',projectReference(args[1]),{flag:'wx',mode:0o600})
+  return 'Project hint saved. Verify it against the authorized site list before use. It grants no permissions.'
+ }
+ if(args.length>1||args.length===1&&!['--check','--reauthorize'].includes(args[0])){
+  throw Error('Usage: node setup.mjs [--check | --reauthorize | --project-site example.org/shop]')
+ }
+ const found=existing(run)
+ if(args[0]==='--check')return found?'Server configured. Use connection_status with verify=true to check live access.':'Server not configured.'
+ if(found&&!args.length)return 'Server configured. Verify it in Codex. Use --reauthorize only if access expired or scope changed.'
+ if(!found&&args.length)throw Error('Start without --reauthorize to register the server first.')
+ const action=found?'login':'add'
+ const help=run([action,'--help'])
+ if(help.status!==0||!help.stdout.includes('--oauth-client-registration'))throw Error('Update the Codex CLI to a release with dynamic OAuth client registration support.')
+ const health=await request(new URL('/health',endpoint),{redirect:'error',signal:AbortSignal.timeout(8000),cache:'no-store'})
+ if(!health.ok)throw Error('FIXVIBE is unavailable. Try again later.')
+ const status=await health.json()
+ if(status?.ready!==true||status.mcp!==endpoint||status.codex_loopback!==true)
+  throw Error('The gateway has not enabled Codex CLI login. Use a supported published plugin or wait for rollout.')
+ if(existing(run)!==found)throw Error('The profile changed during setup. Check your Codex settings.')
+ const result=run([action,name,...(found?[]:['--url',endpoint]),...dcr],true)
+ if(result.status!==0)throw Error('Codex did not complete setup. Use --check before trying again.')
+ return 'Verify connection_status with verify=true in Codex. If login did not start, use --reauthorize.'
+}
+if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
+ try{console.log(await setup(process.argv.slice(2)))}
+ catch(error){console.error(error.message);process.exitCode=1}
+}

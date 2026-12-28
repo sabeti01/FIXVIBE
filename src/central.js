@@ -2,6 +2,10 @@ import {origin,audience,principal,esc,setup,json,throttle,fail} from './central-
 import {metadata,resource,authorize,token,revoke,register} from './central-oauth.js'
 import {mcp} from './central-tools.js'
 import {checkGrant} from './central-grant.js'
+import {checkSite} from './v4-public.js'
+import {handoff} from './v4-handoff.js'
+import pluginZip from 'fxv:zip'
+import {un} from './core.js'
 import {version} from '../package.json'
 import {revision} from './v4-catalog.js'
 import shell from './connect.html'
@@ -11,46 +15,111 @@ import bold from '../fixvibe/bold.woff2'
 const github='https://github.com/sabeti01/FIXVIBE'
 const preview=version.includes('-')
 const guide=github+(preview?'/blob/feature/public-v4/docs/V4.fa.md':'/blob/main/docs/README.fa.md')
-const download=preview?github+'/raw/refs/heads/feature/public-v4/preview/':github+'/releases/download/v'+version+'/'
 const consentInfo='<p>فقط از سایت‌هایی استفاده کنید که مجوز مدیریت آن‌ها را دارید. هیچ اطلاعات درمانی قابل شناسایی، دادهٔ پرداخت یا اطلاعات محرمانه وارد نکنید.</p>'
 const pages={
  '/privacy':['حریم خصوصی','<p>با تأیید شما، FIXVIBE برای ثبت اتصال، از شناسهٔ مختص این سرویس در ChatGPT استفاده می‌کند. نشانی ایمیل فقط برای نمایش حساب در همین صفحه استفاده می‌شود. درگاه به گذرواژهٔ شما دسترسی ندارد.</p><p>برای عبور از صفحهٔ ورود، مجوز یک‌بارمصرف وردپرس موقتاً در همین زبانه نگهداری می‌شود و حداکثر ده دقیقه اعتبار دارد. شناسهٔ حساب به شکل درهم‌سازی‌شده، نشانی سایت، کلید محدود وردپرس و مجوزهای اتصال در فضای خصوصی سرویس به‌صورت رمزگذاری‌شده نگهداری می‌شوند. اعتبار کلید وردپرس ۹۰ روز و مجوز دستیار حداکثر ۳۰ روز است. پایان اعتبار به‌تنهایی به معنای حذف فوری رکورد ذخیره‌شده نیست.</p><p>درگاه روی زیرساخت ChatGPT Sites کار می‌کند. درخواست‌های مجاز بین دستیار، درگاه و وردپرس شما منتقل می‌شوند. در نسخهٔ ۴، درگاه اثرانگشت درخواست و زمان ثبت را برای جلوگیری از تکرار، در فضای رمزگذاری‌شده نگه می‌دارد. متن مقاله و تغییر پیشنهادی در پایگاه دادهٔ درگاه ذخیره نمی‌شود. سرویس میزبان، ChatGPT و وردپرس سیاست‌های خود را برای نگهداری داده و گزارش‌ها دارند.</p><p>برای حذف داده‌های اتصال درگاه، در صفحهٔ اصلی وارد شوید، دسترسی دستیارها را لغو کنید و سایت را قطع کنید. لغو کلید را در وردپرس نیز بررسی کنید. تغییرات پیشین و سابقهٔ گفتگو به‌صورت جداگانه مدیریت می‌شوند.</p>'+consentInfo],
  '/terms':['شرایط استفاده','<p>FIXVIBE Connect سرویس مستقل FIXAM برای مدیریت وردپرس است. استفاده از درگاه مرکزی هزینهٔ اشتراک FIXVIBE ندارد. شرایط حساب، در دسترس بودن امکانات ChatGPT، منابع و سهمیه‌های میزبان مستقل‌اند. این سرویس تضمین دسترسی دائمی یا بدون محدودیت ندارد.</p>'+consentInfo+'<p>ابزارهای اتصال مرکزی بر اساس انتخاب مدیر هر سایت و دامنه‌های مجاز در دسترس‌اند. برای اجرای مستقیم عملیات کم‌خطر در نسخهٔ ۴، مدیر باید قبلاً همان ابزار را در وردپرس مجاز کرده باشد و شما نیز هنگام اتصال آن را انتخاب کنید. عملیات حساس به تأیید جداگانهٔ مدیر در پیشخوان نیاز دارند. پیش از پذیرش، متن و دامنه را کنترل کنید و نسخهٔ پشتیبان مستقل داشته باشید. از ارسال خودکار گسترده و استفادهٔ خارج از مجوز خودداری کنید.</p>'],
  '/support':['راهنمای اتصال','<ol><li>افزونه را روی وردپرس HTTPS نصب و فعال کنید.</li><li>از بخش FIXVIBE روی «اتصال به ChatGPT» بزنید و دامنه، سطح دسترسی و حساب مقصد را تأیید کنید.</li><li>در حساب‌های دارای قابلیت افزودن MCP، در بخش Plugins گزینهٔ Add custom MCP server را انتخاب کنید. نشانی زیر را با روش OAuth اضافه کنید و مراحل نصب و مجوز را کامل کنید.</li></ol><code>'+audience+'</code><p>در حساب‌هایی که این گزینه را ندارند، انتشار عمومی افزونهٔ ChatGPT لازم است. فعال‌سازی روی وردپرس به‌تنهایی کافی نیست.</p><p>در نسخهٔ ۴ تنها با نشانی بالا و تأیید صریح ابزارها دسترسی می‌گیرید. اگر مجوز دستیار منقضی شد، از ChatGPT دوباره وصل شوید. فقط برای تمدید کلید سایت یا تغییر سطح دسترسی، از وردپرس دوباره شروع کنید. کلید یا اطلاعات حساس را در گزارش خطا منتشر نکنید.</p><p><a href="'+guide+'">راهنمای فارسی</a> · <a href="'+github+'/issues">گزارش خطا</a> · <a href="'+github+'/security/advisories/new">گزارش خصوصی امنیتی</a> · <a href="'+github+'/blob/main/fixvibe/font-license.txt">مجوز فونت وزیرمتن</a></p>']
 }
+const englishPages={
+ '/privacy':`<p>With your permission, FIXVIBE uses a service-specific ChatGPT account identifier. The email address is used to identify your account on this screen. FIXVIBE never receives your password.</p>
+ <p>To complete sign-in, a single-use pairing request stays temporarily in this tab for up to ten minutes. The gateway encrypts a hashed account identifier, site addresses, scoped WordPress keys and assistant grants in private storage. A WordPress key lasts 90 days. An assistant grant lasts up to 30 days. Expiration does not immediately delete stored records.</p>
+ <p>The gateway operates on ChatGPT Sites and relays authorized requests between your assistant and WordPress. Version 4 stores encrypted request fingerprints and timestamps to prevent repeats. It does not store article bodies or proposed edits in its database. Hosting providers, ChatGPT and WordPress have separate retention policies.</p>
+ <p>This tab remembers your language and assistant choice. If you opt in to organizing sites, this browser saves favorite flags and group numbers under opaque identifiers. Use Forget local preferences to clear them.</p>
+ <p>To remove gateway connections, sign in, revoke assistant grants and disconnect your sites. Check revocation in WordPress. Previously applied changes and chat history are managed separately.</p>`,
+ '/terms':`<p>FIXVIBE Connect is an independent WordPress service from FIXAM. The shared gateway does not require a FIXVIBE subscription. Account terms, feature availability, provider resources and quotas apply independently. Uninterrupted or unlimited access is not guaranteed.</p>
+ <p>Tools are limited to authorized sites and administrator-selected permissions. In version 4, direct execution of eligible low-risk operations requires explicit selection both in WordPress and in the assistant consent form. Sensitive actions require separate administrator approval. Check the target and proposed change before approving. Keep independent backups. Do not send unauthorized requests or automated bulk traffic.</p>`,
+ '/support':`<ol><li>Install and activate FIXVIBE on an HTTPS WordPress site.</li><li>Choose your assistant in the WordPress FIXVIBE panel. Verify the destination account, site address and permissions.</li><li>Follow this gateway’s assistant setup instructions. On eligible ChatGPT accounts, use Plugins and Add custom MCP server with OAuth. If setup is unavailable, check your account and workspace policy. Local client sign-in requires a compatible gateway deployment.</li></ol>
+ <code>${audience}</code>
+ <p>Authorize only the sites and tools you need. Renew assistant access in the client. Return to WordPress to replace an expired key or change the allowed site profile. Never include secrets or confidential information in reports.</p>
+ <p><a href="${github}">Project documentation</a> · <a href="${github}/issues">Report a problem</a> · <a href="${github}/security/advisories/new">Private security report</a> · <a href="${github}/blob/main/fixvibe/font-license.txt">Font license</a></p>`
+}
 function dashboard(owner,env){
  const listing=/^https:\/\/chatgpt\.com\/(?:plugins|apps)\/[a-zA-Z0-9._/-]+$/.test(env.FXV_LISTING_URL||'')?env.FXV_LISTING_URL:''
- if(!owner)return '<p>با حساب خودتان سایت‌های وردپرسی را به FIXVIBE متصل کنید. برای استفاده از درگاه مرکزی به سرور جدا یا اشتراک FIXVIBE نیاز ندارید.</p><p id="signin-note" role="status">اتصال وردپرس را از دکمهٔ «اتصال به ChatGPT» در پیشخوان آغاز کنید.</p><a class="action" target="_top" href="/signin-with-chatgpt?return_to=%2F" id="login">ورود با ChatGPT</a><p class="fine">ادامه با پذیرش <a href="/terms">شرایط استفاده</a> و <a href="/privacy">حریم خصوصی</a> است. استفاده در گفتگو به مجوز نصب اتصال در حساب شما بستگی دارد.</p>'
- return '<section id="pairing" hidden><h2>تأیید دامنه</h2><code id="domain"></code><strong id="profile"></strong><p>کلید اتصال ۹۰ روز اعتبار دارد. دسترسی با سطح انتخاب‌شده در وردپرس صادر می‌شود. اتصال قبلی همین نصب در این حساب جایگزین و مجوزهای قبلی لغو می‌شوند. در نسخهٔ ۴ می‌توانید هنگام اتصال به ChatGPT ابزارها را محدودتر کنید. تغییر نقش و بازگردانی نیازمند تأیید مستقل مدیرند. برای اجرای مستقیم عملیات کم‌خطر، مجوز جداگانه در پیشخوان و فرم اتصال لازم است.</p>'+consentInfo+
- '<button id="accept">تأیید اتصال سایت</button> <a class="minor" href="/">لغو</a></section><p id="status" role="status">در حال بررسی اتصال…</p><div id="sites"></div><button hidden class="minor" id="revoke">لغو مجوز دستیارها</button><section id="next" hidden><h2>استفاده در ChatGPT</h2>'+
- (listing?'<a class="action" href="'+esc(listing)+'">نصب در ChatGPT</a>':'<p>سایت به درگاه متصل است. برای استفاده در گفتگو، در حساب دارای امکان افزودن MCP، بخش Plugins و سپس Add custom MCP server را باز کنید. این نشانی را با OAuth اضافه کنید و به همین حساب مجوز دهید. اگر قبلاً متصل بوده‌اید، پس از افزودن سایت جدید مجوز را تمدید کنید.</p><code id="endpoint">'+audience+'</code><button class="minor" id="copy">کپی آدرس MCP</button> <a href="https://chatgpt.com/plugins" target="_blank" rel="noopener">باز کردن Plugins</a><p class="fine">اگر حساب شما گزینهٔ Add ZIP file دارد، می‌توانید <a href="'+download+'FIXVIBE-ChatGPT-'+version+'.zip">بستهٔ مخصوص ChatGPT</a> را هم از بخش Plugins وارد کنید. مجوز اتصال جداگانه است. نصب از فهرست عمومی به تأیید OpenAI نیاز دارد.</p>')+
- '<p>برای بررسی دسترسی از دستیار بخواهید نام و نشانی سایت متصل را با <bdi>site_info</bdi> گزارش کند.</p></section>'
+ if(!owner)return `
+ <p data-en="Connect WordPress with your own account. No separate gateway is required.">با حساب خودتان سایت‌های وردپرسی را به FIXVIBE متصل کنید. نیازی به سرور جدا نیست.</p>
+ <p id="signin-note" role="status" data-en="Start in the FIXVIBE panel in WordPress.">اتصال وردپرس را از بخش FIXVIBE پیشخوان آغاز کنید.</p>
+ <a class="action" target="_top" href="/signin-with-chatgpt?return_to=%2F" id="login" data-en="Sign in with ChatGPT">ورود با ChatGPT</a>
+ <p class="fine"><span data-en="By continuing, you accept the following policies. Your client must support this integration.">ادامه به معنای پذیرش شرایط زیر است. دستیار شما باید از این اتصال پشتیبانی کند.</span>
+ <a href="/terms" data-en="Terms">شرایط استفاده</a> · <a href="/privacy" data-en="Privacy">حریم خصوصی</a></p>`
+ const web=listing?`<a class="action" href="${esc(listing)}" data-en="Open FIXVIBE in ChatGPT">باز کردن FIXVIBE در ChatGPT</a>`:`
+ <p data-en="If your account supports Add custom MCP server, open Plugins, choose that option, paste this address and select OAuth. Otherwise ask your workspace administrator about availability.">در بخش Plugins گزینهٔ Add custom MCP server را انتخاب کنید. نشانی زیر را با OAuth اضافه کنید. اگر این گزینه را ندارید، دسترسی حساب را با مدیر فضای کاری بررسی کنید.</p>
+ <code id="endpoint">${audience}</code>
+ <button class="minor" id="copy" data-en="Copy address">کپی آدرس</button> <a id="open-plugins" class="action" href="https://chatgpt.com/plugins" target="_blank" rel="noopener noreferrer" data-en="Copy address and open Plugins">کپی آدرس و باز کردن Plugins</a>`
+ const cli=env.FXV_CODEX_LOOPBACK==='1'?`
+ <p data-en="In a supported Codex CLI, run this once and approve access in your browser.">این دستور را یک بار در نسخهٔ سازگار Codex CLI اجرا و دسترسی را در مرورگر تأیید کنید.</p>
+ <code id="command">codex mcp add fixvibe --url ${audience} --oauth-client-registration dcr</code>
+ <button class="minor" id="copy-cli" data-en="Copy command">کپی دستور</button>
+ <details><summary data-en="Browser did not open?">مرورگر باز نشد؟</summary>
+ <code>codex mcp login fixvibe --oauth-client-registration dcr</code></details>`:
+ '<p data-en="Codex sign-in is disabled on this gateway. Keep your WordPress connection.">ورود Codex روی این درگاه فعال نیست. اتصال وردپرس را نگه دارید.</p>'
+ return `<section id="pairing" hidden>
+ <h2 data-en="Confirm your website">تأیید دامنه</h2><code id="domain"></code><strong id="profile"></strong>
+ <p data-en="Authorize this account for up to 90 days. You can narrow access in the assistant. Direct actions require separate permission in WordPress and in the assistant.">دسترسی این حساب حداکثر ۹۰ روز اعتبار دارد. در دستیار می‌توانید مجوزها را محدودتر کنید. اجرای مستقیم به اجازهٔ جداگانه در وردپرس و دستیار نیاز دارد.</p>
+ <p data-en="Only connect sites you can administer. Keep confidential, health and payment data out of this service.">فقط سایتی را وصل کنید که مجوز مدیریت آن را دارید. اطلاعات محرمانه، درمانی یا پرداخت را ارسال نکنید.</p>
+ <button id="accept" data-en="Confirm website">تأیید اتصال سایت</button> <a class="minor" href="/" data-en="Cancel">لغو</a></section>
+ <p id="status" role="status" data-en="Checking your account…">در حال بررسی حساب…</p>
+ <section id="replacement" hidden><p id="replace-description"></p>
+ <button id="keep" class="minor" data-en="Keep existing key">حفظ کلید فعلی</button>
+ <button id="replace" class="minor" data-en="Replace key and revoke previous grants">جایگزینی کلید و لغو مجوزهای قبلی</button></section>
+ <div id="organizer" hidden>
+ <div id="filters" hidden>
+ <input id="find-site" type="search" dir="auto" autocomplete="off">
+ <select id="group-filter"></select></div>
+ <details><summary data-en="Organize sites on this device">مرتب‌سازی سایت‌ها در این دستگاه</summary>
+ <p data-en="Save favorites and numbered groups in this browser only. Searches and domain names are never saved here. Clearing preferences does not change connections.">علاقه‌مندی‌ها و گروه‌های شماره‌دار فقط در همین مرورگر ذخیره می‌شوند. نام دامنه و جستجوها در تنظیمات محلی ذخیره نمی‌شوند. پاک کردن تنظیمات به اتصالات آسیبی نمی‌زند.</p>
+ <button class="minor" id="remember" data-en="Enable local preferences">فعال‌سازی تنظیمات محلی</button>
+ <button class="minor" id="forget" data-en="Forget local preferences">حذف تنظیمات محلی</button>
+ <small role="status" id="local-notice"></small></details>
+ <p id="no-sites" role="status" hidden data-en="No matching sites.">سایتی یافت نشد.</p></div>
+ <div id="sites"></div>
+ <section id="next" hidden><h2 data-en="Authorize your assistant">مجوز دستیار</h2>
+ <p data-en="For a new site, authorize it in your assistant using this account. If already authorized, verify it in a chat.">برای سایت جدید، در دستیار با همین حساب مجوز دهید. اگر قبلاً مجوز داده‌اید، اتصال را در گفتگو بررسی کنید.</p>
+ <div class="clients"><button id="web" aria-controls="chatgpt">ChatGPT Web</button><button id="cli" aria-controls="codex">Codex</button></div>
+ <div id="chatgpt">${web}</div><div id="codex" hidden>${cli}</div>
+ <p class="fine" data-en="In a new chat, ask FIXVIBE to check the live connection with connection_status and confirm the exact website and permissions.">در گفتگوی جدید از FIXVIBE بخواهید با connection_status اتصال زنده، نشانی دقیق و مجوزها را بررسی کند.</p></section>
+ <button hidden class="minor" id="revoke" data-en="Revoke all assistant grants">لغو مجوز دستیارها</button>`
 }
 async function handle(req,env){
  const url=new URL(req.url),p=url.pathname,get=req.method==='GET',post=req.method==='POST'
  if(url.origin!==origin)fail(400,'invalid_origin')
- if(get&&p==='/health')return json({service:'FIXVIBE Connect',version,ready:Boolean(env.BUCKET&&env.FXV_SECRET),mcp:audience,profiles:['legacy','public_v4'],revision})
+ if(get&&p==='/health')return json({service:'FIXVIBE Connect',version,ready:Boolean(env.BUCKET&&env.FXV_SECRET),mcp:audience,profiles:['legacy','public_v4'],revision,form_handoff:true,codex_loopback:env.FXV_CODEX_LOOPBACK==='1'})
+ if(post&&p==='/handoff')return handoff(req)
  if(post&&p==='/api/grant/check')return checkGrant(req,env)
  if(get&&['/.well-known/oauth-protected-resource','/.well-known/oauth-protected-resource/api/mcp'].includes(p))return json(resource)
  if(get&&p==='/.well-known/oauth-authorization-server')return json(metadata)
  if(get&&p==='/.well-known/openai-apps-challenge'&&env.FXV_DOMAIN_CHALLENGE)return new Response(env.FXV_DOMAIN_CHALLENGE,{headers:{'Content-Type':'text/plain','Cache-Control':'no-store'}})
- if(get&&p==='/plugin.zip')return Response.redirect(download+'FIXVIBE-'+version+'.zip',302)
+ // Ship exactly the WordPress package matching this Worker, including pilots
+ // whose beta hasn't been published to GitHub. Never serve a moving branch.
+ if(get&&p==='/plugin.zip')return new Response(un(pluginZip),{headers:{
+   'Content-Type':'application/zip','Content-Disposition':'attachment; filename="FIXVIBE-'+version+'.zip"',
+   'X-Content-Type-Options':'nosniff','Cache-Control':'no-store'
+ }})
  if(get&&p==='/favicon.ico')return new Response(null,{status:204})
  if(get&&p==='/robots.txt')return new Response('User-agent: *\nDisallow: /oauth/\nDisallow: /setup\n')
  const owner=await principal(req)
- function render(title,content,status=200){
+ function render(title,content,status=200,localRedirect){
    const nonce=crypto.randomUUID().replaceAll('-','')
    const account=owner&&status===200?'<div id="account"><bdi>'+esc(req.headers.get('oai-authenticated-user-email')||owner.slice(0,12))+'</bdi> · <a href="/signout-with-chatgpt?return_to=%2F" target="_top">خروج</a></div>':''
    const html=shell.replace(/__(TITLE|CONTENT|ACCOUNT|REGULAR|BOLD|NONCE|VERSION)__/g,(_,k)=>({TITLE:title,CONTENT:content,ACCOUNT:account,REGULAR:regular,BOLD:bold,NONCE:nonce,VERSION:version})[k])
    // Consent form POST needs Origin. Keep OAuth query parameters out of Referer.
    const policy=p==='/oauth/authorize'?'strict-origin':'no-referrer'
+   // OAuth validates and binds the exact callback to the client before consent.
+   // Only the corresponding consent response may redirect to that listener.
+   const local=p==='/oauth/authorize'&&env.FXV_CODEX_LOOPBACK==='1'&&
+     /^http:\/\/(?:127\.0\.0\.1|\[::1\]):[1-9]\d{0,4}\/callback$/.test(localRedirect)?' '+localRedirect:''
    return new Response(html,{status,headers:{'Content-Type':'text/html;charset=UTF-8','Cache-Control':'private, no-store','Referrer-Policy':policy,'X-Content-Type-Options':'nosniff',
-    'Content-Security-Policy':"default-src 'none'; script-src 'nonce-"+nonce+"'; style-src 'nonce-"+nonce+"'; font-src data:; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self' https://chatgpt.com"}})
+    'Content-Security-Policy':"default-src 'none'; script-src 'nonce-"+nonce+"'; style-src 'nonce-"+nonce+"'; font-src data:; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self' https://chatgpt.com"+local}})
  }
- if(get&&Object.hasOwn(pages,p))return render(...pages[p])
+ if(get&&Object.hasOwn(pages,p)){
+   const [title,content]=pages[p]
+   const display=p==='/privacy'?'<p>زبان و دستیار انتخابی شما در این زبانه حفظ می‌شوند. در صورت فعال‌سازی مرتب‌سازی سایت‌ها، مرورگر علاقه‌مندی‌ها و شمارهٔ گروه‌ها را با شناسه‌های غیرمستقیم نگه می‌دارد. با «حذف تنظیمات محلی» آن‌ها را پاک کنید.</p>':''
+   const confidential=p==='/support'?'':'<p>Use this service only for sites you are authorized to manage. Do not submit identifiable health information, payment details or confidential data.</p>'
+   return render(title,'<div class="page-fa" lang="fa">'+content+display+'</div><div class="page-en" lang="en">'+englishPages[p]+confidential+'</div>')
+ }
  if(get&&p==='/')return render(owner?'سایت‌های وردپرس من':'اتصال وردپرس به ChatGPT',dashboard(owner,env))
  if(p==='/mcp'||p==='/api/mcp')return mcp(req,env,owner,p==='/api/mcp')
- if(post&&p==='/setup')return setup(req,env,owner)
+ if(post&&p==='/setup')return setup(req,env,owner,checkSite)
  try{
    if(p.startsWith('/oauth/'))throttle('oauth/'+(owner||req.headers.get('CF-Connecting-IP')||'shared'),120)
    if((get||post)&&p==='/oauth/authorize')return await authorize(req,env,owner,render)
@@ -66,11 +135,22 @@ async function handle(req,env){
      state_changed:'اتصال هم‌زمان در صفحهٔ دیگری تغییر کرد. دوباره شروع کنید.',
      rate_limited:'تعداد درخواست‌ها زیاد است. یک دقیقه دیگر تلاش کنید.'
    }
+   const english={
+     login_required:'Your session ended. Sign in, then restart authorization from your assistant.',
+     invalid_origin:'The form origin could not be verified. Open the request in your main browser.',
+     consent_expired:'The five-minute consent request expired or the account changed. Start again with the account linked to WordPress.',
+     select_site:'Select at least one website before authorizing.',
+     select_tool:'Choose at least one permitted tool for each selected v4 site.',
+     missing_dependency:'Select request tracking for changes and SEO reading for batch SEO.',
+     state_changed:'The connection changed in another window. Start again.',
+     rate_limited:'Too many requests. Please retry in one minute.',
+     invalid_request:'The request is invalid or temporarily unavailable. Start a new connection from your assistant.'
+   }
    const reason=Object.hasOwn(messages,e?.data?.code)?e.data.code:'invalid_request'
    const ref=crypto.randomUUID().slice(0,12)
    console.warn('FIXVIBE consent',reason,ref)
-   const action=reason==='login_required'?'<a class="action" href="/signin-with-chatgpt?return_to=%2F" target="_top">ورود با ChatGPT</a>':'<a class="action" href="https://chatgpt.com/plugins" target="_top" rel="noreferrer">شروع مجدد در ChatGPT</a>'
-   return render('اتصال کامل نشد','<p>'+(messages[reason]||'درخواست تأیید معتبر نیست یا سرویس موقتاً در دسترس نیست. از ChatGPT دوباره شروع کنید.')+'</p>'+action+'<p class="fine">شناسهٔ پیگیری <bdi>'+ref+'</bdi></p>',e?.data?.status||503)
+   const action=reason==='login_required'?'<a class="action" href="/signin-with-chatgpt?return_to=%2F" target="_top" data-en="Sign in with ChatGPT">ورود با ChatGPT</a>':'<a class="action" href="/" target="_top" rel="noreferrer" data-en="Review sites and restart in your assistant">بررسی سایت‌ها و شروع مجدد از دستیار</a>'
+   return render('اتصال کامل نشد','<p data-en="'+esc(english[reason])+'">'+(messages[reason]||'درخواست تأیید معتبر نیست یا سرویس موقتاً در دسترس نیست. از دستیار دوباره شروع کنید.')+'</p>'+action+'<p class="fine"><span data-en="Reference">شناسهٔ پیگیری</span> <bdi>'+ref+'</bdi></p>',e?.data?.status||503)
  }
  if(post&&p==='/oauth/register')return register(req,env)
  if(post&&p==='/oauth/token')return token(req,env)

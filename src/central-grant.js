@@ -166,7 +166,7 @@ export async function checkGrant(req,env){
  // Read the grant last. Disconnect, token revocation, per-tool reduction,
  // key replacement and expired pairings invalidate pending work immediately.
  const {state}=await account(env,p.sub)
- const grant=state.grants.find(g=>g.id===q.grant&&g.cid===p.cid&&g.refresh&&g.scope.split(' ').includes('wordpress'))
+ const grant=state.grants.find(g=>g.id===q.grant&&g.cid===p.cid&&g.refresh&&(!g.local||env.FXV_CODEX_LOOPBACK==='1')&&g.scope.split(' ').includes('wordpress'))
  const paired=state.sites.find(c=>c.link===p.link)
  const c=grant&&paired&&scopedV4(paired,grant)
  const mode=c?.v4.tools[q.tool]

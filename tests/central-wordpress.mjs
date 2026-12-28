@@ -21,7 +21,7 @@ assert.ok(fs.existsSync(path.join(fixture, sqlite, 'db.copy')), 'SQLite fixture 
 const worker = fs.readFileSync('dist/central/index.js', 'utf8')
 const zip = unzipSync(fs.readFileSync('dist/FIXVIBE-' + pkg.version + '.zip'))
 const phpVersion = process.env.FXV_TEST_PHP || '8.3'
-assert.ok(['8.1', '8.3'].includes(phpVersion), 'FXV_TEST_PHP must be 8.1 or 8.3')
+assert.ok(['8.0','8.1', '8.3'].includes(phpVersion), 'FXV_TEST_PHP must be 8.0, 8.1 or 8.3')
 console.log('WordPress integration PHP', phpVersion)
 const php = new PHP(await loadNodeRuntime(phpVersion, { emscriptenOptions: { processId: 23 } }))
 
@@ -95,7 +95,7 @@ async function wordpress(request) {
   return new Response(result.text, { status: result.httpStatusCode, headers: { 'Content-Type': 'application/json' } })
 }
 
-let mf
+let mf,tls
 async function post(endpoint, user, body) {
   const headers = { 'Content-Type': 'application/json', 'oai-authenticated-user-id': user }
   if (endpoint === '/setup') Object.assign(headers, { Origin: gateway, 'X-Fixvibe': 'setup' })
@@ -130,9 +130,10 @@ const newPair = () => admin('echo Fixvibe\\make_pair();')
 
 try {
   const ids = await install()
+  if(process.env.FXV_TEST_TLS==='1')tls=await (await import('./wordpress-tls.mjs')).wordpressTLS(site,wordpress)
   mf = new Miniflare({
     modules: true, script: worker, compatibilityDate: '2026-06-01', r2Buckets: ['BUCKET'],
-    bindings: { FXV_PUBLIC_V4_WRITES:'1', FXV_SECRET: randomBytes(32).toString('base64') }, outboundService: wordpress
+    bindings: { FXV_PUBLIC_V4_WRITES:'1', FXV_CODEX_LOOPBACK:process.env.FXV_TEST_CODEX_WP==='1'?'1':'0', FXV_SECRET: randomBytes(32).toString('base64') }, outboundService: tls?.send||wordpress
   })
   if(process.env.V4_ONLY!=='1'){
   const ticket = await newPair()
@@ -277,6 +278,7 @@ try {
   const {exercise}=await import('./v4-wordpress.mjs')
   await exercise({php,admin,mf,site,gateway,setup,first,ids,zip})
 } finally {
+  tls?.close()
   if (mf) await mf.dispose()
   php.exit(0)
 }

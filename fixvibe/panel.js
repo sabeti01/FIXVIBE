@@ -1,6 +1,31 @@
 (()=>{
  const root=document.querySelector('#fxv');
  if(!root)return;
+ const form=root.querySelector('#fxv-connect')
+ if(form){
+   const selector=form.querySelector('[name=fxv_profile]')
+   const check=form.querySelector('[name=fxv_management]')
+   const status=form.querySelector('#fxv-progress')
+   const update=()=>{
+     if(!check)return
+     const review=['v4_review','private_review'].includes(selector.value)
+     form.querySelector('#fxv-consent').hidden=!review
+     check.required=review
+     if(!review)check.checked=false
+   }
+   selector.addEventListener('change',update)
+   update()
+   form.addEventListener('submit',e=>{
+     if(form.getAttribute('aria-busy')==='true'){e.preventDefault();return}
+     form.setAttribute('aria-busy','true')
+     status.textContent=root.lang==='fa'?'در حال انتقال به درگاه…':'Opening the gateway…'
+   })
+   window.addEventListener('pageshow',()=>{
+     form.removeAttribute('aria-busy')
+     status.textContent=''
+     update()
+   })
+ }
  const policy=root.querySelector('#fxv-permissions')
  if(policy){
    const rows=[...policy.querySelectorAll('[data-topic]')]
@@ -37,7 +62,7 @@
     for(const t of all('nav button'))t.setAttribute('aria-pressed',String(t===b));
     for(const v of all('.view'))v.hidden=v.id!==b.dataset.show;
  };
- for(const b of all('.danger'))b.closest('form').addEventListener('submit',e=>{if(e.submitter===b&&!confirm(b.textContent+'؟'))e.preventDefault()});
+ for(const b of all('.danger'))b.closest('form').addEventListener('submit',e=>{if(e.submitter===b&&!confirm(b.textContent+(root.lang==='fa'?'؟':'?')))e.preventDefault()});
  if($('#token'))history.replaceState(null,'',location.href);
  $('#test')?.addEventListener('click',async()=>{
    const out=$('#feedback');out.textContent='در حال بررسی…';

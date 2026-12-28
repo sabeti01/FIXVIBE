@@ -2,15 +2,15 @@
 namespace Fixvibe;
 defined('ABSPATH') || exit;
 add_filter('plugin_action_links_fixvibe/fixvibe.php',function($links){
-    array_unshift($links,'<a href="'.esc_url(admin_url('admin.php?page=fixvibe')).'">راه‌اندازی FIXVIBE</a>');
+    array_unshift($links,'<a href="'.esc_url(admin_url('admin.php?page=fixvibe')).'">'.onboarding_text('Set up FIXVIBE','راه‌اندازی FIXVIBE').'</a>');
     return $links;
 });
 add_action('admin_menu',function(){
     $hook=add_menu_page('FIXVIBE','FIXVIBE','manage_options','fixvibe',__NAMESPACE__.'\panel','dashicons-rest-api',59);
     add_action("load-$hook",function(){
         nocache_headers();
-        wp_enqueue_style('fxv',plugins_url('panel.css',__FILE__),[],'4.0.0-beta.2');
-        wp_enqueue_script('fxv',plugins_url('panel.js',__FILE__),[],'4.0.0-beta.2',true);
+        wp_enqueue_style('fxv',plugins_url('panel.css',__FILE__),[],'4.0.0-beta.3');
+        wp_enqueue_script('fxv',plugins_url('panel.js',__FILE__),[],'4.0.0-beta.3',true);
     });
 });
 function decide($id,$action){
@@ -65,7 +65,7 @@ function panel(){
     $site='fixvibe_'.trim(preg_replace('/[^a-z0-9]+/','_',strtolower(wp_parse_url(home_url(),PHP_URL_HOST))),'_').'_'.substr(hash('sha256',$url),0,6);
     $env=strtoupper($site).'_TOKEN';
     $keys=get_option('fxv_keys',[]);
-    $modes=['read'=>'فقط خواندن','review'=>'نوشتن با تأیید من','direct'=>'تغییر مستقیم محتوا'];
+    $modes=onboarding_fa()?['read'=>'فقط خواندن','review'=>'نوشتن با تأیید من','direct'=>'تغییر مستقیم محتوا']:['read'=>'Read only','review'=>'Changes with approval','direct'=>'Direct content changes'];
     $draft=0; $token=$notice='';
     if(isset($_POST['fxv_op'])){
         $op=sanitize_key($_POST['fxv_op']);$id=sanitize_key($_POST['fxv_id']);
@@ -142,31 +142,23 @@ function panel(){
         $j=get_option($option);
         if($j&&!isset($j['result'])&&$j['expires']>time()&&owner($keys[$j['key']]??null))$pending[substr($option,8)]=$j;
     }
-    $active=array_filter($keys,__NAMESPACE__.'\owner');
+    $active=array_filter($keys,__NAMESPACE__.'\onboarding_active');
     ?>
-    <div id="fxv" dir="rtl" lang="fa">
+    <div id="fxv" dir="<?=onboarding_fa()?'rtl':'ltr'?>" lang="<?=onboarding_fa()?'fa':'en'?>">
     <header><b dir="ltr"><i></i> FIXVIBE</b><span dir="ltr"><?=esc_html(wp_parse_url(home_url(),PHP_URL_HOST))?></span></header>
     <?php if($notice):?><p class="note" role="status"><?=esc_html($notice)?></p><?php endif;?>
+    <?php onboarding_panel($keys); echo $public_v4;?>
     <?php if(!defined('FIXVIBE_GATEWAY')&&is_ssl()):?>
-    <details <?=gateway()?'':'open'?>><summary>تنظیم درگاه خصوصی FIXVIBE</summary>
+    <details class="fxv-drawer" <?=gateway()?'':'open'?>><summary><?=onboarding_text('Advanced · private gateway','تنظیمات پیشرفته · درگاه خصوصی')?></summary>
     <?php action_form('gateway');?>
-    <p>برای استفاده از سرور خودتان، نشانی HTTPS آن را بدون مسیر وارد کنید. فقط درگاه مورد اعتماد را انتخاب کنید. ذخیرهٔ فیلد خالی اتصال‌های ابری جدید را غیرفعال می‌کند.</p>
-    <input type="url" name="gateway" dir="ltr" value="<?=esc_attr(gateway())?>" placeholder="https://gateway.example.org"><button>ذخیره درگاه</button></form>
-    <?php if(gateway()!==CENTRAL_GATEWAY): action_form('central');?><button>استفاده از درگاه مرکزی FIXVIBE</button></form><?php endif;?></details>
+    <p><?=onboarding_text('Enter a trusted HTTPS origin without a path. Leaving the field empty disables new cloud connections.','برای استفاده از سرور خودتان، نشانی HTTPS آن را بدون مسیر وارد کنید. فقط درگاه مورد اعتماد را انتخاب کنید. ذخیرهٔ فیلد خالی اتصال‌های ابری جدید را غیرفعال می‌کند.')?></p>
+    <input type="url" aria-label="<?=onboarding_text('Gateway address','نشانی درگاه')?>" name="gateway" dir="ltr" value="<?=esc_attr(gateway())?>" placeholder="https://gateway.example.org"><button><?=onboarding_text('Save gateway','ذخیره درگاه')?></button></form>
+    <?php if(gateway()!==CENTRAL_GATEWAY): action_form('central');?><button><?=onboarding_text('Use FIXVIBE Connect','استفاده از درگاه مرکزی FIXVIBE')?></button></form><?php endif;?></details>
     <?php endif;?>
-    <?php if($draft):?><p class="note">پیش‌نویس ذخیره شد. <a href="<?=esc_url(get_edit_post_link($draft))?>">باز کردن ویرایشگر</a></p><?php endif;?><section class="band">
-    <div><h1>اتصال به ChatGPT</h1>
-    <?php if(gateway()===CENTRAL_GATEWAY):?>
-    <p>با زدن دکمه، نشانی سایت و مجوز یک‌بارمصرف به درگاه رایگان <bdi dir="ltr"><?=esc_html(wp_parse_url(CENTRAL_GATEWAY,PHP_URL_HOST))?></bdi> منتقل می‌شود. حساب و دامنه را در درگاه تأیید کنید.</p>
-    <p>اعتبار کلید ۹۰ روز است. پیش‌فرض اتصال تازه فقط خواندن است. برای مدیریت، مجوزهای نسخهٔ ۴ را پایین صفحه انتخاب کنید. تغییرات عمومی به تأیید شما نیاز دارند. <a href="<?=esc_url(CENTRAL_GATEWAY.'/privacy')?>" target="_blank" rel="noopener noreferrer">حریم خصوصی</a></p>
-    <p>دسترسی تخصصی می‌تواند اطلاعات رسانه، تنظیمات طراحی، داده‌های سئو، وضعیت سفارش و مبلغ آن یا اطلاعات فنی را با دستیار به اشتراک بگذارد. فقط موارد لازم را انتخاب کنید.</p>
-    <?php elseif(gateway()):?>
-    <p>درگاه خصوصی <bdi dir="ltr"><?=esc_html(gateway())?></bdi> مجوز اتصال را دریافت می‌کند. دامنه و حساب مقصد را تأیید کنید.</p>
-    <?php endif;?>
-    <?php if(is_ssl()): connect_button();?><button type="button" id="newkey" aria-expanded="false" aria-controls="maker">کلید برای سایر دستیارها</button><?php else:?><strong>ابتدا HTTPS را در سایت فعال کن.</strong><?php endif;?></div>
-    <svg viewBox="0 0 310 140" aria-hidden="true"><g fill="none" stroke="#a8f3d9" stroke-width="2"><?php for($i=0;$i<9;$i++):?><path d="M37 70 C105 <?= -85+$i*24 ?> 199 <?= 222-$i*22 ?> 273 70" opacity="<?=0.33+$i*.08?>"/><?php endfor;?></g><g fill="#fff"><circle cx="37" cy="70" r="28"/><circle cx="273" cy="70" r="28"/></g><text x="37" y="81" font-family="Georgia" font-size="32" fill="#164fce" text-anchor="middle">W</text><path d="M273 51Q274 69 291 70Q274 71 273 89Q272 71 255 70Q272 69 273 51" fill="#164fce"/></svg>
-    </section>
-    <?php echo $public_v4;?>
+    <?php if($draft):?><p class="note">پیش‌نویس ذخیره شد. <a href="<?=esc_url(get_edit_post_link($draft))?>">باز کردن ویرایشگر</a></p><?php endif;?>
+    <details class="fxv-drawer" <?=($token||$draft||($_POST['fxv_op']??'')==='create')?'open':''?>>
+    <summary><?=onboarding_text('Advanced · other assistants and manual keys','تنظیمات پیشرفته · سایر دستیارها و کلیدهای دستی')?></summary>
+    <?php if(is_ssl()):?><button type="button" id="newkey" aria-expanded="false" aria-controls="maker"><?=onboarding_text('Create a separate key','کلید برای سایر دستیارها')?></button><?php endif;?>
     <div id="maker" hidden><?php action_form('create');?>
     <label>نام اتصال<input name="label" required maxlength="55" placeholder="مثلاً Codex لپ‌تاپ"></label>
     <label>دسترسی<select name="mode"><?php foreach($modes as $k=>$v):?><option value="<?=$k?>"><?=$v?></option><?php endforeach;?></select></label>
@@ -187,11 +179,12 @@ bearer_token_env_var = "<?=esc_html($env)?>"</pre>
     <p>اگر از Codex CLI استفاده می‌کنی، بعد از تنظیم متغیر محیطی می‌توانی به‌جای ویرایش فایل، این فرمان را اجرا کنی.</p>
     <div class="line"><input id="cli" readonly dir="ltr" value="<?=esc_attr('codex mcp add '.$site.' --url "'.$url.'" --bearer-token-env-var '.$env)?>"><button data-copy="cli">کپی فرمان</button></div>
     <p>برای سایت دوم، نام سرور و متغیر را تغییر بده. کلید را داخل چت، نشانی سایت یا فایل عمومی نگذار. خطای ۴۰۱ معمولاً به کلید یا عبور هدر Authorization از هاست مربوط است.</p></details></div>
-    <nav><button data-show="keys" aria-pressed="true">کلیدها (<?=count($active)?>)</button><button data-show="requests" aria-pressed="false">تأیید تغییرات (<?=count($pending)?>)</button><button data-show="events" aria-pressed="false">فعالیت‌ها</button><button data-show="backups" aria-pressed="false">نسخه‌های فایل</button></nav>
+    </details>
+    <nav><button data-show="keys" aria-pressed="true"><?=onboarding_text('Keys','کلیدها')?> (<?=count($active)?>)</button><button data-show="requests" aria-pressed="false"><?=onboarding_text('Approvals','تأیید تغییرات')?> (<?=count($pending)?>)</button><button data-show="events" aria-pressed="false"><?=onboarding_text('Activity','فعالیت‌ها')?></button><button data-show="backups" aria-pressed="false"><?=onboarding_text('File backups','نسخه‌های فایل')?></button></nav>
     <section id="keys" class="view">
-    <?php if(!$keys):?><p>هنوز اتصالی ثبت نشده است.</p><?php endif;
+    <?php if(!$keys):?><p><?=onboarding_text('No connections registered.','هنوز اتصالی ثبت نشده است.')?></p><?php endif;
     action_form('namespaces'); ?>
-    <details><summary>دسترسی به REST افزونه‌ها</summary>
+    <details><summary><?=onboarding_text('Plugin REST access','دسترسی به REST افزونه‌ها')?></summary>
     <p>فقط مسیرهای مورد اعتماد را با ویرگول جدا کنید. این دسترسی برای همهٔ کلیدهای مدیریت سایت است. خواندن داده‌ها مستقیم و تغییرات با تأیید مدیر انجام می‌شود.</p>
     <input dir="ltr" name="namespaces" value="<?=esc_attr(get_option('fxv_namespaces',''))?>" placeholder="example/v1"><button>ذخیره مسیرها</button></details></form>
     <?php foreach($keys as $id=>$item):?>
@@ -207,14 +200,15 @@ bearer_token_env_var = "<?=esc_html($env)?>"</pre>
     <?php action_form(!empty($item['quick'])?'slow':'fast',$id);?><button><?=empty($item['quick'])?'اجازهٔ ساخت مستقیم پیش‌نویس جدید':'تأیید دستی پیش‌نویس جدید'?> · <?=esc_html($item['name'])?></button></form>
     <?php endif;?>
     <?php if(!empty($item['central'])):?>
-    <p>درگاه مرکزی · <?=esc_html(isset($item['v4'])?'نسخهٔ ۴ · سیاست '.$item['v4']['epoch']:(central_profiles()[$item['profile']??'content']??'غیرفعال'))?></p>
-    <?php if(owner($item)):?><details><summary>ابزارهای مجاز این کلید</summary><p dir="ltr"><?=esc_html(implode(', ',central_names($item)))?></p></details><?php endif;?>
+    <p>FIXVIBE Connect · <?=esc_html(onboarding_label($item))?></p>
+    <?php if(isset($active[$id])):?><details><summary><?=onboarding_text('Selected tools','ابزارهای انتخابی این کلید')?></summary><p dir="ltr"><?=esc_html(implode(', ',isset($item['v4'])?array_keys($item['v4']['tools']):central_names($item)))?></p></details><?php endif;?>
     <?php elseif(!empty($item['product'])&&owner($item)&&$item['user']===get_current_user_id()&&$item['mode']==='review'):?>
-    <div><strong><?=esc_html($item['name'])?> · <?=management($item)?'مدیریت سایت':'فقط محتوا'?></strong>
+    <div><strong><?=esc_html($item['name'])?> · <?=esc_html(onboarding_label($item))?></strong>
+    <p><?=onboarding_text('Gateway','درگاه')?> <bdi dir="ltr"><?=esc_html($item['gateway']??onboarding_text('Unknown (legacy key)','نامشخص (کلید قدیمی)'))?></bdi></p>
     <p>با فعال‌سازی، دستیار به فایل‌های قالب و تنظیمات سایت دسترسی خواندن دارد. فایل‌ها ممکن است اطلاعات حساس داشته باشند. تغییرات فایل، افزونه‌ها، تنظیمات و محتوا پس از بررسی و تأیید شما اجرا می‌شوند.</p>
     <?php action_form(management($item)?'restrict':'expand',$id);?><button><?=management($item)?'محدود کردن به محتوا':'فعال‌سازی مدیریت سایت'?></button></form></div>
     <?php endif;?>
-    <div class="row"><strong><?=esc_html($item['name'])?></strong><span><?=$modes[($item['profile']??'')==='read'?'read':$item['mode']]?></span><span><?=owner($item)?'فعال تا '.esc_html(wp_date('Y/m/d',$item['until'])):'غیرفعال'?></span><?php action_form('revoke',$id);?><button class="danger">لغو دسترسی</button></form></div>
+    <div class="row"><strong><?=esc_html($item['name'])?></strong><span><?=$modes[onboarding_mode($item)]??onboarding_text('Direct drafts','پیش‌نویس مستقیم')?></span><span><?=isset($active[$id])?onboarding_text('Expires ','فعال تا ').esc_html(wp_date('Y/m/d',$item['until'])):onboarding_text('Inactive','غیرفعال')?></span><?php action_form('revoke',$id);?><button class="danger"><?=onboarding_text('Revoke access','لغو دسترسی')?></button></form></div>
     <?php endforeach;?></section>
     <section id="requests" class="view" hidden>
     <?php if(!$pending)echo '<p>درخواستی برای بررسی وجود ندارد.</p>';

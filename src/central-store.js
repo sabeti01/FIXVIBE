@@ -1,5 +1,5 @@
 // Public deployment only. The Sites edge authenticates the visitor, not the browser.
-import {hash,un,vault,wp,remote,unpack,id,Problem} from './core.js'
+import {hash,un,vault,wp,remote,unpack,id,Problem,problem} from './core.js'
 import {EncryptJWT,jwtDecrypt} from 'jose'
 import {registry,revision} from './v4-catalog.js'
 
@@ -156,23 +156,45 @@ async function revoke(c){
    return r.revoked===true
  }catch{return false}
 }
-export async function setup(req,env,sub){
+export async function setup(req,env,sub,checkSite){
  if(!sub)fail(401,'login_required')
  if(req.headers.get('Origin')!==origin||req.headers.get('X-Fixvibe')!=='setup')fail(403)
  const q=await body(req,'application/json',4800)
- if(!['pair','status','disconnect','revoke','revoke_site','revoke_tool'].includes(q.action))fail()
+ if(!['pair','status','inspect','disconnect','revoke','revoke_site','revoke_tool'].includes(q.action))fail()
  throttle('setup/'+sub,30)
  const {state,save}=await account(env,sub)
  const i=state.sites.findIndex(c=>id(c)===q.site)
+ // Browser-only organizer identifiers are namespaced to this account and
+ // installation key. They are never accepted as site selectors or credentials.
+ const display_scope=await hash('fixvibe.local.v1:'+sub)
+ const displayKeys=new Map(await Promise.all(state.sites.map(async c=>[c.link,await hash(display_scope+':'+c.link)])))
  const dashboard=()=>{
    const status=visible(state.sites,state.grants)
    state.sites.forEach((c,n)=>{
+     status.sites[n].display_key=displayKeys.get(c.link)
+     // Owner's private dashboard only. Keep the rollout ID out of MCP results.
+     if(c.v4)status.sites[n].installation_id=c.v4.installation_id
      if(c.v4)status.sites[n].granted_tools=[...new Set(state.grants.filter(g=>g.refresh&&g.links.includes(c.link))
        .flatMap(g=>Object.keys(g.permissions?.[c.link]||{})))].sort()
    })
-   return {...status,clients:state.grants.filter(g=>g.refresh).length}
+   return {...status,display_scope,clients:state.grants.filter(g=>g.refresh).length}
  }
  if(q.action==='status')return json(dashboard())
+ // Check only this user's exact registered target. This checks WordPress,
+ // not whether an OAuth client actually selected or installed this connector.
+ async function inspect(c){
+   try{
+     const {site,verified,latency_ms,verified_at,permissions}=await checkSite(env,c)
+     return {site,verified,latency_ms,verified_at,...(permissions?{available:Object.keys(permissions).length}:{} )}
+   }catch(e){
+     const {code}=problem(e)
+     return {site:id(c),verified:false,reason:['policy_changed','expired_or_revoked','tls','dns','timeout','cached','http_429','http_403','http_404'].includes(code)?code:'unavailable'}
+   }
+ }
+ if(q.action==='inspect'){
+   if(i<0)fail(404,'unknown_site')
+   return json({...dashboard(),verification:await inspect(state.sites[i])})
+ }
  if(q.action==='revoke_tool'){
    const c=state.sites[i]
    if(!c?.v4||typeof q.tool!=='string'||!Object.hasOwn(c.v4.tools,q.tool))fail(404,'unknown_tool')
@@ -198,7 +220,7 @@ export async function setup(req,env,sub){
    state.grants=[]
    state.consentVersion=crypto.randomUUID()
    await save()
-   return json({...visible(state.sites),clients:0})
+   return json(dashboard())
  }
  if(q.action==='disconnect'){
    if(i<0)fail(404,'unknown_site')
@@ -213,11 +235,24 @@ export async function setup(req,env,sub){
  const {url,mcp,headers}=destination(q.ticket,q.site)
  if(i<0&&state.sites.length>=12)fail(409,'site_limit')
  throttle('dest/'+new URL(mcp).hostname,20)
+ // Web onboarding must not silently unlink an existing installation. Keep
+ // its grants usable, even if a new profile is requested. A replacement must
+ // target this exact account, link and pairing request after explicit consent.
+ const old=state.sites[i]
+ if(q.replace){
+   const intent=await open(env,'replace',q.replace)
+   if(!old||!intent||intent.sub!==sub||intent.link!==old.link||intent.profile!==profile||intent.ticketHash!==await hash(q.ticket))fail(409,'state_changed')
+ }else if(old&&q.preserve===true){
+   const verification=await inspect(old)
+   const replace=await seal(env,'replace',{sub,link:old.link,profile,ticketHash:await hash(q.ticket)},now()+300)
+   return json({...dashboard(),verification,replace})
+ }
  const p=await remote(url,{},headers,18000)
  if(!p.central||p.site!==q.site||typeof p.key!=='string'||!/^fxv_[0-9a-f]{16}_[0-9a-f]{64}$/.test(p.key)
     ||!(Date.parse(p.expires)>Date.now()&&Date.parse(p.expires)<=Date.now()+91*86400000))fail(400,'invalid_pair')
  const c={url:mcp,key:p.key,expires:p.expires,link:crypto.randomUUID()}
- const old=state.sites[i]
+ displayKeys.set(c.link,await hash(display_scope+':'+c.link))
+ const start=Date.now()
  try{
    const result=await wp(c,'connector_status'),live=unpack(result)
    if(result.isError||live.site!==q.site||live.central!==true||!live.read||!live.review||live.management||live.draft_direct)fail(403,'invalid_scope')
@@ -239,5 +274,5 @@ export async function setup(req,env,sub){
    if(!check.state.sites.some(v=>v.link===c.link)){await revoke(c);throw err}
  }
  const revoked=old?await revoke(old):true
- return json({...dashboard(),revoked,paired:q.site})
+ return json({...dashboard(),revoked,paired:q.site,verification:{site:q.site,verified:true,verified_at:new Date().toISOString(),latency_ms:Date.now()-start}})
 }

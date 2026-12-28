@@ -9,7 +9,9 @@ Use the language of the user's request. Check capabilities on the exact site bef
 
 ## Find the right site
 
-Call `connection_status` without arguments. If no site is registered, direct the site's administrator to **FIXVIBE → اتصال به ChatGPT** in WordPress. They should verify the account and domain before confirming. Use the account's own authorization screen. If access fails, report the problem without claiming a successful connection.
+For a list, call `connection_status` without arguments. For a live check, if the schema offers `verify`, pass `verify: true` and an exact site ID when known. Omit the site for automatic single-site verification. If the result asks for a site, choose only an unambiguous user-authorized target. A registration, server response or tool count alone cannot establish management access. Report only the effective permissions returned by a successful check.
+
+If a paired site is missing, verify the client account and OAuth selection before asking for another pairing. To authorize another site or additional tools, the owner must update access and renew the relevant grant in the client. If the site has never been paired, direct its administrator to **FIXVIBE** in WordPress. They should check the intended account and domain before confirming. Never request tokens or login links. Report a failed check accurately.
 
 Use the exact `site` returned by the tool, including any installation path. When more than one site is plausible, ask the user to select one before reading or proposing changes. Call `site_info` with that identifier to check live access and verify the destination. Stop on a mismatch.
 

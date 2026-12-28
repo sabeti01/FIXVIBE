@@ -61,6 +61,17 @@ export async function remote(url,body,headers={},timeout=25000){
  }
  try{return JSON.parse(buf+decoder.decode())}catch{throw new Problem('not_json','به‌جای JSON پاسخ دیگری رسید. تنظیمات REST و فایروال میزبان را بررسی کنید.')}
 }
+// One bounded retry only for a transient response to a read-only preflight.
+// Never replay an intent or retry a refusal. Avoid stampedes after an outage.
+export async function probeStatus(c){
+ const start=Date.now()
+ try{return await wp(c,'connector_status')}
+ catch(e){
+   if(Date.now()-start>3000||![502,503,504].includes(e.data?.status))throw e
+   await new Promise(resolve=>setTimeout(resolve,150+Math.floor(Math.random()*150)))
+   return wp(c,'connector_status')
+ }
+}
 export async function wp(c,name,args={},request_id,v4){
  if(c.expires&&Date.parse(c.expires)<=Date.now())throw new Problem('expired','مجوز منقضی شده است. از وردپرس دوباره وصل شوید.')
  // Only receipt-aware plugins register /intent. A downgrade must fail closed even after pairing.
@@ -83,7 +94,30 @@ export async function registry(env,user){
    if(!saved)throw new Problem('conflict','فهرست تغییر کرده است. وضعیت را دوباره بررسی کنید.')
    return status()
  }
- return {get,sites,status,save}
+ // Bind explicit replacement to this user, the exact invitation and the
+ // encrypted registry snapshot. Never send the saved key to the browser.
+ const replace=async (q,url)=>{
+   const current=get(id({url}))
+   if(!current&&q.replace!==undefined)throw new Problem('conflict','اتصال قبلی حذف شده است. از وردپرس دوباره شروع کنید.')
+   if(!current)return null
+   const scope='private-replacement/'+k
+   const digest=await hash(JSON.stringify([item.etag,url,q.action,q.ticket??null,q.key??null]))
+   if(q.replace!==undefined){
+     const proof=await vault(env,scope,q.replace,true).catch(()=>null)
+     if(proof?.digest!==digest||!(proof.until>Date.now()))throw new Problem('conflict','مهلت تأیید تمام شد یا اتصال تغییر کرد. از وردپرس دوباره شروع کنید.')
+     return null
+   }
+   const replacement=await vault(env,scope,{digest,until:Date.now()+300000})
+   const base={...status(),replacement,existing:id(current)}
+   if(current.url!==url)return {...base,notice:'مسیر وردپرس تغییر کرده است. کلید قبلی حفظ شد.'}
+   try{
+     const result=await wp(current,'site_info'),info=unpack(result)
+     if(!result.isError&&info.url&&new URL(info.url).origin===new URL(url).origin&&info.mode===current.mode)
+       return {...base,reused:true,notice:'اتصال موجود با وردپرس بررسی شد. کلید و مجوز قبلی حفظ شد.'}
+   }catch(e){return {...base,code:problem(e).code,notice:'اتصال قبلی تأیید نشد. کلید هنوز جایگزین نشده است.'}}
+   return {...base,notice:'دسترسی قبلی قابل تأیید نیست. کلید قبلی حفظ شد.'}
+ }
+ return {get,sites,status,save,replace}
 }
 export async function setup(reg,q){
  if(q.action==='disconnect'){
@@ -95,11 +129,14 @@ export async function setup(reg,q){
  if(!['pair','connect'].includes(q.action))return reg.status()
  let c
  if(q.action==='pair'){
+   if(typeof q.ticket!=='string'||q.ticket.length>2140)throw new Problem('bad_ticket','مجوز نامعتبر است.')
    const parts=/^FX2\.([a-zA-Z0-9_-]{1,2048})\.([a-f0-9]{32})\.([a-f0-9]{48})$/.exec(q.ticket)
    if(!parts)throw new Problem('bad_ticket','مجوز نامعتبر است.')
    const url=atob(parts[1].replace(/-/g,'+').replace(/_/g,'/'))
    const d=endpoint(url.replace(/pair$/,'mcp'))
    if(!url.endsWith('/fixvibe/v1/pair')||d.href!==url.replace(/pair$/,'mcp')||q.origin!==d.origin)throw new Problem('origin','دامنه تطبیق ندارد.')
+   const retained=await reg.replace(q,d.href)
+   if(retained)return retained
    try{
     const pair=await remote(url,{}, {'X-Fx-Id':parts[2],'X-Fx-Code':parts[3]},20000)
     c={url:d.href,key:pair.key,expires:new Date(Date.now()+90*86400000).toISOString()}
@@ -115,7 +152,11 @@ export async function setup(reg,q){
     throw e
    }
  }else c={url:endpoint(q.url).href,key:q.key}
- if(!/^fxv_[0-9a-f]{16}_[0-9a-f]{64}$/.test(c.key))throw new Problem('invalid','کلید معتبر نیست.')
+ if(typeof c.key!=='string'||!/^fxv_[0-9a-f]{16}_[0-9a-f]{64}$/.test(c.key))throw new Problem('invalid','کلید معتبر نیست.')
+ if(q.action==='connect'){
+   const retained=await reg.replace(q,c.url)
+   if(retained)return retained
+ }
  const r=await wp(c,'site_info'),info=unpack(r)
  if(r.isError||!['review','read'].includes(info.mode)||new URL(info.url).origin!==new URL(c.url).origin)throw new Problem('identity','دامنه یا سطح دسترسی سایت تطبیق ندارد.')
  c.mode=info.mode;c.version=info.fixvibe||'legacy'

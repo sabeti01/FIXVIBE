@@ -20,6 +20,7 @@ function paired(path,legacy=false){
 }
 const old=paired('legacy',true),a=paired('a'),b=paired('b')
 const polls=[],env={FXV_SECRET:secret}
+let fault=0
 const mf=new Miniflare({modules:true,compatibilityDate:'2026-06-01',script:readFileSync('dist/central/index.js','utf8'),
   bindings:{FXV_SECRET:secret,FXV_PUBLIC_V4_WRITES:'1',FXV_V4_PILOT:a.v4.installation_id},r2Buckets:['BUCKET'],
   async outboundService(req){
@@ -30,7 +31,8 @@ const mf=new Miniflare({modules:true,compatibilityDate:'2026-06-01',script:readF
    polls.push([p.name,p.site_id])
    const site=id(c)
    const result=value=>Response.json({result:{content:[{type:'text',text:JSON.stringify(value)}]}})
-   if(['connector_status','capabilities'].includes(p.name))return result({site,central:true,profile:c.profile,...c.v4})
+   if(fault){const status=fault;fault=0;return new Response(null,{status})}
+   if(['connector_status','capabilities'].includes(p.name))return result({site,central:true,read:true,review:true,profile:c.profile,...c.v4})
    if(p.name==='seo_read')return result({site,mode:p.v4?'v4':'legacy'})
    if(p.name==='recent_activity')return result({items:[{action:'operation_rollback',source_action:'member_role'},
      {action:'operation_rollback',source_action:'draft_create'},{action:'operation_rollback'},{action:'draft_create'}],next:null})
@@ -73,6 +75,12 @@ test('Mixed accounts preserve a single descriptor per tool, installation restric
  assert.deepEqual(read.properties.site.enum,[id(old),id(a)])
  assert.ok(read.properties.result_hash)
  assert.deepEqual(input('draft_create').properties.site.enum,[id(a)])
+ const draft=tools.find(t=>t.name==='draft_create')
+ assert.equal(draft.annotations.readOnlyHint,false)
+ assert.equal(draft.annotations.destructiveHint,true)
+ assert.match(draft.description,/WordPress administrator/)
+ assert.match(draft.description,/apply authorized changes immediately/)
+ assert.doesNotMatch(draft.description,/Never approve|Use dry_run first|Commit with/)
  assert.deepEqual(input('change_content').properties.site.enum,[id(old)])
  assert.equal(unpack(await invoke('seo_read',{site:id(old),id:5})).mode,'legacy')
  assert.equal(unpack(await invoke('seo_read',{site:id(a),id:5})).mode,'v4')
@@ -96,6 +104,32 @@ test('Gate-aware diagnostics and recovery metadata never reintroduce a removed p
  assert.equal(await reason(id(a),'member_role'),'not_in_pairing_or_oauth_grant')
  const rows=unpack(await invoke('recent_activity',{site:id(a)})).items
  assert.deepEqual(rows,[{action:'operation_rollback'},{action:'draft_create'}])
+})
+test('Live checks respect installation, consent, rollout and revocation without disclosing keys',async()=>{
+ const verify=async site=>unpack(await invoke('connection_status',{verify:true,...site&&{site}}))
+ const start=polls.length
+ assert.equal((await verify()).code,'select_site')
+ assert.equal((await verify(site('absent'))).verified,false)
+ assert.equal((await invoke('connection_status',{verify:'true'})).isError,true)
+ assert.equal(polls.length,start)
+ const first=await verify(id(a))
+ assert.equal(first.verified,true)
+ assert.equal(first.permissions.member_role,undefined)
+ assert.equal(first.permissions.draft_create,'review')
+ assert.equal(first.permitted_count,Object.keys(first.permissions).length)
+ assert.equal(JSON.stringify(first).includes(a.key),false)
+ assert.equal((await verify(id(b))).mode,'read')
+ assert.equal((await verify(id(old))).permissions,null)
+ const previous=a.v4.epoch
+ try{a.v4.epoch++;assert.equal((await verify(id(a))).code,'policy_changed')}
+ finally{a.v4.epoch=previous}
+ const n=polls.length
+ fault=401
+ assert.equal((await verify(id(a))).code,'expired_or_revoked')
+ assert.equal(polls.length,n+1)
+ fault=503
+ assert.equal((await verify(id(a))).verified,true)
+ assert.equal(polls.length,n+3)
 })
 test('Native v4 guidance does not expose a hostname or delegate the OAuth grant',async()=>{
  const mixed=unpack(await invoke('connection_status',{},owner,'/mcp'))
@@ -121,4 +155,13 @@ test('Revoked bearer discovery triggers OAuth, anonymous discovery still bootstr
  assert.match(response.headers.get('www-authenticate'),/oauth-protected-resource/)
  const anonymous=await (await rpc('tools/list',{},{})).json()
  assert.equal(anonymous.result.tools.length,5)
+})
+
+test('Only the paired owner can see the rollout ID in setup',async()=>{
+ const panel=async who=>(await mf.dispatchFetch(origin+'/setup',{method:'POST',
+  headers:{...who,Origin:origin,'Content-Type':'application/json','X-Fixvibe':'setup'},
+  body:JSON.stringify({action:'status'})})).json()
+ const x=await panel(owner)
+ assert.equal(x.sites.find(c=>c.site===site('a')).installation_id,a.v4.installation_id)
+ assert.ok(!JSON.stringify(await panel({'oai-authenticated-user-id':'other-owner'})).includes(a.v4.installation_id))
 })

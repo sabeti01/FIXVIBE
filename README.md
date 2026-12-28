@@ -2,11 +2,11 @@
 
 # FIXVIBE
 
-**Public v4 beta branch** · [Setup and recovery](docs/V4.fa.md) · [Coverage and limitations](docs/v4-coverage.md) · [Test evidence](docs/v4-validation.md)
+**Public v4 beta branch** · [Setup and recovery](docs/V4.fa.md) · [Coverage and limitations](docs/v4-coverage.md) · [Historical beta.2 evidence](docs/v4-validation.md)
 
-**4.0.0-beta.2 for isolated tests only** · [WordPress ZIP](https://github.com/sabeti01/FIXVIBE/raw/refs/heads/feature/public-v4/preview/FIXVIBE-4.0.0-beta.2.zip) · [ChatGPT ZIP](https://github.com/sabeti01/FIXVIBE/raw/refs/heads/feature/public-v4/preview/FIXVIBE-ChatGPT-4.0.0-beta.2.zip) · [SHA-256](https://github.com/sabeti01/FIXVIBE/blob/feature/public-v4/preview/SHA256SUMS.txt)
+**4.0.0-beta.3 · public pilot** · [Start here](docs/quick-start.md) · [Compatibility](docs/client-compatibility.md) · [Release gates](docs/release-operations.md) · [Validation](docs/release-proof.md)
 
-The public service remains on 3.3.0. The v4 profile requires a matching gateway registry and fresh OAuth consent. Run the preflight in WordPress before pairing. This beta adds [network diagnostics](docs/v4-readiness.md) and an opt-in [recovery service](host/README.fa.md) for operator-approved updates of inactive plugins and themes. See the [Persian beta guide](docs/V4.fa.md).
+The public gateway runs a [limited v4 pilot](docs/public-pilot.md). Initial ChatGPT setup still requires manual registration and OAuth. The v4 profile requires a matching gateway registry and fresh OAuth consent. Run the preflight in WordPress before pairing. This beta adds [network diagnostics](docs/v4-readiness.md) and an opt-in [recovery service](host/README.fa.md) for operator-approved updates of inactive plugins and themes. See the [Persian beta guide](docs/V4.fa.md).
 
 نسخهٔ بتا مخصوص آزمون است. درگاه عمومی هنوز روی ۳.۳ است. پیش از اتصال در پیشخوان «آزمایش درگاه پیش از اتصال» را بزنید.
 
@@ -22,7 +22,7 @@ The public service remains on 3.3.0. The v4 profile requires a matching gateway 
 
 FIXVIBE lets a compatible AI assistant work with your WordPress site through the **Model Context Protocol (MCP)**. Ask it to find a theme rule, prepare a post, update an Elementor heading or inspect a product. In review mode you can inspect the proposed change in WordPress, approve it and read the saved result back.
 
-The administrator panel is in Persian with a right-to-left layout. Your site can serve MCP directly. A private gateway adds multi-site workflows and a smaller tool list for everyday work. Neither connection needs a remote-control session on the site owner's computer.
+The beta onboarding panel supports Persian and English. Some advanced settings are in Persian. Your site can serve MCP directly. A private gateway adds multi-site workflows and a smaller tool list for everyday work. Neither connection needs a remote-control session on the site owner's computer.
 
 ## Connect your own WordPress site to ChatGPT
 

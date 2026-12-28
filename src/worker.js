@@ -2,7 +2,7 @@ import html from './dashboard.html'
 import zip from 'fxv:zip'
 import version from 'fxv:version'
 import {tools,byName,list,lookup} from './catalog.js'
-import {registry,id,json,msg,problem,Problem,setup,wp,un,unpack,hash} from './core.js'
+import {registry,id,json,msg,problem,Problem,setup,wp,un,unpack,hash,probeStatus} from './core.js'
 import {fleet,history,independent,service,diagnose,compact,page} from './resources.js'
 
 function validate(spec,args){
@@ -70,7 +70,9 @@ async function call(ctx,name,a){
  const args=alias?{route:a.route,method:write?'POST':'GET',params:a.params||{}}:a
  // Prevent automatic writes through a legacy endpoint without retry receipts.
  if(write){
-   const check=await wp(c,'connector_status')
+   let check
+   try{check=await probeStatus(c)}
+   catch(e){return msg({...problem(e),state:'not_submitted',request_id:rid},true)}
    const state=unpack(check)
    if(check.isError||state?.site!==ctx.site||!state.scope_epoch||!state.review)throw new Problem('upgrade','نسخهٔ ۳.۱ و مجوز بازبینی وردپرس را بررسی کنید.')
  }

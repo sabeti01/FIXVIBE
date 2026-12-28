@@ -15,6 +15,7 @@ const exclude=(process.env.FXV_EXCLUDE||'').split(',').filter(Boolean)
 const approved={
  src:/^(?:catalog\.js|core\.js|dashboard\.html|legacy\.json|resources\.js|worker\.js|central(?:-store|-tools|-oauth|-catalog|-grant)?\.js|v4-[a-z-]+\.(?:js|json|mjs)|connect\.html)$/,
  chatgpt:/^(?:plugin\.json|mcp\.json|build\.mjs|README\.md)$/,
+ codex:/^(?:setup\.mjs|config\.example\.toml|AGENTS\.example\.md|build\.mjs|README\.md)$/,
  'chatgpt/assets':/^fixvibe\.svg$/,
  'chatgpt/skills/get-started':/^SKILL\.md$/,
  fixvibe:/^[\w.-]+\.(?:txt|php|js|css|woff2)$/,
@@ -52,6 +53,7 @@ pack('central',{
  'dist/central/index.js':clean('dist/central/index.js'),
  'dist/manifest.json':clean('dist/manifest.json'),
  'docs/V4.fa.md':gatewayGuide('docs/V4.fa.md'),
+ 'docs/release-operations.md':clean('docs/release-operations.md'),
  'LICENSE':clean('LICENSE')
 })
 // The standalone gateway does not ship every linked source file.
@@ -70,7 +72,9 @@ pack('gateway',{
 })
 for(const service of ['host','qa'])pack(service,{'LICENSE':clean('LICENSE'),...Object.fromEntries(files.filter(p=>p.startsWith(service+'/')).map(p=>[p,source[name+'/'+p]]))})
 await import('./chatgpt/build.mjs')
+await import('./codex/build.mjs')
 const app='FIXVIBE-ChatGPT-'+ver+'.zip'
-const lines=Object.entries({[name+'.zip']:meta.hashes[name+'.zip'],[app]:sha(read(dir+app)),...Object.fromEntries(Object.entries(archives).map(([k,v])=>[k,v.sha256]))}).map(([file,hash])=>hash+'  '+file)
+const cli='FIXVIBE-Codex-'+ver+'.zip'
+const lines=Object.entries({[name+'.zip']:meta.hashes[name+'.zip'],[app]:sha(read(dir+app)),[cli]:sha(read(dir+cli)),...Object.fromEntries(Object.entries(archives).map(([k,v])=>[k,v.sha256]))}).map(([file,hash])=>hash+'  '+file)
 fs.writeFileSync(dir+'SHA256SUMS.txt',lines.join('\n')+'\n')
 console.log(archives)

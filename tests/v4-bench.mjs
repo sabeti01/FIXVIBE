@@ -56,17 +56,17 @@ async function run(baseline){
     return {ms,bytes:Buffer.byteLength(data)}
   }
   const metrics={fixvibe,sha256:sha(script)}
-  for(const [name,n] of [['list',4],['site_info',20],['read_content',20],['proposal',10]]){
+  for(const [name,n] of [['list',4],['site_info',20],['read_content',20],['proposal',10],...baseline?[]:[['connection_status',30]]]){
    const times=[]
    for(let i=0;i<n;i++){
      const request_id=randomUUID()
-     const args=name==='read_content'?{site,route:'/wp/v2/posts'}:name==='proposal'?baseline?
+     const args=name==='connection_status'?{verify:true}:name==='read_content'?{site,route:'/wp/v2/posts'}:name==='proposal'?baseline?
         {site,request_id,route:'/wp/v2/posts',params:{title:'Sample'}}:{site,request_id,type:'post',title:'Sample'}:{site}
      times.push(await measure(name==='list'?'tools/list':'tools/call',name==='list'?{}:
        {name:name==='proposal'?(baseline?'change_content':'draft_create'):name,arguments:args}))
    }
    const sorted=times.map(x=>x.ms).sort((a,b)=>a-b)
-   metrics[name]={samples:n,p50_ms:+sorted[Math.ceil(n*.5)-1].toFixed(2),p95_ms:+sorted[Math.ceil(n*.95)-1].toFixed(2),max_bytes:Math.max(...times.map(x=>x.bytes))}
+   metrics[name]={samples:n,p50_ms:+sorted[Math.ceil(n*.5)-1].toFixed(2),p95_ms:+sorted[Math.ceil(n*.95)-1].toFixed(2),p99_ms:+sorted[Math.ceil(n*.99)-1].toFixed(2),max_bytes:Math.max(...times.map(x=>x.bytes))}
   }
   return metrics
  }finally{await mf.dispose()}

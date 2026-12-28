@@ -1,0 +1,4 @@
+# Manual fallback only. Do not duplicate an existing server.
+# Keep credentials in Codex, outside the project.
+[mcp_servers.fixvibe]
+url = "https://fixvibe-connect.fixam01.chatgpt.site/api/mcp"

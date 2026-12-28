@@ -1,0 +1,129 @@
+{
+  "version": "4.0.0-beta.3",
+  "hashes": {
+    "FIXVIBE-4.0.0-beta.3.zip": "9fe302fe515197802bcf2af0be66066b4523ba0ce353d06ef7c9147b61ee729e",
+    "server/index.js": "927460fdbe370ffc0468086243c57ad3e0df3ff03974949e1a07db5b0566b493",
+    "central/index.js": "768f05cf3f65d0a418b74cc6cf2f5aa649d3fe430949ef764d1cdf15581ed494"
+  },
+  "base_commit": "fdb47846eb623f2bb9b0101b5eb83eb8182d0a55",
+  "release_decision": "isolated_beta_only",
+  "production_changes": false,
+  "source_pushed": false,
+  "registry_revision": "7ca86c3cc731c96efc4498f9413eab4f5bb75976d2ab566b9369df8031d466b7",
+  "environment": {
+    "windows": true,
+    "node": "v24.18.0",
+    "wordpress": "7.2",
+    "php_wasm": [
+      "8.3",
+      "8.1"
+    ],
+    "database": "SQLite",
+    "storage": "local Miniflare R2",
+    "identity": "test only",
+    "codex": "Windows CLI, loopback and app-server, no model turn"
+  },
+  "automated": {
+    "node": {
+      "pass": 63,
+      "failed": 0,
+      "skipped": 0
+    },
+    "host": {
+      "pass": 35,
+      "skipped": 0
+    },
+    "qa": {
+      "pass": 6
+    },
+    "migration_assertions": 22,
+    "wordpress_ledger_checks": 51
+  },
+  "tested": {
+    "zip_installed": true,
+    "wp_gateway_cli_end_to_end": true,
+    "cli_scopes": [
+      "site_info",
+      "theme_status"
+    ],
+    "admin_fixture_tools_including_status": 59,
+    "private_duplicate_preserved": true,
+    "review_revocation": true,
+    "rollback": true,
+    "browsers": [
+      "Chrome 159",
+      "Firefox 162.0.1",
+      "WebKit 27.2"
+    ],
+    "wp_panel_chrome_widths": [
+      390,
+      1340
+    ],
+    "extension_fixtures": [
+      "wordpress-seo",
+      "seo-by-rank-math",
+      "elementor",
+      "polylang",
+      "woocommerce"
+    ]
+  },
+  "public_probe": {
+    "checked_utc": "2026-12-28T06:58:48.997Z",
+    "scope": "anonymous_public_smoke",
+    "passed": false,
+    "network_count": 1,
+    "checks": [
+      {
+        "id": "health",
+        "status": 200,
+        "problem": "version_mismatch",
+        "observedVersion": "3.3.0"
+      },
+      {
+        "id": "home",
+        "status": 200,
+        "problem": "version_mismatch"
+      },
+      {
+        "id": "issuer",
+        "status": 200,
+        "problem": null
+      },
+      {
+        "id": "resource",
+        "status": 200,
+        "problem": null
+      },
+      {
+        "id": "resource_root",
+        "status": 200,
+        "problem": null
+      },
+      {
+        "id": "initialize",
+        "status": 200,
+        "problem": "version_mismatch",
+        "observedVersion": "3.3.0"
+      },
+      {
+        "id": "catalog",
+        "status": 200,
+        "problem": null
+      },
+      {
+        "id": "challenge",
+        "status": 401,
+        "problem": null
+      }
+    ]
+  },
+  "limits": [
+    "staging identity and consent simulated",
+    "public gateway version mismatch",
+    "second network and independent ChatGPT Web account unverified",
+    "desktop client and macOS not tested",
+    "WooCommerce activation query on SQLite needs MySQL retest",
+    "private latency target unmet, public read medians higher",
+    "directory reviews, signed distribution and rollout pending"
+  ]
+}

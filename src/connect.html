@@ -35,8 +35,24 @@ footer{display:flex;justify-content:center;flex-wrap:wrap;gap:.3rem 1.2rem;margi
 .scope-tool:has(input:disabled){color:#566a86}
 #sites details{width:100%;margin-top:.25rem}summary{cursor:pointer;color:#1048be}
 #sites details>div{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.35rem;padding:.3rem 0}
+.clients{display:flex;gap:.35rem;padding:.3rem;border-radius:.9rem;background:#edf3ff;margin-bottom:1.2rem}
+.clients button{flex:1;margin:0;padding:.5rem}.clients [aria-pressed=false]{background:transparent;color:#113eac}
+#sites>div{border:1px solid #dfe7fc;border-radius:1rem;padding:1.1rem;overflow-wrap:anywhere}
+#sites>div>div{flex:1 1 100%;min-width:0}#sites button,#revoke{font-size:.875rem;padding:.45rem .8rem}
+#sites bdi{font-weight:700}#sites small[data-ok="yes"]{color:#116449}#sites small[data-ok="no"]{color:#912d13}
+#sites button.danger,#revoke,#replace{color:#912d13;background:#fff2eb}#revoke,#replacement{margin-block:1.3rem}
+#filters{display:flex;flex-wrap:wrap;gap:.45rem;margin-bottom:.75rem}
+#filters input{flex:1 1 11rem;min-width:0}#filters input,select{font:inherit;color:inherit;background:white;border:1px solid #819bcc;border-radius:.65rem;padding:.3rem .6rem;max-width:100%}
+#sites select{font-size:.875rem}#sites button[aria-pressed=true]{color:white;background:#1548c1}
+#organizer details{font-size:.9rem;margin-bottom:1rem}#organizer p{margin:.5rem 0}#local-notice{display:block}
+[lang=en] header svg{left:auto;right:-5rem;opacity:.34}
+[lang=en] body{font-family:system-ui,sans-serif;line-height:1.6}[lang=en] button,[lang=en] .action,[lang=en] .minor{font-family:inherit}
+html[lang=en] .page-fa,html[lang=fa] .page-en{display:none}
+html[lang=en] .scope-tool{text-align:start}
+#language{float:inline-end;padding:.2rem .7rem;width:auto;font-size:.88rem;color:#fff;border:1px solid #b1ccff;border-radius:1rem}
+#language:focus-visible{outline-color:#fff}.content{overflow-wrap:anywhere}
 </style>
-<main><header><a dir="ltr" href="/">FIXVIBE <small>CONNECT</small></a>
+<main><header><button type="button" id="language" hidden>English</button><a dir="ltr" href="/">FIXVIBE <small>CONNECT</small></a>
 <svg viewBox="0 0 330 130" aria-hidden="true" fill="none" stroke="#90eedb" stroke-width="1.6">
 <path d="M0 75Q70 -25 144 66T290 42M0 75Q70 -8 144 66T290 42M0 75Q70 9 144 66T290 42M0 75Q70 26 144 66T290 42M0 75Q70 43 144 66T290 42M0 75Q70 60 144 66T290 42M0 75Q70 77 144 66T290 42M0 75Q70 94 144 66T290 42M0 75Q70 111 144 66T290 42M0 75Q70 128 144 66T290 42"/>
 <circle cx="278" cy="50" r="20" fill="#1548c1"/><path fill="#90eedb" d="M278 35Q279 49 292 50Q279 51 278 65Q277 51 264 50Q277 49 278 35"/></svg>
@@ -44,8 +60,45 @@ footer{display:flex;justify-content:center;flex-wrap:wrap;gap:.3rem 1.2rem;margi
 <div class="content">__ACCOUNT____CONTENT__</div></main>
 <footer><a href="/">خانه</a><a href="/support">راهنما</a><a href="/privacy">حریم خصوصی</a><a href="/terms">شرایط استفاده</a><a dir="ltr" href="https://github.com/sabeti01/FIXVIBE">GitHub · __VERSION__</a></footer>
 <script nonce="__NONCE__">
+let translated=false
+function translate(fa,en){return translated?en:fa}
+if(location.pathname!=='/'&&document.documentElement){
+ const button=document.getElementById('language'),heading=document.querySelector('h1'),title=heading.textContent
+ const names={'راهنمای اتصال':'Connection help','شرایط استفاده':'Terms of use','حریم خصوصی':'Privacy',
+   'ورود به حساب':'Sign in','ابتدا وردپرس را متصل کنید':'Connect WordPress first','اتصال کامل نشد':'Connection incomplete',
+   'اجازهٔ دسترسی به برنامهٔ محلی':'Authorize a local application','اجازهٔ دسترسی به ChatGPT':'Authorize ChatGPT'}
+ const entries=[...document.querySelectorAll('[data-en]')].map(el=>[el,el.textContent,el.dataset.en])
+ const logout=document.querySelector('#account a')
+ if(logout)entries.push([logout,logout.textContent,'Sign out'])
+ for(const [i,el] of document.querySelectorAll('footer a').entries())if(i<4)entries.push([el,el.textContent,['Home','Help','Privacy','Terms'][i]])
+ function applyLanguage(){
+   document.documentElement.lang=translate('fa','en');document.documentElement.dir=translate('rtl','ltr')
+   heading.textContent=translate(title,names[title]||'FIXVIBE Connect')
+   document.title=heading.textContent+' | FIXVIBE Connect'
+   button.lang=translate('en','fa');button.textContent=translate('English','فارسی')
+   for(const [el,fa,en] of entries)el.textContent=translate(fa,en)
+   for(const search of document.querySelectorAll('.tool-search')){
+     search.setAttribute('aria-label',translate('جست‌وجوی ابزارها','Search tools'))
+     search.placeholder=translate('نام یا کاربرد ابزار را جست‌وجو کنید','Search by name or purpose')
+     search.oninput?.()
+   }
+   for(const node of document.querySelectorAll('[data-message]'))node.textContent=translate(node.dataset.message,node.dataset.translation)
+ }
+ let prefs={}
+ try{prefs=JSON.parse(sessionStorage.getItem('fxv_display')||'{}')||{}}catch{}
+ translated=prefs.lang==='en'
+ button.hidden=false
+ button.onclick=()=>{
+   translated=!translated;applyLanguage()
+   try{sessionStorage.setItem('fxv_display',JSON.stringify({lang:translate('fa','en'),client:prefs.client==='codex'?'codex':'chatgpt'}))}catch{}
+ }
+ applyLanguage()
+}
 if(location.pathname==='/oauth/authorize'){
  const form=document.getElementById('consent')
+ function notice(el,fa,en){
+   el.dataset.message=fa;el.dataset.translation=en;el.textContent=translate(fa,en)
+ }
  for(const list of form?.querySelectorAll('.tool-choices')||[]){
    const row=list.closest('.scope'),site=row.querySelector('input[name^=site_]'),readonly=row.querySelector('input[name^=read_]')
    const tools=[...list.querySelectorAll('input[name^=tool_]')]
@@ -73,7 +126,7 @@ if(location.pathname==='/oauth/authorize'){
      const write=list.querySelector('.scope-tool:not([data-mode="read"]) input:enabled:checked')
      const status=list.querySelector('input[name$="_operation_status"]')
      warning.hidden=!(write&&!status?.checked)
-     warning.textContent=warning.hidden?'':'برای ثبت و پیگیری تغییر، ابزار «پیگیری با شناسهٔ درخواست» را هم انتخاب کنید.'
+     notice(warning,'برای ثبت و پیگیری تغییر، ابزار «پیگیری با شناسهٔ درخواست» را هم انتخاب کنید.','Select Track requests by ID to submit and track changes.')
    }
    for(const button of list.querySelectorAll('[data-select]')){
      button.hidden=false
@@ -93,7 +146,8 @@ if(location.pathname==='/oauth/authorize'){
    const empty=selected.map(box=>box.closest('.scope').querySelector('.tool-choices')).find(list=>list&&!list.querySelector('input[name^=tool_]:checked:enabled'))
    if(!selected.length||empty){
      e.preventDefault();issue.hidden=false
-     issue.textContent=empty?'برای هر سایت حداقل یک ابزار انتخاب کنید.':'حداقل یک سایت را انتخاب کنید.'
+     if(empty)notice(issue,'برای هر سایت حداقل یک ابزار انتخاب کنید.','Select at least one tool for each website.')
+     else notice(issue,'حداقل یک سایت را انتخاب کنید.','Select at least one website.')
      const focus=empty?empty.querySelector('input:enabled'):form.querySelector('input[name^=site_]')
      focus?.focus()
      return
@@ -107,7 +161,8 @@ if(location.pathname==='/oauth/authorize'){
      if(write&&!status?.checked||batch&&!seo?.checked){
        e.preventDefault();issue.hidden=false
        const missing=write&&!status?.checked?status:seo
-       issue.textContent=missing===status?'برای ثبت تغییر، ابزار پیگیری درخواست را انتخاب کنید.':'برای سئوی گروهی، ابزار خواندن سئو را هم انتخاب کنید.'
+       if(missing===status)notice(issue,'برای ثبت تغییر، ابزار پیگیری درخواست را انتخاب کنید.','Select Track requests by ID to submit changes.')
+       else notice(issue,'برای سئوی گروهی، ابزار خواندن سئو را هم انتخاب کنید.','Select Read SEO and language fields for batch SEO.')
        const search=list.querySelector('.tool-search')
        search.value='';search.oninput()
        missing?.focus()
@@ -121,7 +176,33 @@ if(location.pathname==='/'){
  const key='fxv_pending'
  const fragment=new URLSearchParams(location.hash.slice(1))
  const fresh=fragment.get('pair')
- const labels={read:'فقط خواندن عمومی',content:'محتوای عمومی',editor:'ویرایش محتوا و رسانه',seo:'سئو و محتوا',design:'طراحی و رسانه',shop:'فروشگاه',operations:'عملیات وردپرس',full:'همهٔ امکانات مجاز نسخهٔ ۳',public_v4:'مجوزهای انتخابی نسخهٔ ۴'}
+ let prefs={}
+ try{prefs=JSON.parse(sessionStorage.getItem('fxv_display')||'{}')||{}}catch{}
+ const english=(fragment.get('lang')||prefs.lang)==='en'
+ const t=(fa,en)=>english?en:fa
+ const labels=english?{read:'Public read',content:'Public content',editor:'Content and media',seo:'SEO and content',design:'Design and media',shop:'Store',operations:'WordPress operations',full:'All permitted v3 tools',public_v4:'Selected v4 permissions'}:
+ {read:'فقط خواندن عمومی',content:'محتوای عمومی',editor:'ویرایش محتوا و رسانه',seo:'سئو و محتوا',design:'طراحی و رسانه',shop:'فروشگاه',operations:'عملیات وردپرس',full:'همهٔ امکانات مجاز نسخهٔ ۳',public_v4:'مجوزهای انتخابی نسخهٔ ۴'}
+ if(english&&document.documentElement){
+   document.documentElement.lang='en';document.documentElement.dir='ltr'
+   document.title='WordPress sites | FIXVIBE Connect'
+   document.querySelector('h1').textContent=$('login')?'Connect WordPress':'My WordPress sites'
+   for(const el of document.querySelectorAll('[data-en]'))el.textContent=el.dataset.en
+   for(const [i,el] of document.querySelectorAll('footer a').entries())if(i<4)el.textContent=['Home','Help','Privacy','Terms'][i]
+   if($('account'))$('account').querySelector('a').textContent='Sign out'
+ }
+ function showClient(hint){
+   const codex=hint==='codex'
+   try{sessionStorage.setItem('fxv_display',JSON.stringify({lang:t('fa','en'),client:codex?'codex':'chatgpt'}))}catch{}
+   if(!$('web'))return
+   $('web').ariaPressed=String(!codex);$('cli').ariaPressed=String(codex)
+   $('chatgpt').hidden=codex;$('codex').hidden=!codex
+ }
+ if(fragment.has('lang')||fragment.has('client')||prefs.lang)showClient(fragment.get('client')||prefs.client)
+ else if($('web')){$('web').ariaPressed='true';$('cli').ariaPressed='false'}
+ if($('web')){
+   $('web').onclick=()=>showClient('chatgpt')
+   $('cli').onclick=()=>showClient('codex')
+ }
  if(location.hash)history.replaceState(null,'','/')
  let pending
  try{
@@ -144,79 +225,230 @@ if(location.pathname==='/'){
      site=url.hostname+path.replace(/\/$/,'')
      if($('login')){
        sessionStorage.setItem(key,JSON.stringify({ticket,until,profile}))
-       info.textContent='برای ادامهٔ اتصال '+site+' با حساب مقصد وارد شوید. مجوز اولیه ده دقیقه اعتبار دارد.'
+       info.textContent=t('برای ادامهٔ اتصال '+site+' با حساب مقصد وارد شوید. مجوز اولیه ده دقیقه اعتبار دارد.','Sign in to link '+site+'. The pairing request expires in ten minutes.')
      }else{
        $('pairing').hidden=false
        $('domain').textContent=site
-       $('profile').textContent='سطح دسترسی انتخاب‌شده در وردپرس · '+labels[profile]
+       $('profile').textContent=t('سطح دسترسی انتخاب‌شده در وردپرس · ','WordPress access · ')+labels[profile]
        info.textContent=''
      }
-     setTimeout(()=>{if(!ticket)return;if($('pairing'))$('pairing').hidden=true;ticket=null;try{sessionStorage.removeItem(key)}catch{};info.textContent='مجوز منقضی شد. دوباره از وردپرس شروع کنید.'},until-Date.now())
-   }catch{ticket=null;info.textContent='مجوز نامعتبر یا منقضی است. ذخیره‌سازی موقت این زبانه را مجاز کنید و از وردپرس دوباره شروع کنید.'}
+     setTimeout(()=>{if(!ticket)return;if($('pairing'))$('pairing').hidden=true;if($('replacement'))$('replacement').hidden=true;ticket=null;try{sessionStorage.removeItem(key)}catch{};info.textContent=t('مجوز منقضی شد. دوباره از وردپرس شروع کنید.','Pairing expired. Start again in WordPress.')},until-Date.now())
+   }catch{ticket=null;info.textContent=t('مجوز نامعتبر یا منقضی است. ذخیره‌سازی موقت این زبانه را مجاز کنید و از وردپرس دوباره شروع کنید.','Pairing is invalid or expired. Allow session storage and start again in WordPress.')}
  }
  if($('status')){
-   let busy=false
+let busy=false,replacement
+   function requestError(d,status){
+     const errors={
+       contract_changed:t('نسخهٔ ابزارها با درگاه سازگار نیست. افزونه را به‌روز کنید و از پیشخوان دوباره وصل شوید.','Tool versions differ. Update FIXVIBE and reconnect from WordPress.'),
+       installation_conflict:t('این نصب قبلاً با نشانی دیگری ثبت شده است. نشانی اصلی سایت را بررسی کنید.','Installation already registered under a different address. Check the original website address.'),
+       site_limit:t('حداکثر ۱۲ سایت قابل اتصال است.','This account already has 12 sites.'),
+       invalid_scope:t('مجوزهای وردپرس تغییر کرده‌اند. از پیشخوان دوباره شروع کنید.','Permissions changed. Restart from WordPress.'),
+       login_required:t('برای ادامه دوباره وارد حساب شوید.','Sign in again to continue.'),
+       state_changed:t('وضعیت یا مجوز تغییر کرده است. صفحه را دوباره بارگذاری کنید.','Permissions or connection state changed. Reload the page.'),
+       http_403:t('درخواست رد شد. اعتبار مجوز و محدودیت میزبان را بررسی کنید.','Request denied. Check authorization and hosting restrictions.')
+     }
+     return (Object.hasOwn(errors,d.error)?errors[d.error]:status===429?t('یک دقیقه دیگر تلاش کنید.','Try again in one minute.'):t('اتصال تأیید نشد. پیش از تلاش مجدد وضعیت را بررسی کنید.','Connection unverified. Check your sites before trying again.'))+
+       (d.reference?t(' شناسهٔ پیگیری ',' Reference ')+d.reference:'')
+   }
+   function proof(verification){
+     if(verification.verified)return t('وردپرس پاسخ داد · ','WordPress verified · ')+verification.latency_ms+t(' میلی‌ثانیه',' ms')+
+       (verification.available==null?'':t(' · تعداد ابزار مجاز سایت ',' · Site tools available ')+verification.available)
+     switch(verification.reason){
+       case 'policy_changed':return t('مجوز سایت تغییر کرده است. تنظیمات وردپرس را بررسی کنید.','Policy changed. Review access in WordPress.')
+       case 'expired_or_revoked':return t('دسترسی رد شد. کلید سایت را در وردپرس بررسی کنید.','Access denied. Check the key in WordPress.')
+       case 'tls':return t('گواهی HTTPS را بررسی کنید.','Check the HTTPS certificate.')
+       case 'dns':return t('نام دامنه پیدا نشد. تنظیمات DNS را بررسی کنید.','Domain not resolved. Check DNS.')
+       case 'timeout':return t('پاسخ به‌موقع نرسید. دوباره بررسی کنید.','WordPress timed out. Check again.')
+       case 'http_429':return t('تعداد درخواست‌ها زیاد است. بعداً بررسی کنید.','Too many requests. Check again later.')
+       case 'cached':return t('مسیر REST را از کش خارج کنید.','Exclude FIXVIBE REST endpoints from caching.')
+       default:return t('وردپرس تأیید نشد. وضعیت افزونه، REST و میزبان را بررسی کنید.','WordPress unverified. Check the plugin, REST access and hosting.')
+     }
+   }
+   function button(text,handler,danger=false){
+     const b=document.createElement('button')
+     b.className=danger?'minor danger':'minor';b.textContent=text;b.onclick=handler
+     return b
+   }
+   const date=iso=>new Date(iso).toLocaleDateString(t('fa-IR','en-GB'))
+   // Save numbers and booleans only, and only after explicit local opt-in.
+   // Reconcile on every dashboard response, including after disconnect.
+   const groups=['1','2','3','4','5','6']
+   let localKey='',preferences=null,rows=[]
+   function option(select,value,label){
+     const option=document.createElement('option')
+     option.value=value;option.textContent=label;select.append(option)
+   }
+   function groupOptions(select){
+     for(const g of groups)option(select,g,t('گروه ','Group ')+g)
+   }
+   function display(){
+     const query=$('find-site').value.trim().toLowerCase(),filter=$('group-filter').value
+     let shown=0
+     for(const {row,entry,tools} of rows){
+       const value=preferences?.[entry.display_key]
+       row.hidden=!entry.site.toLowerCase().includes(query)||(filter==='star'?!value?.star:!!filter&&filter!==value?.group)
+       if(!row.hidden)shown++
+       tools.hidden=!preferences
+     }
+     $('no-sites').hidden=shown>0
+     $('group-filter').hidden=!preferences
+     $('remember').hidden=!!preferences
+     $('forget').hidden=!preferences
+   }
+   function saveLocal(){
+     try{
+       if(preferences)localStorage.setItem(localKey,JSON.stringify(preferences))
+       else localStorage.removeItem(localKey)
+       $('local-notice').textContent=''
+     }catch{$('local-notice').textContent=t('تغییر ذخیره نشد. تنظیمات حافظهٔ مرورگر را بررسی کنید.','Preference change not saved. Check browser storage.')}
+     display()
+   }
+   function organize(d){
+     preferences=null;rows=[]
+     const valid=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x)
+     if(!valid(d.display_scope)||!d.sites.every(c=>valid(c.display_key)))return false
+     localKey='fxv_ui_v1:'+d.display_scope
+     $('organizer').hidden=!d.sites.length
+     $('filters').hidden=d.sites.length<2
+     const search=$('find-site'),filter=$('group-filter')
+     search.value='';search.placeholder=t('جستجوی دامنه','Search domains')
+     search.setAttribute('aria-label',search.placeholder)
+     filter.setAttribute('aria-label',t('فیلتر گروه','Filter sites'))
+     filter.replaceChildren()
+     option(filter,'',t('همهٔ سایت‌ها','All sites'));option(filter,'star',t('علاقه‌مندی‌ها','Favorites'));groupOptions(filter)
+     search.oninput=filter.onchange=display
+     $('remember').onclick=()=>{preferences={};saveLocal()}
+     $('forget').onclick=()=>{
+       preferences=null;filter.value=''
+       for(const {tools} of rows){tools.querySelector('select').value='';tools.querySelector('button').setAttribute('aria-pressed','false')}
+       saveLocal()
+     }
+     try{
+       const stored=JSON.parse(localStorage.getItem(localKey)||'null')
+       if(stored&&typeof stored==='object'&&!Array.isArray(stored)){
+         preferences=d.sites.length?{}:null
+         for(const entry of d.sites){
+           const value=stored[entry.display_key]
+           if(value)preferences[entry.display_key]={star:value.star===true,group:groups.includes(value.group)?value.group:''}
+         }
+         saveLocal()
+       }
+     }catch{}
+     return true
+   }
+   function addOrganizer(row,entry){
+     const tools=document.createElement('div'),select=document.createElement('select')
+     const key=entry.display_key
+     const star=button(t('★ علاقه‌مندی','★ Favorite'),()=>{
+       const item=preferences[key]??={}
+       item.star=!item.star;star.setAttribute('aria-pressed',String(item.star));saveLocal()
+     })
+     star.setAttribute('aria-label',star.textContent+' '+entry.site)
+     star.setAttribute('aria-pressed',String(!!preferences?.[key]?.star))
+     select.setAttribute('aria-label',t('گروه ','Group for ')+entry.site)
+     option(select,'',t('بدون گروه','No group'));groupOptions(select)
+     select.value=preferences?.[key]?.group||''
+     select.onchange=()=>{
+       const item=preferences[key]??={}
+       item.group=select.value;saveLocal()
+     }
+     tools.append(star,select);row.append(tools);rows.push({row,entry,tools})
+   }
+   function renderSite(entry,verification,canOrganize){
+     const row=document.createElement('div'),desc=document.createElement('div'),name=document.createElement('bdi'),expiry=document.createElement('small'),grant=document.createElement('small')
+     name.dir='ltr';name.textContent=entry.site
+     expiry.textContent=(labels[entry.profile]||labels.content)+t(' · اعتبار کلید تا ',' · Site key expires ')+date(entry.expires)
+     grant.textContent=entry.grant_expires?t('آخرین مجوز دستیار تا ','Latest assistant grant expires ')+date(entry.grant_expires):t('مجوز فعال دستیار ثبت نشده است.','No active assistant grant recorded.')
+     desc.append(name,expiry,grant);row.append(desc)
+     if(entry.profile==='public_v4'&&entry.grant_expires&&Date.parse(entry.grant_expires)>Date.now()&&entry.granted_tools?.length){
+       const chat=document.createElement('a')
+       chat.href='https://chatgpt.com/'
+       chat.className='action'
+       chat.rel='noopener noreferrer'
+       chat.target='_blank'
+       chat.textContent=t('باز کردن ChatGPT','Open ChatGPT')
+       desc.append(chat)
+     }
+     if(verification&&verification.site===entry.site){
+       const live=document.createElement('small')
+       live.textContent=proof(verification)
+       if(live.dataset)live.dataset.ok=verification.verified?'yes':'no'
+       desc.append(live)
+     }
+     row.append(button(t('بررسی زنده','Check WordPress'),()=>run('inspect',{site:entry.site})))
+     if(canOrganize)addOrganizer(row,entry)
+     const details=document.createElement('details'),summary=document.createElement('summary')
+     summary.textContent=t('مدیریت دسترسی','Manage access')
+     details.append(summary)
+     if(entry.installation_id){
+       const line=document.createElement('p'),value=document.createElement('bdi')
+       value.dir='ltr';value.textContent=entry.installation_id
+       line.append(t('شناسهٔ نصب وردپرس · ','WordPress installation ID · '),value)
+       details.append(line)
+     }
+     if(entry.grant_expires){
+       details.append(button(t('لغو مجوز دستیار','Revoke assistant grants'),()=>{
+         if(confirm(t('مجوز همهٔ دستیارها برای این سایت لغو شود؟ ','Revoke all assistant grants for ')+entry.site))run('revoke_site',{site:entry.site})
+       },true))
+     }
+     details.append(button(t('قطع اتصال','Disconnect'),()=>{
+       if(confirm(t('اتصال و مجوزهای این سایت لغو شود؟ ','Disconnect and revoke access for ')+entry.site))run('disconnect',{site:entry.site})
+     },true))
+     for(const tool of entry.granted_tools||[]){
+       const line=document.createElement('div'),label=document.createElement('bdi')
+       label.dir='ltr';label.textContent=tool
+       const effect=tool==='operation_status'?t(' مجوزهای تغییر هم لغو می‌شوند.',' Write grants will also be revoked.'):tool==='seo_read'?t(' مجوز سئوی گروهی هم لغو می‌شود.',' Batch SEO will also be revoked.'):''
+       line.append(label,button(t('لغو این ابزار','Revoke tool'),()=>{
+         if(confirm(t('لغو دسترسی دستیارها به ','Revoke assistant access to ')+tool+' · '+entry.site+'?'+effect))run('revoke_tool',{site:entry.site,tool})
+       },true));details.append(line)
+     }
+     row.append(details);$('sites').append(row)
+   }
    async function run(action,params={}){
      if(busy)return
      busy=true
      document.querySelectorAll('button').forEach(b=>b.disabled=true)
-     info.textContent='در حال بررسی…'
+     info.textContent=t('در حال بررسی…','Checking…')
      try{
        const r=await fetch('/setup',{method:'POST',headers:{'Content-Type':'application/json','X-Fixvibe':'setup'},body:JSON.stringify({action,...params})})
        const d=await r.json()
        if(!r.ok||!Array.isArray(d.sites)){
-         info.textContent=r.status===429?'لطفاً یک دقیقه دیگر تلاش کنید.':r.status===401?'ورود حساب یا کلید سایت معتبر نیست.':d.error==='site_limit'?'حداکثر ۱۲ سایت قابل اتصال است.':r.status===409?'وضعیت تغییر کرده است. صفحه را دوباره بارگذاری کنید.':'اتصال تأیید نشد. وضعیت سایت را در این پنل بررسی کنید و در صورت نیاز از وردپرس دوباره شروع کنید.'
-         if(d.reference)info.textContent+=' شناسهٔ پیگیری '+d.reference
-         if(d.error==='contract_changed')info.textContent='نسخهٔ ابزارها با درگاه سازگار نیست. افزونه را به‌روز کنید و از پیشخوان دوباره وصل شوید.'
-         if(d.error==='installation_conflict')info.textContent='این نصب با نشانی دیگری ثبت شده است. پیش از اتصال مجدد، وضعیت کپی سایت و نشانی اصلی را در وردپرس بررسی کنید.'
+         info.textContent=requestError(d,r.status)
          return
        }
-       if(action==='pair'){ticket=null;$('pairing').hidden=true}
-       $('next').hidden=!d.connected
-       $('revoke').hidden=!d.connected||action==='revoke'
-       $('sites').replaceChildren()
-       info.textContent=action==='revoke'?'مجوز دستیارهای متصل لغو شد.':action==='pair'?'اتصال وردپرس تأیید شد.':action==='disconnect'?'سایت از درگاه حذف شد.':d.connected?'سایت‌های متصل':'برای شروع، در پیشخوان وردپرس بخش FIXVIBE دکمهٔ «اتصال به ChatGPT» را بزنید.'
-       if(action==='revoke_site')info.textContent='مجوز OAuth این دامنه لغو شد. اتصال وردپرس باقی است.'
-       if(action==='revoke_tool')info.textContent='مجوز ابزار برای دستیارهای متصل به این سایت لغو شد.'
-       if(d.revoked===false)info.textContent+=' لغو کلید قبلی تأیید نشد. آن را در پیشخوان وردپرس لغو کنید.'
-       for(const entry of d.sites){
-         const row=document.createElement('div'),desc=document.createElement('div'),name=document.createElement('bdi'),expiry=document.createElement('small'),remove=document.createElement('button')
-         name.dir='ltr';name.textContent=entry.site;expiry.textContent='اعتبار تا '+new Date(entry.expires).toLocaleDateString('fa-IR')
-         remove.textContent='قطع اتصال';remove.className='minor'
-         remove.onclick=()=>{if(confirm('اتصال '+entry.site+' و مجوزهای مرتبط لغو شوند؟'))run('disconnect',{site:entry.site})}
-         expiry.textContent=(labels[entry.profile]||labels.content)+' · اعتبار کلید تا '+new Date(entry.expires).toLocaleDateString('fa-IR')
-         desc.append(name,expiry);row.append(desc)
-         if(entry.grant_expires){
-           const cancel=document.createElement('button'),grant=document.createElement('small')
-           grant.textContent='آخرین مجوز دستیار تا '+new Date(entry.grant_expires).toLocaleDateString('fa-IR')
-           desc.append(grant)
-           cancel.className='minor';cancel.textContent='لغو مجوز دستیار'
-           cancel.onclick=()=>{if(confirm('مجوز OAuth همهٔ دستیارها فقط برای '+entry.site+' لغو شود؟'))run('revoke_site',{site:entry.site})}
-           row.append(cancel)
-         }
-         row.append(remove)
-         if(entry.granted_tools?.length){
-           const details=document.createElement('details'),summary=document.createElement('summary')
-           summary.textContent='مدیریت مجوز '+entry.granted_tools.length+' ابزار'
-           details.append(summary)
-           for(const tool of entry.granted_tools){
-             const line=document.createElement('div'),label=document.createElement('bdi'),cancel=document.createElement('button')
-             label.dir='ltr';label.textContent=tool
-             cancel.textContent='لغو این ابزار';cancel.className='minor'
-             const effect=tool==='operation_status'?' مجوزهای تغییر هم لغو می‌شوند.':tool==='seo_read'?' مجوز سئوی گروهی هم لغو می‌شود.':''
-             cancel.onclick=()=>{if(confirm('دسترسی همهٔ دستیارهای متصل به ابزار '+tool+' برای '+entry.site+' لغو شود؟'+effect))run('revoke_tool',{site:entry.site,tool})}
-             line.append(label,cancel);details.append(line)
-           }
-           row.append(details)
-         }
-         $('sites').append(row)
+       if(action==='pair'){
+         $('pairing').hidden=true
+         replacement=d.replace
+         if(!replacement)ticket=null
+         if($('replacement'))$('replacement').hidden=!replacement
+         if(replacement)$('replace-description').textContent=site+t(' قبلاً ثبت شده است. اگر تغییر مجوز یا تمدید لازم نیست کلید فعلی را نگه دارید. سطح جدید · ',' is already registered. Keep the existing key unless renewing or changing permissions. Requested access · ')+labels[profile]
        }
-     }catch{info.textContent='پاسخ نرسید. پیش از تلاش دوباره، وضعیت سایت را از صفحهٔ اصلی بررسی کنید.'}
+       $('next').hidden=!d.connected
+       $('revoke').hidden=!d.clients
+       $('sites').replaceChildren()
+       info.textContent=d.connected?t('سایت‌های ثبت‌شده','Registered sites'):t('از بخش FIXVIBE در پیشخوان وردپرس شروع کنید.','Start from FIXVIBE in WordPress.')
+       if(action==='revoke')info.textContent=t('مجوز دستیارهای متصل لغو شد.','Assistant grants revoked.')
+       if(action==='pair'&&!replacement&&d.verification?.verified)info.textContent=t('وردپرس تأیید شد. مجوز دستیار را تکمیل کنید.','WordPress verified. Authorize your assistant next.')
+       if(action==='disconnect')info.textContent=t('سایت از درگاه حذف شد.','Site removed from gateway.')
+       if(action==='revoke_site')info.textContent=t('مجوز دستیار لغو شد. اتصال وردپرس باقی است.','Assistant grants revoked. WordPress pairing retained.')
+       if(action==='revoke_tool')info.textContent=t('مجوز ابزار لغو شد.','Tool grant revoked.')
+       if(action==='inspect'&&d.verification)info.textContent=d.verification.site+' · '+proof(d.verification)
+       if(d.revoked===false)info.textContent+=t(' لغو کلید قبلی تأیید نشد. آن را در وردپرس لغو کنید.',' Old key revocation unverified. Revoke it in WordPress.')
+       const canOrganize=organize(d)
+       for(const entry of d.sites)renderSite(entry,d.verification,canOrganize)
+       if(canOrganize)display()
+     }catch{info.textContent=t('پاسخ نرسید. پیش از تلاش دوباره وضعیت سایت‌ها را بررسی کنید.','No response. Check your sites before trying again.')}
      finally{busy=false;document.querySelectorAll('button').forEach(b=>b.disabled=false)}
    }
-   $('accept').onclick=()=>{if(ticket)run('pair',{ticket,site,profile})}
-   $('revoke').onclick=()=>{if(confirm('دسترسی همهٔ دستیارهای متصل لغو شود؟'))run('revoke')}
-   if($('copy'))$('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('endpoint').textContent);$('copy').textContent='کپی شد'}catch{$('copy').textContent='آدرس را انتخاب و کپی کنید'}}
+   const pair=()=>{if(ticket)run('pair',{ticket,site,profile,preserve:true,replace:replacement})}
+   $('accept').onclick=pair
+   $('replace').onclick=()=>{if(replacement)pair()}
+   $('keep').onclick=()=>{ticket=null;replacement=null;$('replacement').hidden=true}
+   $('revoke').onclick=()=>{if(confirm(t('دسترسی همهٔ دستیارها برای همهٔ سایت‌ها لغو شود؟','Revoke all assistant grants for every site?')))run('revoke')}
+   for(const [copy,source] of [['copy','endpoint'],['copy-cli','command']]){
+     if($(copy))$(copy).onclick=async()=>{try{await navigator.clipboard.writeText($(source).textContent);$(copy).textContent=t('کپی شد','Copied')}catch{$(copy).textContent=t('متن را انتخاب و کپی کنید','Select and copy the text')}}
+   }
+   if($('open-plugins')&&$('copy'))$('open-plugins').onclick=()=>$('copy').click()
    if(!ticket&&!fresh&&!pending)run('status')
  }
 }

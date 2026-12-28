@@ -10,7 +10,7 @@ const key='fxv_'+randomBytes(8).toString('hex')+'_'+randomBytes(32).toString('he
 const bindings={FXV_SECRET:randomBytes(32).toString('base64'),FXV_PROFILE:'full',FXV_PAGINATE:'1',
  FXV_SERVICES:JSON.stringify(['host','qa'].map(type=>({type,origin:'https://'+type+'.test',token:randomBytes(32).toString('hex'),owner,site,enabled:true})))}
 const sent=[],pairs=new Set()
-let epoch=0,failHost=false,deny=false,legacy=false,cache=false
+let epoch=0,pairRequests=0,failHost=false,deny=false,legacy=false,cache=false
 const mf=new Miniflare({modules:true,script:fs.readFileSync('dist/server/index.js','utf8'),compatibilityDate:'2026-06-01',bindings,r2Buckets:['BUCKET'],outboundService:async r=>{
  const url=new URL(r.url),host=url.host,body=await r.json()
  const err=status=>new Response(null,{status})
@@ -27,6 +27,7 @@ const mf=new Miniflare({modules:true,script:fs.readFileSync('dist/server/index.j
  }
  if(!targets.includes(host))return err(400)
  if(url.pathname.endsWith('/pair')){
+   pairRequests++
    if(pairs.has(host))return err(403)
    pairs.add(host);return Response.json({key})
  }
@@ -72,13 +73,40 @@ test('pagination, annotations and explicit write IDs',async()=>{
  }
  assert.ok(encode(JSON.stringify(tools)).length>2000)
 })
-test('403 after successful one-use pairing requires a fresh authenticated site read',async()=>{
+test('duplicate invitations preserve the existing grant until separate confirmation',async()=>{
  for(const t of targets)assert.equal((await setup(pair(t))).connected,true)
- const repeated=await setup(pair(site))
+ const start=pairRequests,invite=pair(site),repeated=await setup(invite)
  assert.ok(repeated.reused)
+ assert.equal(repeated.existing,site)
+ assert.ok(repeated.replacement.box)
+ assert.equal((await setup({...pair(site),replace:repeated.replacement})).code,'conflict')
+ assert.equal((await setup({...invite,replace:repeated.replacement},'team-b')).code,'conflict')
+ assert.equal((await setup({...invite,ticket:[invite.ticket]})).code,'bad_ticket')
+ assert.equal(pairRequests,start)
+ assert.ok((await setup({...invite,replace:repeated.replacement})).reused,'403 only falls back to a live verified site')
+ assert.equal(pairRequests,start+1)
  assert.equal((await setup(pair(site),'team-b')).code,'http_403')
  deny=true
  try{assert.equal((await setup(pair(site))).code,'http_401')}finally{deny=false}
+ assert.equal(pairRequests,start+2)
+})
+test('replacement proof expires, covers manual keys and cannot be replayed after registry change',async()=>{
+ const q=pair(site),start=pairRequests
+ const {replacement}=await setup(q)
+ const scope='private-replacement/wordpress/'+owner
+ const decoded=await vault(bindings,scope,replacement,true)
+ const expired=await vault(bindings,scope,{...decoded,until:Date.now()-1})
+ assert.equal((await setup({...q,replace:expired})).code,'conflict')
+ const manual={action:'connect',url:'https://'+site+'/wp-json/fixvibe/v1/mcp',key}
+ const existing=await setup(manual)
+ assert.ok(existing.reused)
+ assert.equal((await setup({...manual,replace:replacement})).code,'conflict')
+ assert.equal(pairRequests,start)
+ pairs.delete(site)
+ assert.ok((await setup({...q,replace:replacement})).connected)
+ assert.equal((await setup({...q,replace:replacement})).code,'conflict')
+ assert.equal((await setup({...manual,replace:existing.replacement})).code,'conflict')
+ assert.equal(pairRequests,start+1)
 })
 test('cross-tenant isolation, paging, revocation and expiry of private results',async()=>{
  assert.equal((await call('connection_status',{},'team-b')).connected,false)
