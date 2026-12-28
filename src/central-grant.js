@@ -4,13 +4,8 @@ import {hash,vault} from './core.js'
 import {account,body,fail,json,now,open,seal,throttle,validMode,dependentScopes} from './central-store.js'
 import {revision} from './v4-catalog.js'
 
-// Staging and production deployments must opt in separately. The optional
-// pilot list contains exact installation UUIDs, never URL suffixes.
-export function writesEnabled(env,installation){
- const scope=env.FXV_V4_PILOT
- return env.FXV_PUBLIC_V4_WRITES==='1'&&(scope===undefined||
-   (typeof scope==='string'&&scope.split(',').map(s=>s.trim()).includes(installation)))
-}
+import {writesEnabled} from './v4-rollout.js'
+export {writesEnabled} from './v4-rollout.js'
 
 export async function nativeContext(env,owner){
  if(!owner)return null

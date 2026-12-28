@@ -163,5 +163,7 @@ test('Only the paired owner can see the rollout ID in setup',async()=>{
   body:JSON.stringify({action:'status'})})).json()
  const x=await panel(owner)
  assert.equal(x.sites.find(c=>c.site===site('a')).installation_id,a.v4.installation_id)
+ assert.equal(x.sites.find(c=>c.site===site('a')).writes_enabled,true)
+ assert.equal(x.sites.find(c=>c.site===site('b')).writes_enabled,false)
  assert.ok(!JSON.stringify(await panel({'oai-authenticated-user-id':'other-owner'})).includes(a.v4.installation_id))
 })

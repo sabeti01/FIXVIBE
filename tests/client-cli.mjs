@@ -110,7 +110,10 @@ async function callWithCodex(){
    assert.ok(!line.done,'No response to '+method)
    const answer=JSON.parse(line.value)
    if(answer.id!==id)continue
-   assert.ok(!answer.error,method+' returned '+answer.error?.code)
+   // Log only a bounded, single-line diagnostic for the isolated fixture.
+   // The former code-only assertion obscured host sandbox failures as MCP failures.
+   const diagnostic=typeof answer.error?.message==='string'?answer.error.message.replace(/[\r\n\t]+/g,' ').replace(/(?:Bearer\s+|fxv_)[A-Za-z0-9._-]+/gi,'[redacted]').slice(0,320):''
+   assert.ok(!answer.error,method+' returned '+answer.error?.code+(diagnostic?' — '+diagnostic:''))
    return answer.result
   }
  }

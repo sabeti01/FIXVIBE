@@ -18,7 +18,7 @@ async function run(baseline){
   expires:new Date(Date.now()+86400000).toISOString(),rest_url:root+'mcp',installation_id:randomUUID(),epoch:1,direct_until:0,revision,
   tools:{site_info:'read',read_content:'read',operation_status:'read',draft_create:'review'}}
  const key='fxv_'+hex(8)+'_'+hex(32)
- const mf=new Miniflare({modules:true,script,compatibilityDate:'2026-06-01',bindings:{FXV_PUBLIC_V4_WRITES:'1',FXV_SECRET:randomBytes(32).toString('base64')},
+ const mf=new Miniflare({modules:true,script,compatibilityDate:'2026-06-01',bindings:{FXV_PUBLIC_V4_WRITES:'1',FXV_V4_PILOT:details.installation_id,FXV_SECRET:randomBytes(32).toString('base64')},
  r2Buckets:['BUCKET'],outboundService:async request=>{
     if(request.url===root+'pair')return Response.json({...details,key})
     assert.equal(request.headers.get('authorization'),'Bearer '+key)

@@ -28,8 +28,8 @@ async function screen(login,hash='',env={},siteData){
   const script=html.match(/<script nonce="([^"]+)">([\s\S]*?)<\/script>/)
   assert.ok(script&&res.headers.get('Content-Security-Policy').includes(script[1]))
   assert.equal(res.headers.get('Referrer-Policy'),'no-referrer')
-  const links=[],copies=[]
-  const el=()=>({append(){},replaceChildren(){},hidden:true,textContent:'',click(){return this.onclick()}})
+  const links=[],copies=[],created=[]
+  const el=()=>({append(){},replaceChildren(){},setAttribute(){},hidden:true,textContent:'',click(){return this.onclick()}})
   const elements=Object.fromEntries([...html.matchAll(/ id="([a-z-]+)"/g)].map(m=>[m[1],el()]))
   const calls=[]
   let cleaned=false
@@ -38,6 +38,7 @@ async function screen(login,hash='',env={},siteData){
     navigator:{clipboard:{writeText:async text=>copies.push(text)}},
     document:{getElementById:name=>elements[name],querySelectorAll:()=>[],createElement:name=>{
       const element=el()
+      created.push(element)
       if(name==='a')links.push(element)
       return element
     }},
@@ -50,7 +51,7 @@ async function screen(login,hash='',env={},siteData){
       return {ok:true,json:async()=>({connected:true,sites:[siteData||{site:args.site}]})}
     }
   })
-  return {calls,elements,cleaned,html,links,copies}
+  return {calls,elements,cleaned,html,links,copies,created}
 }
 test('Web setup copies only the public endpoint, authorized users can reopen chat',async()=>{
  state.clear()
@@ -109,5 +110,17 @@ test('Codex onboarding preserves only display hints after login and checks the p
  const off=await screen(true,'#client=codex&lang=en')
  assert.doesNotMatch(off.html,/codex mcp add/)
  assert.deepEqual(off.calls.map(c=>c.action),['status'])
+ state.clear()
+})
+
+test('Owner dashboard distinguishes rollout gate from stored permissions',async()=>{
+ const base={site:'site.example',profile:'public_v4',grant_expires:new Date(Date.now()+3600000).toISOString(),granted_tools:['site_info','draft_create']}
+ for(const writes_enabled of [true,false,undefined]){
+   state.clear()
+   const panel=await screen(true,'',{}, {...base,writes_enabled})
+   await new Promise(resolve=>setImmediate(resolve))
+   const text=panel.created.map(el=>el.textContent).join(' ')
+   assert.match(text,writes_enabled===true?/نوشتن در پایلوت این نصب فعال است/:/درگاه فعلاً فقط‌خواندنی است/)
+ }
  state.clear()
 })

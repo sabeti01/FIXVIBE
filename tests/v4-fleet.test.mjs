@@ -47,6 +47,7 @@ async function fixture(){
    const v4={installation_id:randomUUID(),tools:{...modes},epoch:3,revision,direct_until:0,rest_url:url}
    return {url,v4,profile:'public_v4',expires:new Date(Date.now()+86400000).toISOString(),link:randomUUID(),key:hex(32)}
  })}
+ env.FXV_V4_PILOT=ctx.sites.map(c=>c.v4.installation_id).join(',')
  const initial=await account(env,ctx.sub)
  initial.state.sites=ctx.sites
  initial.state.grants=[{id:ctx.grant,cid:ctx.client,until:ctx.until,scope:'wordpress',refresh:hex(32),
@@ -203,8 +204,9 @@ if(process.env.FXV_FLEET_WP==='1')test('T31 two isolated WordPress sites, verifi
  const origin='https://fixvibe-connect.fixam01.chatgpt.site'
  const targets=['fleet-a.example.org','fleet-b.example.org']
  const instances=new Map()
+ const pilotIds=Object.fromEntries(targets.map(site=>[site,randomUUID()]))
  const mf=new Miniflare({modules:true,compatibilityDate:'2026-06-01',r2Buckets:['BUCKET'],
-   script:fs.readFileSync('dist/central/index.js','utf8'),bindings:{FXV_PUBLIC_V4_WRITES:'1',FXV_SECRET:randomBytes(32).toString('base64')},
+   script:fs.readFileSync('dist/central/index.js','utf8'),bindings:{FXV_PUBLIC_V4_WRITES:'1',FXV_V4_PILOT:Object.values(pilotIds).join(','),FXV_SECRET:randomBytes(32).toString('base64')},
    async outboundService(req){
      const u=new URL(req.url)
      const instance=instances.get(u.hostname)
@@ -271,7 +273,7 @@ if(process.env.FXV_FLEET_WP==='1')test('T31 two isolated WordPress sites, verifi
      wp_installing(false);wp_set_current_user(1);
      if(is_wp_error(activate_plugin('fixvibe/fixvibe.php')))exit(1);`})
    assert.equal(activation.exitCode,0)
-   const ticket=await admin(`Fixvibe\\v4_set_policy(json_decode('${JSON.stringify(modes)}',true));echo Fixvibe\\make_pair('public_v4');`)
+   const ticket=await admin(`update_option('fxv_v4_installation',['id'=>'${pilotIds[site]}','location'=>Fixvibe\\v4_location()],false);Fixvibe\\v4_set_policy(json_decode('${JSON.stringify(modes)}',true));echo Fixvibe\\make_pair('public_v4');`)
    const paired=await post('/setup',{action:'pair',site,ticket,profile:'public_v4'},{...identity,Origin:origin,'X-Fixvibe':'setup'})
    assert.equal((await paired.json()).paired,site)
  }

@@ -130,10 +130,12 @@ const newPair = () => admin('echo Fixvibe\\make_pair();')
 
 try {
   const ids = await install()
+  const pilotId=JSON.parse(await admin("echo wp_json_encode(Fixvibe\\v4_set_policy(['site_info'=>'read']));")).installation_id
+  assert.match(pilotId,/^[a-f0-9-]{36}$/)
   if(process.env.FXV_TEST_TLS==='1')tls=await (await import('./wordpress-tls.mjs')).wordpressTLS(site,wordpress)
   mf = new Miniflare({
     modules: true, script: worker, compatibilityDate: '2026-06-01', r2Buckets: ['BUCKET'],
-    bindings: { FXV_PUBLIC_V4_WRITES:'1', FXV_CODEX_LOOPBACK:process.env.FXV_TEST_CODEX_WP==='1'?'1':'0', FXV_SECRET: randomBytes(32).toString('base64') }, outboundService: tls?.send||wordpress
+    bindings: { FXV_PUBLIC_V4_WRITES:'1', FXV_V4_PILOT:pilotId, FXV_CODEX_LOOPBACK:process.env.FXV_TEST_CODEX_WP==='1'?'1':'0', FXV_SECRET: randomBytes(32).toString('base64') }, outboundService: tls?.send||wordpress
   })
   if(process.env.V4_ONLY!=='1'){
   const ticket = await newPair()

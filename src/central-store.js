@@ -2,6 +2,7 @@
 import {hash,un,vault,wp,remote,unpack,id,Problem,problem} from './core.js'
 import {EncryptJWT,jwtDecrypt} from 'jose'
 import {registry,revision} from './v4-catalog.js'
+import {writesEnabled} from './v4-rollout.js'
 
 export const origin='https://fixvibe-connect.fixam01.chatgpt.site'
 export const audience=origin+'/api/mcp'
@@ -173,7 +174,10 @@ export async function setup(req,env,sub,checkSite){
    state.sites.forEach((c,n)=>{
      status.sites[n].display_key=displayKeys.get(c.link)
      // Owner's private dashboard only. Keep the rollout ID out of MCP results.
-     if(c.v4)status.sites[n].installation_id=c.v4.installation_id
+     if(c.v4){
+       status.sites[n].installation_id=c.v4.installation_id
+       status.sites[n].writes_enabled=writesEnabled(env,c.v4.installation_id)
+     }
      if(c.v4)status.sites[n].granted_tools=[...new Set(state.grants.filter(g=>g.refresh&&g.links.includes(c.link))
        .flatMap(g=>Object.keys(g.permissions?.[c.link]||{})))].sort()
    })

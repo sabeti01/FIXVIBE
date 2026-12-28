@@ -360,6 +360,14 @@ let busy=false,replacement
      expiry.textContent=(labels[entry.profile]||labels.content)+t(' · اعتبار کلید تا ',' · Site key expires ')+date(entry.expires)
      grant.textContent=entry.grant_expires?t('آخرین مجوز دستیار تا ','Latest assistant grant expires ')+date(entry.grant_expires):t('مجوز فعال دستیار ثبت نشده است.','No active assistant grant recorded.')
      desc.append(name,expiry,grant);row.append(desc)
+     if(entry.profile==='public_v4'){
+       const gate=document.createElement('small')
+       gate.textContent=entry.writes_enabled===true
+         ?t('نوشتن در پایلوت این نصب فعال است؛ مجوزهای سایت و قواعد تأیید همچنان اعمال می‌شوند.','Pilot write gate enabled for this installation; site permissions and applicable review rules still apply.')
+         :t('درگاه فعلاً فقط‌خواندنی است؛ تغییرات حتی با مجوز ذخیره‌شده انجام نمی‌شوند.','Gateway is read-only for this installation; saved grants do not enable writes.')
+       gate.setAttribute('role','status')
+       desc.append(gate)
+     }
      if(entry.profile==='public_v4'&&entry.grant_expires&&Date.parse(entry.grant_expires)>Date.now()&&entry.granted_tools?.length){
        const chat=document.createElement('a')
        chat.href='https://chatgpt.com/'
