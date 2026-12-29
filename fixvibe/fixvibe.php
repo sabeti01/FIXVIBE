@@ -2,7 +2,7 @@
 /**
  * Plugin Name: FIXVIBE
  * Description: اتصال مستقیم ابزارهای MCP به وردپرس، مدیریت دسترسی و بازبینی تغییرات
- * Version: 6.0.0-rc.3
+ * Version: 6.0.0-rc.4
  * Requires PHP: 8.0
  * Requires at least: 6.4
  * Author: FIXAM
@@ -166,7 +166,7 @@ function rpc($r){
         $v=$q['params']['protocolVersion']??'';
         log_event($key['name'],'اتصال MCP');
         return $base+['result'=>['protocolVersion'=>in_array($v,['2025-11-25','2025-06-18','2025-03-26'],true)?$v:'2025-06-18',
-            'capabilities'=>['tools'=>(object)[]],'serverInfo'=>['name'=>'FIXVIBE','version'=>'6.0.0-rc.3']]];
+            'capabilities'=>['tools'=>(object)[]],'serverInfo'=>['name'=>'FIXVIBE','version'=>'6.0.0-rc.4']]];
     }
     if ($method==='ping') return $base+['result'=>(object)[]];
     $tools=catalog($key['mode']);

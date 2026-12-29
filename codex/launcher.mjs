@@ -13,7 +13,7 @@ async function ask(question){
 async function run(){
  const mode=args[0]
  if(args.length>1||mode&&!['--check','--repair','--uninstall','--project','--version'].includes(mode))throw Error('Use --check, --repair, --project or --uninstall.')
- if(mode==='--version'){console.log('FIXVIBE 6.0.0-rc.3');return}
+ if(mode==='--version'){console.log('FIXVIBE 6.0.0-rc.4');return}
  if(mode==='--uninstall'){
   if(await ask('Remove FIXVIBE from this Codex user? Type REMOVE to log out and remove the server: ')!=='REMOVE')return
   console.log(await setup(['--remove-confirmed']))

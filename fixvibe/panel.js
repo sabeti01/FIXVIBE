@@ -1,6 +1,15 @@
 (()=>{
  const root=document.querySelector('#fxv');
  if(!root)return;
+ for(const form of root.querySelectorAll('.fxv-development form')){
+   const button=form.querySelector('button')
+   form.addEventListener('submit',event=>{
+     if(form.getAttribute('aria-busy')==='true'){event.preventDefault();return}
+     form.setAttribute('aria-busy','true')
+     button.setAttribute('aria-disabled','true')
+   })
+   window.addEventListener('pageshow',()=>{form.removeAttribute('aria-busy');button.removeAttribute('aria-disabled')})
+ }
  const copyServer=root.querySelector('#fxv-copy-endpoint')
  if(copyServer)copyServer.onclick=async()=>{
    const field=root.querySelector('#fxv-endpoint')

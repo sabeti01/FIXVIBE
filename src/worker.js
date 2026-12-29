@@ -122,6 +122,10 @@ async function call(ctx,name,a){
      return msg({...info,detail:'CSS omitted. Use a scoped read for design work.'})
    }
  }
+ // Small theme files fit in one MCP response. Avoid an encrypted page
+ // and a fresh WordPress permission probe for every 720 characters.
+ if(name==='draft_read'&&!result.isError&&a.path.endsWith('.php')&&
+    new TextEncoder().encode(result.content[0].text).length<=16384)return result
  return compact(ctx,result)
 }
 async function dispatch(ctx,q){

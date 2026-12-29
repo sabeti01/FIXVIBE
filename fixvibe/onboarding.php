@@ -59,6 +59,30 @@ function v6_launch_policy(){
     if(!$common||array_diff(V6_PHP_TOOLS,array_keys($available)))return $common;
     return $common+array_intersect_key($available,array_flip(V6_PHP_TOOLS));
 }
+function development_review_form($origin,$tools){
+    if(!$tools||array_diff(V6_PHP_TOOLS,array_keys($tools)))return;
+    ?>
+    <details class="fxv-full">
+      <summary><?=onboarding_text('Full management with approval','مدیریت کامل با تأیید شما')?></summary>
+      <form method="post" action="<?=esc_url(admin_url('admin-post.php'))?>">
+        <?php wp_nonce_field('fxv_start:'.$origin,'fxv_start_nonce',false);
+        wp_nonce_field(onboarding_consent_action($tools),'fxv_consent_nonce',false);?>
+        <input type="hidden" name="action" value="fxv_start">
+        <input type="hidden" name="fxv_profile" value="v4_review">
+        <p><?=onboarding_text('Requires Gateway 6. Includes sensitive site data. PHP access is limited to files you approve.','نیازمند درگاه ۶ است. دستیار به داده‌های حساس سایت دسترسی دارد. فقط فایل‌های PHP تأییدشدهٔ شما قابل ویرایش‌اند.')?></p>
+        <details><summary><?=onboarding_text('Tools and permissions','ابزارها و مجوزها')?> (<?=count($tools)?>)</summary><ul>
+        <?php foreach($tools as $name=>$mode):?>
+        <li><?=esc_html(onboarding_fa()?v4_registry()[$name]['example_fa']:ucfirst(str_replace('_',' ',$name)))?> · <?=$mode==='read'?onboarding_text('Read','خواندن'):onboarding_text('Review','با تأیید')?></li>
+        <?php endforeach;?></ul></details>
+        <label><input type="checkbox" required name="fxv_management" value="1"> <?=onboarding_text('Allow all listed tools. I approve changes before publication.','مجوز همهٔ ابزارهای بالا را می‌دهم. انتشار با تأیید من انجام می‌شود.')?></label>
+        <div class="fxv-actions">
+          <button name="fxv_client" value="chatgpt">ChatGPT</button>
+          <button name="fxv_client" value="codex">Codex</button>
+        </div>
+      </form>
+    </details>
+    <?php
+}
 function v6_launch_form($origin,$tools){
     ?>
     <form method="post" id="fxv-launch" action="<?=esc_url(admin_url('admin-post.php'))?>">
@@ -66,12 +90,8 @@ function v6_launch_form($origin,$tools){
     wp_nonce_field('v6:'.onboarding_consent_action($tools),'fxv_launch_nonce',false);?>
     <input type="hidden" name="action" value="fxv_start">
     <input type="hidden" name="fxv_profile" value="v6_launch">
-    <p><?=onboarding_text('Start with site and theme information, public content and reviewed post drafts. Your account may require sign-in or setup.',
-        'شروع با اطلاعات سایت و قالب، محتوای عمومی و پیش‌نویس نوشته با بازبینی. ممکن است ورود یا راه‌اندازی حساب لازم باشد.')?></p>
-    <?php if(isset($tools['php_draft_request'])):?>
-    <p><?=onboarding_text('Gateway 5 supports the standard tools only. Gateway 6 also lets you request approval for selected PHP files. Each publication requires review.',
-        'درگاه ۵ فقط ابزارهای استاندارد را دارد. با درگاه ۶ می‌توانید برای فایل‌های مشخص PHP هم درخواست مجوز بدهید. هر انتشار به تأیید نیاز دارد.')?></p>
-    <?php endif;?>
+    <p><?=onboarding_text('Site and theme information, public content and reviewed post drafts.','اطلاعات سایت و قالب، محتوای عمومی و پیش‌نویس نوشته با تأیید شما.')?>
+    <?php if(isset($tools['php_draft_request']))echo esc_html(onboarding_text(' Gateway 6 also supports approved PHP files.',' در درگاه ۶، فایل‌های PHP انتخابی هم قابل ویرایش‌اند.'));?></p>
     <div class="fxv-actions">
     <button type="submit" name="fxv_client" value="chatgpt"><?=onboarding_text('Connect to ChatGPT','اتصال به ChatGPT')?></button>
     <button type="submit" name="fxv_client" value="codex"><?=onboarding_text('Connect to Codex','اتصال به Codex')?></button>
@@ -146,19 +166,15 @@ function onboarding_panel($keys){
     [$current,$inactive,$unknown]=onboarding_keys($keys);
     ?>
     <section class="band" lang="<?=$fa?'fa':'en'?>" dir="<?=$fa?'rtl':'ltr'?>">
-    <div><h1><?=$current?onboarding_text('Check your connection','بررسی اتصال سایت'):onboarding_text('Connect your website','اتصال سایت شما')?></h1>
+    <div><h1><?=$current?onboarding_text('Site access','دسترسی سایت'):onboarding_text('Connect your website','اتصال سایت شما')?></h1>
     <?php if(!is_ssl()):?>
     <p role="alert"><?=onboarding_text('Use HTTPS to connect this WordPress installation.','برای اتصال این سایت، پیشخوان را با HTTPS باز کنید.')?></p>
     <?php elseif(!$origin):?>
     <p role="alert"><?=onboarding_text('Cloud pairing is disabled. Check your gateway settings.','اتصال ابری غیرفعال است. تنظیمات درگاه را بررسی کنید.')?></p>
     <?php else:?>
-    <details class="fxv-diag">
-    <summary><?=onboarding_text('Connection diagnostics','عیب‌یابی اتصال')?></summary>
-    <p><bdi><?=esc_html(home_url())?></bdi></p>
-    <button type="button" class="button" id="fxv-probe" data-rest="<?=esc_url(rest_url('fixvibe/v1/mcp'))?>"><?=onboarding_text('Test WordPress REST','آزمون ارتباط با وردپرس')?></button>
-    <p role="status" id="fxv-probe-result"><?=onboarding_text('This checks routing only. Verify permissions in your assistant.','این تست فقط مسیر ارتباطی را بررسی می‌کند. مجوزها را در دستیار بررسی کنید.')?></p>
-    </details>
+    <?php if(!$central)development_panel($keys);?>
     <?php if($current):?>
+    <details class="fxv-issued"><summary><?=onboarding_text('Access and expiry','مجوزها و تاریخ انقضا')?></summary>
     <p><?=onboarding_text('WordPress issued access. Verify the AI account and live permissions in the gateway.','وردپرس مجوز صادر کرده است. حساب دستیار و دسترسی زنده را در درگاه بررسی کنید.')?></p>
     <ul><?php foreach($current as $key):?>
     <li><?=esc_html(onboarding_label($key))?> · <?=match(onboarding_mode($key)){
@@ -166,7 +182,7 @@ function onboarding_panel($keys){
         'draft'=>onboarding_text('Direct drafts enabled','ساخت مستقیم پیش‌نویس فعال است'),
         default=>onboarding_text('Review changes','تغییر با تأیید')
     }?> · <?=onboarding_text('Expires','انقضا')?> <bdi><?=esc_html(wp_date('Y-m-d',$key['until']))?></bdi></li>
-    <?php endforeach;?></ul>
+    <?php endforeach;?></ul></details>
     <div class="fxv-actions">
     <?php foreach($central?['chatgpt'=>'ChatGPT','codex'=>'Codex']:['private'=>'FIXVIBE'] as $client=>$title):?>
     <a class="fxv-resume" rel="noreferrer noopener" href="<?=esc_url($origin.'/'.($central?'#'.onboarding_hints($client):''))?>"><?=esc_html(onboarding_text('Continue with ','ادامه با ').$title)?></a>
@@ -182,12 +198,19 @@ function onboarding_panel($keys){
     <?php elseif($unknown&&!$central):?>
     <p><?=onboarding_text('A legacy key has no saved gateway. Check before pairing again.','درگاه کلید قدیمی ثبت نشده است. پیش از اتصال مجدد آن را بررسی کنید.')?> <a href="<?=esc_url($origin.'/')?>" rel="noreferrer noopener">FIXVIBE</a></p>
     <?php endif;?>
-    <p><?=onboarding_text('This sends the site address and a single-use code to','نشانی سایت و کد یک‌بارمصرف به این درگاه ارسال می‌شود')?> <bdi dir="ltr"><?=esc_html(wp_parse_url($origin,PHP_URL_HOST))?></bdi>.
-    <?=onboarding_text('Confirm your account and site there. The site key lasts 90 days.','حساب و سایت را آنجا تأیید کنید. کلید سایت ۹۰ روز اعتبار دارد.')?>
+    <p class="fxv-origin"><?=onboarding_text('This sends the site address and a single-use code to','نشانی سایت و کد یک‌بارمصرف به این درگاه ارسال می‌شود')?> <bdi dir="ltr"><?=esc_html(wp_parse_url($origin,PHP_URL_HOST))?></bdi>.
+    <?=onboarding_text('Confirm access there for 90 days.','اعتبار اتصال ۹۰ روز است.')?>
     <?php if($central):?><a href="<?=esc_url(CENTRAL_GATEWAY.'/privacy')?>" target="_blank" rel="noopener noreferrer"><?=onboarding_text('Privacy','حریم خصوصی')?></a><?php endif;?></p>
     <?php connect_button();?>
     <?php if($current):?></details><?php endif;?>
     <?php if($central)v6_chatgpt_setup();?>
+    <details class="fxv-diag">
+    <summary><?=onboarding_text('Connection diagnostics','عیب‌یابی اتصال')?></summary>
+    <p><bdi><?=esc_html(home_url())?></bdi></p>
+    <button type="button" class="button" id="fxv-probe" data-rest="<?=esc_url(rest_url('fixvibe/v1/mcp'))?>"><?=onboarding_text('Test WordPress REST','آزمون ارتباط با وردپرس')?></button>
+    <p role="status" id="fxv-probe-result"><?=onboarding_text('This checks routing only. Verify permissions in your assistant.','این تست فقط مسیر ارتباطی را بررسی می‌کند. مجوزها را در دستیار بررسی کنید.')?></p>
+    </details>
+
     <?php endif;?></div></section>
     <?php
 }
@@ -206,7 +229,7 @@ function connect_button(){
     if($private)$profiles['private_review']=onboarding_text('Private management with review','مدیریت خصوصی با تأیید');
     ?>
     <?php $quick=$preset?v6_launch_policy():[];
-    if($quick){v6_launch_form($origin,$quick);echo '<details id="fxv-custom"><summary>'.esc_html(onboarding_text('Choose different permissions','انتخاب دسترسی‌های دیگر')).'</summary>';}?>
+    if($quick){v6_launch_form($origin,$quick);development_review_form($origin,$preset);echo '<details id="fxv-custom"><summary>'.esc_html(onboarding_text('Choose different permissions','انتخاب دسترسی‌های دیگر')).'</summary>';}?>
     <form method="post" id="fxv-connect" action="<?=esc_url(admin_url('admin-post.php'))?>">
     <?php wp_nonce_field('fxv_start:'.$origin,'fxv_start_nonce',false);?>
     <?php if(isset($saved))wp_nonce_field(onboarding_consent_action($saved),'fxv_saved_nonce',false);?>

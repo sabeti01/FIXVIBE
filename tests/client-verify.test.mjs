@@ -5,7 +5,7 @@ import {setup,endpoint} from '../codex/setup.mjs'
 
 const site='sample.example/shop'
 const live={verified:true,profile:'public_v4',site,permissions:{site_info:'read',draft_create:'review'}}
-const info={site,fixvibe:'6.0.0-rc.3'}
+const info={site,fixvibe:'6.0.0-rc.4'}
 test('v6 client supports authorized v4-v6 sites and rejects unsupported future versions',async()=>{
  const probe=fixvibe=>inspectAccess(async name=>name==='site_info'?{site,fixvibe}:live)
  assert.equal((await probe('4.0.0-beta.4')).site,site)

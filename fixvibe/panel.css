@@ -92,3 +92,25 @@
 #fxv button{white-space:normal;overflow-wrap:anywhere}
 #fxv[lang=en],#fxv[lang=en] h1{font-family:system-ui,sans-serif}
 @media(max-width:520px){#fxv .fxv-actions>*{width:100%;text-align:center}#fxv .row{grid-template-columns:1fr}#fxv header{flex-wrap:wrap}}
+
+#fxv .band{background:#102e48;border-radius:16px}
+#fxv .band .fxv-development{margin:12px 0 18px;padding-bottom:18px;border-bottom:1px solid #ffffff36}
+#fxv .band .fxv-development form+form{margin-top:8px}
+#fxv .band .fxv-development button{min-height:48px;color:#07352f;background:#a8f3d9}
+#fxv .band .fxv-ready{padding:10px 0;color:#a8f3d9;font-weight:700}
+#fxv .band details:not([open]){margin:4px 0}
+#fxv .band details>summary{font-size:14px;color:#e0eaf4}
+#fxv .band .fxv-actions{margin-top:18px}
+#fxv .band button[aria-disabled=true]{opacity:.7;cursor:progress}
+#fxv #fxv-php[open]{border-inline-start:4px solid #178365}
+#fxv #fxv-php pre{white-space:pre;max-width:100%;font-size:13px}
+#fxv #fxv-php h3{overflow-wrap:anywhere}
+#fxv .band button,#fxv .band a{overflow-wrap:anywhere}
+@media(max-width:600px){#fxv .fxv-development button{width:100%}#fxv nav{flex-wrap:wrap}}
+#fxv .fxv-full ul{max-height:15rem;overflow:auto}
+#fxv .band .fxv-full>summary{color:#a8f3d9;font-weight:700}
+
+#fxv .band .fxv-origin{color:#d5e4f0;font-size:13px;margin:6px 0}
+#fxv .band .fxv-diag{border-top:1px solid #ffffff36;padding-top:5px;margin-top:12px}
+#fxv .band .fxv-diag summary{font-weight:400}
+#fxv form:has(>[value="pause_writes"]) button{background:#fff;color:#952c30;border:1px solid #e3bdbd}

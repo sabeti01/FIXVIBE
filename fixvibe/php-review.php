@@ -142,7 +142,7 @@ function php_draft_panel($keys){
     $eligible=array_filter($keys,__NAMESPACE__.'\php_draft_eligible');
     $public=array_filter($keys,static fn($key,$kid)=>v6_php_key($kid,$key),ARRAY_FILTER_USE_BOTH);
     if(!$d&&!$eligible&&!$public)return;
-    echo '<details class="fxv-drawer" dir="rtl"><summary>پیش‌نویس PHP قالب · '.esc_html(get_stylesheet()).'</summary>';
+    echo '<details id="fxv-php" class="fxv-drawer" dir="rtl"'.(!empty($d['files'])?' open':'').'><summary>پیش‌نویس PHP قالب · '.esc_html(get_stylesheet()).'</summary>';
     echo '<p>اتصال خصوصی با مجوز تازه می‌تواند فایل PHP را بسازد، بازنویسی، حذف یا تغییر نام دهد. اتصال مرکزی فقط به فایل‌های موجود تأییدشده دسترسی دارد، بدون سقف دفعات یا مهلت جداگانه. اعتبار اتصال و مجوز مدیر الزامی است. خروجی پیش از انتشار فقط متن است. لغو مجوز، توقف نوشتن یا تغییر دسترسی پیش‌نویس را حذف می‌کند.</p>';
     if(!$d&&$public)echo '<p>برای شروع، در گفتگو نام فایل‌های قالب را مشخص کنید و از دستیار بخواهید درخواست دسترسی پیش‌نویس PHP بفرستد.</p>';
     if(!$d){
@@ -151,7 +151,9 @@ function php_draft_panel($keys){
     }else{
         $kid=$d['kid'];
         echo '<p>'.esc_html($keys[$kid]['name']??$kid).' · '.count($d['files']).' فایل تغییر کرده</p>';
+        echo '<details><summary>مدیریت مجوز PHP</summary>';
         php_draft_button('php_drop',$kid,$d['slug'],'لغو مجوز و حذف پیش‌نویس');
+        echo '</details>';
         if(!php_draft_current($kid))echo '<p>دسترسی معتبر نیست. مجوز قبلی را لغو کنید.</p>';
         elseif($d['files']){
             try{

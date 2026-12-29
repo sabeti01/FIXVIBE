@@ -9,11 +9,12 @@ add_action('admin_menu',function(){
     $hook=add_menu_page('FIXVIBE','FIXVIBE','manage_options','fixvibe',__NAMESPACE__.'\panel','dashicons-rest-api',59);
     add_action("load-$hook",function(){
         nocache_headers();
-        wp_enqueue_style('fxv',plugins_url('panel.css',__FILE__),[],'6.0.0-rc.3');
-        wp_enqueue_script('fxv',plugins_url('panel.js',__FILE__),[],'6.0.0-rc.3',true);
+        wp_enqueue_style('fxv',plugins_url('panel.css',__FILE__),[],'6.0.0-rc.4');
+        wp_enqueue_script('fxv',plugins_url('panel.js',__FILE__),[],'6.0.0-rc.4',true);
     });
 });
 require_once __DIR__.'/session-trust.php';
+require_once __DIR__.'/development.php';
 function decide($id,$action,$trust=false){
     $opt='fxv_job_'.$id;
     $job=get_option($opt);
@@ -79,11 +80,12 @@ function panel(){
         check_admin_referer('fxv_'.$op.$id,'fxv_nonce');
         try{
             // Serialize key updates with pairing and self-revocation. Never restore a stale key list.
-            if(in_array($op,['create','policy','fast','slow','expand','restrict','revoke'],true)){
+            if(in_array($op,['develop','create','policy','fast','slow','expand','restrict','revoke'],true)){
                 $key_lock=lock_mutation();
                 $keys=raw_option('fxv_keys')??[];
             }
-            if(in_array($op,['pause_writes','resume_writes'],true))v5_set_pause($op==='pause_writes');
+            if($op==='develop')$notice=development_start($id,$keys);
+            elseif(in_array($op,['pause_writes','resume_writes'],true))v5_set_pause($op==='pause_writes');
             elseif($op==='end_session'){v5_stop($id);$notice='نشست مدیریتی پایان یافت.';}
             elseif($op==='end_drafts'){v5_draft_stop($id);$notice='مجوز پیش‌نویس لغو شد.';}
             elseif(in_array($op,['php_open','php_drop','php_release','php_restore'],true))$notice=php_draft_action($op,$id,wp_unslash($_POST));
@@ -163,7 +165,7 @@ function panel(){
     <div id="fxv" dir="<?=onboarding_fa()?'rtl':'ltr'?>" lang="<?=onboarding_fa()?'fa':'en'?>">
     <header><b dir="ltr"><i></i> FIXVIBE</b><span dir="ltr"><?=esc_html(wp_parse_url(home_url(),PHP_URL_HOST))?></span></header>
     <?php if($notice):?><p class="note" role="status"><?=esc_html($notice)?></p><?php endif;?>
-    <?php v5_pause_panel(); v5_banner(); trust_panel($keys); php_draft_panel($keys); onboarding_panel($keys); echo $public_v4;?>
+    <?php onboarding_panel($keys); v5_pause_panel(); v5_banner(); php_draft_panel($keys); echo $public_v4; trust_panel($keys);?>
     <?php if(!defined('FIXVIBE_GATEWAY')&&is_ssl()):?>
     <details class="fxv-drawer" <?=gateway()?'':'open'?>><summary><?=onboarding_text('Advanced · private gateway','تنظیمات پیشرفته · درگاه خصوصی')?></summary>
     <?php action_form('gateway');?>
