@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [ubuntu-24.04, ubuntu-24.04-arm, macos-15, macos-15-intel]
+        runner: [ubuntu-24.04, ubuntu-24.04-arm, macos-15, macos-15-intel, windows-2025]
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 12
     steps:
@@ -25,8 +25,15 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          pkg="$(node -p "process.platform+'-'+(process.arch==='arm64'?'aarch64':'x64')")"
+          pkg="$(node -p "(process.platform==='win32'?'windows':process.platform)+'-'+(process.arch==='arm64'?'aarch64':'x64')")"
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            RUNNER_TEMP="$(cygpath -u "$RUNNER_TEMP")"
+          fi
           npm install --prefix "$RUNNER_TEMP/compile" --ignore-scripts --no-audit --no-fund "@oven/bun-$pkg@1.5.0"
           compiler="$RUNNER_TEMP/compile/node_modules/@oven/bun-$pkg/bin/bun"
-          "$compiler" build --compile --no-compile-autoload-dotenv --no-compile-autoload-bunfig --outfile "$RUNNER_TEMP/Connect" codex/launcher.mjs
-          node tests/native-smoke.mjs "$RUNNER_TEMP/Connect"
+          suffix=""
+          if [[ "$RUNNER_OS" == Windows ]]; then suffix=".exe"; fi
+          "$compiler$suffix" build --compile --no-compile-autoload-dotenv --no-compile-autoload-bunfig --outfile "$RUNNER_TEMP/Connect$suffix" codex/launcher.mjs
+          node tests/native-smoke.mjs "$RUNNER_TEMP/Connect$suffix" "$compiler$suffix"
+      - name: Anonymous public gateway compatibility
+        run: node tests/native-network.mjs

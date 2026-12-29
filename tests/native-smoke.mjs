@@ -5,9 +5,11 @@ import {join,delimiter,resolve} from 'node:path'
 import assert from 'node:assert/strict'
 const dir=mkdtempSync(join(tmpdir(),'fxv-native-'))
 const binary=resolve(process.argv[2])
-const stub=join(dir,'codex')
+const win=process.platform==='win32'
+const stub=join(dir,win?'codex.exe':'codex')
+const script=win?join(dir,'fixture.cjs'):stub
 try{
- writeFileSync(stub, String.raw`#!/usr/bin/env node
+ writeFileSync(script, String.raw`#!/usr/bin/env node
 const args=process.argv.slice(2)
 if(args.join(' ')==='mcp get fixvibe --json'){
  console.log(JSON.stringify({name:'fixvibe',enabled:true,transport:{type:'streamable_http',url:'https://fixvibe-connect.fixam01.chatgpt.site/api/mcp'}}))
@@ -33,8 +35,10 @@ if(args.join(' ')==='mcp get fixvibe --json'){
  })
 }else process.exit(4)
 `)
- chmodSync(stub,0o700)
+ if(win)execFileSync(resolve(process.argv[3]),['build','--compile','--outfile',stub,script],{cwd:dir})
+ else chmodSync(stub,0o700)
  const env={PATH:dir+delimiter+process.env.PATH,HOME:dir}
+ if(win)Object.assign(env,{USERPROFILE:dir,SystemRoot:process.env.SystemRoot,TEMP:dir,TMP:dir})
  const run={env,encoding:'utf8',timeout:30000,cwd:dir}
  assert.match(execFileSync(binary,['--version'],run),/^FIXVIBE 4\./)
  assert.match(execFileSync(binary,['--check'],run),/Verified fixture\.example\/shop.*\nRead 1 · Review 1/)
@@ -42,4 +46,8 @@ if(args.join(' ')==='mcp get fixvibe --json'){
  assert.equal(mismatch.status,1)
  assert.match(mismatch.stderr,/identity or version mismatch/)
  console.log('PASS',process.platform,process.arch,'native launcher, isolated Codex protocol, site mismatch denied')
-}finally{unlinkSync(stub);rmdirSync(dir)}
+}finally{
+ if(win)unlinkSync(script)
+ try{unlinkSync(stub)}catch(e){if(e.code!=='ENOENT')throw e}
+ rmdirSync(dir)
+}
