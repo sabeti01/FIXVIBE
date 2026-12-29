@@ -20,6 +20,18 @@ function fixture(config,enabled=true){
    return Response.json({ready:true,mcp:endpoint,codex_loopback:enabled})
   }}
 }
+test('retry only readiness after timeout and register once',async()=>{
+ const f=fixture(no),ok=f.request
+ let calls=0
+ f.request=async(...args)=>{if(++calls===1)throw new DOMException('slow','TimeoutError');return ok(...args)}
+ await setup([],f)
+ assert.equal(calls,2)
+ assert.equal(f.actions.length,1)
+ const fail=fixture(no)
+ fail.request=async()=>{throw new DOMException('slow','TimeoutError')}
+ await assert.rejects(setup([],fail),/timed out twice/)
+ assert.equal(fail.actions.length,0)
+})
 test('setup adds the verified server once and never renews automatically',async()=>{
  const fresh=fixture(no),existing=fixture(yes)
  await setup([],fresh)

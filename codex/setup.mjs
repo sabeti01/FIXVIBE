@@ -3,12 +3,28 @@
 import {spawnSync} from 'node:child_process'
 import {writeFileSync} from 'node:fs'
 import {pathToFileURL} from 'node:url'
+import {homedir} from 'node:os'
+import {delimiter,isAbsolute,join} from 'node:path'
+import {statSync} from 'node:fs'
+
+export function cliPath(){
+ const win=process.platform==='win32'
+ const paths=(process.env.PATH||'').split(delimiter)
+ if(win)paths.push(join(homedir(),'AppData','Local','OpenAI','Codex','bin'))
+ else paths.push('/opt/homebrew/bin','/usr/local/bin',join(homedir(),'.local','bin'))
+ for(const dir of paths){
+  if(!isAbsolute(dir))continue
+  const file=join(dir,win?'codex.exe':'codex')
+  if(statSync(file,{throwIfNoEntry:false})?.isFile())return file
+ }
+ throw Error('Install a compatible Codex CLI first. No registration attempted.')
+}
 
 export const endpoint='https://fixvibe-connect.fixam01.chatgpt.site/api/mcp'
 const name='fixvibe'
 const dcr=['--oauth-client-registration','dcr']
 function invoke(args,interactive=false){
- const result=spawnSync('codex',['mcp',...args],{shell:false,encoding:'utf8',
+ const result=spawnSync(cliPath(),['mcp',...args],{cwd:homedir(),shell:false,encoding:'utf8',
    ...(interactive?{stdio:'inherit'}:{timeout:10000,windowsHide:true})})
  if(result.error)throw Error('Codex CLI unavailable. Install a supported Codex CLI or use the manual instructions.')
  return result
@@ -42,19 +58,37 @@ export async function setup(args,{run=invoke,request=fetch,write=writeFileSync}=
   write('.fixvibe.project.json',projectReference(args[1]),{flag:'wx',mode:0o600})
   return 'Project hint saved. Verify it against the authorized site list before use. It grants no permissions.'
  }
- if(args.length>1||args.length===1&&!['--check','--reauthorize'].includes(args[0])){
+ if(args.length>1||args.length===1&&!['--check','--reauthorize','--remove-confirmed'].includes(args[0])){
   throw Error('Usage: node setup.mjs [--check | --reauthorize | --project-site example.org/shop]')
  }
  const found=existing(run)
+ if(args[0]==='--remove-confirmed'){
+  if(!found)return 'No FIXVIBE server configured.'
+  if(run(['logout',name]).status!==0)throw Error('Could not confirm logout. Check the Codex login before removal.')
+  if(!existing(run)||run(['remove',name]).status!==0||existing(run))throw Error('Could not confirm removal. Inspect Codex settings.')
+  return 'Removed this local Codex registration. Revoke the grant separately in FIXVIBE Connect.'
+ }
  if(args[0]==='--check')return found?'Server configured. Use connection_status with verify=true to check live access.':'Server not configured.'
  if(found&&!args.length)return 'Server configured. Verify it in Codex. Use --reauthorize only if access expired or scope changed.'
  if(!found&&args.length)throw Error('Start without --reauthorize to register the server first.')
  const action=found?'login':'add'
  const help=run([action,'--help'])
  if(help.status!==0||!help.stdout.includes('--oauth-client-registration'))throw Error('Update the Codex CLI to a release with dynamic OAuth client registration support.')
- const health=await request(new URL('/health',endpoint),{redirect:'error',signal:AbortSignal.timeout(8000),cache:'no-store'})
- if(!health.ok)throw Error('FIXVIBE is unavailable. Try again later.')
- const status=await health.json()
+ let status
+ for(const timeout of [15000,30000]){
+  try{
+   const health=await request(new URL('/health',endpoint),{redirect:'error',signal:AbortSignal.timeout(timeout),cache:'no-store'})
+   if(!health.ok){
+    if(timeout===15000&&[502,503,504].includes(health.status))continue
+    throw Error('FIXVIBE is unavailable. Try again later.')
+   }
+   status=await health.json()
+   break
+  }catch(error){
+   if(!['TimeoutError','AbortError'].includes(error.name)&&!['ETIMEDOUT','UND_ERR_CONNECT_TIMEOUT','ECONNRESET'].includes(error.cause?.code))throw error
+   if(timeout===30000)throw Error('FIXVIBE health check timed out twice. No server was registered.')
+  }
+ }
  if(status?.ready!==true||status.mcp!==endpoint||status.codex_loopback!==true)
   throw Error('The gateway has not enabled Codex CLI login. Use a supported published plugin or wait for rollout.')
  if(existing(run)!==found)throw Error('The profile changed during setup. Check your Codex settings.')
@@ -62,7 +96,7 @@ export async function setup(args,{run=invoke,request=fetch,write=writeFileSync}=
  if(result.status!==0)throw Error('Codex did not complete setup. Use --check before trying again.')
  return 'Verify connection_status with verify=true in Codex. If login did not start, use --reauthorize.'
 }
-if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
+if(process.argv[1]&&/[/\\]setup\.mjs$/.test(process.argv[1])&&pathToFileURL(process.argv[1]).href===import.meta.url){
  try{console.log(await setup(process.argv.slice(2)))}
  catch(error){console.error(error.message);process.exitCode=1}
 }
