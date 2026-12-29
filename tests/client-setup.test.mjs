@@ -1,6 +1,18 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {endpoint,projectReference,setup} from '../codex/setup.mjs'
+import {endpoint,projectReference,setup,loginMissing} from '../codex/setup.mjs'
+
+test('only an explicit signed-out status for this enabled server suggests OAuth',()=>{
+ const item={name:'fixvibe',enabled:true,auth_status:'not_logged_in'}
+ const check=rows=>loginMissing(args=>{
+  assert.deepEqual(args,['list','--json'])
+  return {status:0,stdout:JSON.stringify(rows)}
+ })
+ assert.equal(check([item]),true)
+ for(const rows of [[],[item,item],[{...item,name:'other'}],[{...item,enabled:false}],[{...item,auth_status:'o_auth'}],{}])assert.equal(check(rows),false)
+ assert.equal(loginMissing(()=>({status:1,stdout:'error'})),false)
+ assert.equal(loginMissing(()=>{throw Error('timed out')}),false)
+})
 
 const yes={status:0,stdout:JSON.stringify({name:'fixvibe',enabled:true,transport:{type:'streamable_http',url:endpoint}})}
 const no={status:1,stderr:"Error: No MCP server named 'fixvibe' found.\n"}
@@ -32,6 +44,18 @@ test('retry only readiness after timeout and register once',async()=>{
  await assert.rejects(setup([],fail),/timed out twice/)
  assert.equal(fail.actions.length,0)
 })
+test('preflight distinguishes blocked, busy and cancelled login and never repeats registration',async()=>{
+ for(const status of [403,429]){
+  const f=fixture(no)
+  f.request=async()=>new Response('',{status})
+  await assert.rejects(setup([],f),new RegExp(String(status)))
+  assert.equal(f.actions.length,0)
+ }
+ const cancelled=fixture(no),original=cancelled.run
+ cancelled.run=(args,interactive)=>{const r=original(args,interactive);return interactive?{status:1}:r}
+ await assert.rejects(setup([],cancelled),/cancelled/)
+ assert.equal(cancelled.actions.length,1)
+})
 test('setup adds the verified server once and never renews automatically',async()=>{
  const fresh=fixture(no),existing=fixture(yes)
  await setup([],fresh)
@@ -49,7 +73,7 @@ test('unavailable pilot, unknown configuration, disabled client or name collisio
  }
 })
 test('project references allow only a canonical site hint and never overwrite an existing mapping',async()=>{
- for(const value of ['https://example.org','a@example.org','example.org/path?key=a','example.org/a/../b','example.org/','example.org#x','example.org/a\nb'])
+ for(const value of [['example.org'],'https://example.org','a@example.org','example.org/path?key=a','example.org/a/../b','example.org/','example.org#x','example.org/a\nb'])
   assert.throws(()=>projectReference(value))
  let file
  await setup(['--project-site','example.org/shop'],{write:(name,data,opts)=>{file={name,data,opts}}})

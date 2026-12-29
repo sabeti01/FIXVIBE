@@ -1,11 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {inspectAccess,verify} from '../codex/verify.mjs'
+import {inspectAccess,verify,verificationError} from '../codex/verify.mjs'
 import {setup,endpoint} from '../codex/setup.mjs'
 
 const site='sample.example/shop'
 const live={verified:true,profile:'public_v4',site,permissions:{site_info:'read',draft_create:'review'}}
-const info={site,fixvibe:'5.0.0-beta.1'}
+const info={site,fixvibe:'5.0.0-rc.3'}
 test('v5 client supports authorized v4 sites and rejects unsupported future versions',async()=>{
  const probe=fixvibe=>inspectAccess(async name=>name==='site_info'?{site,fixvibe}:live)
  assert.equal((await probe('4.0.0-beta.4')).site,site)
@@ -40,6 +40,20 @@ test('one fresh verification on transient failure, never on a policy error',asyn
  assert.equal(n,2)
  await assert.rejects(verify(site,async()=>{n++;throw Error('policy')}))
  assert.equal(n,3)
+})
+test('verification refuses subpath, profile, version and effective tool count mismatches',async()=>{
+ const good={...live,version:info.fixvibe,permitted_count:2}
+ const read=(a,b)=>inspectAccess(async name=>name==='site_info'?{...info,...b}:{...good,...a})
+ await read({},{url:'https://'+site+'/'})
+ for(const b of [{url:'https://sample.example/other'},{url:'http://'+site},{profile:'other'}])await assert.rejects(read({},b))
+ for(const a of [{version:'4.0.0'},{version:null},{permitted_count:0}])await assert.rejects(read(a,{}))
+})
+test('only explicit grant errors suggest sign-in, never network, rate, policy block or ambiguity',()=>{
+ for(const code of ['tls','dns','http_403','http_429','rate_limited','busy','unavailable']){
+  assert.ok(!verificationError(code).renew&&!verificationError(code).retry)
+ }
+ assert.equal(verificationError('timeout').retry,true)
+ assert.equal(verificationError('expired_or_revoked').renew,true)
 })
 test('uninstall only touches an exact server and confirms removal',async()=>{
  const server=url=>({status:0,stdout:JSON.stringify({name:'fixvibe',enabled:true,transport:{type:'streamable_http',url}})})

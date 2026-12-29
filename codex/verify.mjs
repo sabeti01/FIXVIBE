@@ -18,19 +18,31 @@ export async function inspectAccess(call,preferred){
  const site=JSON.parse(projectReference(result.site)).site
  if(preferred&&preferred!==site)throw Error('Project site mismatch.')
  const info=await call('site_info',{site})
- if(info.site!==site||typeof info.fixvibe!=='string'||!/^[45]\.\d+\.\d+(?:-(?:alpha|beta|rc)\.\d+)?$/.test(info.fixvibe))throw Error('WordPress identity or version mismatch.')
+ if(info.site!==site||typeof info.fixvibe!=='string'||!/^[45]\.\d+\.\d+(?:-(?:alpha|beta|rc)\.\d+)?$/.test(info.fixvibe)
+    ||('version' in result&&result.version!==info.fixvibe)||('profile' in info&&info.profile!==result.profile)
+    ||('url' in info&&info.url!=='https://'+site&&info.url!=='https://'+site+'/'))throw Error('WordPress identity or version mismatch.')
  const counts={read:0,review:0,direct_low_risk:0}
  for(const mode of Object.values(result.permissions)){
   if(!Object.hasOwn(counts,mode))throw Error('Unsupported grant.')
   counts[mode]++
  }
+ if('permitted_count' in result&&result.permitted_count!==Object.keys(result.permissions).length)throw Error('Inconsistent permissions. Verify again.')
  const expiry=[result.expires,result.grant_expires].filter(Boolean).map(Date.parse)
  if(expiry.some(x=>!Number.isFinite(x)||x<=Date.now()))throw Error('Expired or invalid grant.')
  return {site,version:info.fixvibe,...counts,expires:expiry.length?new Date(Math.min(...expiry)).toISOString():null}
 }
+export function verificationError(code){
+ if(['timeout','http_502','http_503','http_504'].includes(code))return Object.assign(Error('Temporary verification failure. Check connectivity.'),{retry:true})
+ if(code==='rate_limited'||code==='http_429'||code==='busy')return Error('Verification is busy. Wait before retrying. No login changes needed.')
+ if(code==='http_403')return Error('WordPress blocked verification (403). Check the site firewall and permissions.')
+ if(code==='dns'||code==='tls')return Error('Check DNS and HTTPS for the selected site before retrying.')
+ if(['expired_or_revoked','authorize_site','policy_changed'].includes(code))return Object.assign(Error('Review site permissions in WordPress, then use --repair to authorize access.'),{renew:true})
+ return Error('Access not verified. Check WordPress, the account and gateway availability.')
+}
 export async function verifyOnce(preferred,cli='codex'){
  const cwd=homedir()
  const app=spawn(cli,['app-server'],{cwd,windowsHide:true,stdio:['pipe','pipe','ignore']})
+ const closed=new Promise(resolve=>app.once('close',resolve))
  let failed=false
  app.on('error',()=>{failed=true})
  app.stdin.on('error',()=>{failed=true})
@@ -58,13 +70,16 @@ export async function verifyOnce(preferred,cli='codex'){
    const reply=await rpc('mcpServer/tool/call',{threadId:thread.id,server:'fixvibe',tool,arguments:args})
    let data
    try{data=JSON.parse(reply.content[0].text)}catch{throw offline()}
-   if(reply.isError&&data.code!=='select_site'){
-    if(['timeout','http_502','http_503','http_504'].includes(data.code))throw offline()
-    throw Error('Access not verified. Check WordPress, then use Repair to renew access.')
-   }
+   if(reply.isError&&data.code!=='select_site')throw verificationError(data.code||data.error)
    return data
   },preferred)
- }finally{clearTimeout(timer);app.kill()}
+ }finally{
+  clearTimeout(timer)
+  app.stdin.destroy()
+  app.stdout.destroy()
+  if(app.exitCode===null&&app.signalCode===null)app.kill()
+  await closed
+ }
 }
 export async function verify(preferred,run=verifyOnce){
  try{return await run(preferred)}catch(error){

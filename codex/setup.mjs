@@ -25,7 +25,8 @@ const name='fixvibe'
 const dcr=['--oauth-client-registration','dcr']
 function invoke(args,interactive=false){
  const result=spawnSync(cliPath(),['mcp',...args],{cwd:homedir(),shell:false,encoding:'utf8',
-   ...(interactive?{stdio:'inherit'}:{timeout:10000,windowsHide:true})})
+   ...(interactive?{stdio:'inherit',timeout:300000}:{timeout:10000,windowsHide:true})})
+ if(interactive&&result.error?.code==='ETIMEDOUT')throw Error('Login timed out. Check status with --check before starting a new sign-in.')
  if(result.error)throw Error('Codex CLI unavailable. Install a supported Codex CLI or use the manual instructions.')
  return result
 }
@@ -44,7 +45,20 @@ function existing(run){
  }
  return true
 }
+// A configured server can outlive its OAuth session. Never print the inventory,
+// infer an expired grant from a transport error or silently start a new login.
+export function loginMissing(run=invoke){
+ try{
+  const result=run(['list','--json'])
+  if(result.status!==0)return false
+  const rows=JSON.parse(result.stdout)
+  if(!Array.isArray(rows))return false
+  const matches=rows.filter(row=>row?.name===name)
+  return matches.length===1&&matches[0].enabled===true&&matches[0].auth_status==='not_logged_in'
+ }catch{return false}
+}
 export function projectReference(site){
+ if(typeof site!=='string')throw Error('Expected a single site identifier.')
  let url
  try{url=new URL('https://'+site)}catch{}
  if(!url||site.length>350||url.username||url.password||url.port||!url.hostname.includes('.')||
@@ -80,6 +94,8 @@ export async function setup(args,{run=invoke,request=fetch,write=writeFileSync}=
    const health=await request(new URL('/health',endpoint),{redirect:'error',signal:AbortSignal.timeout(timeout),cache:'no-store'})
    if(!health.ok){
     if(timeout===15000&&[502,503,504].includes(health.status))continue
+    if(health.status===403)throw Error('Gateway access is blocked (403). Check network policy before retrying.')
+    if(health.status===429)throw Error('Gateway is busy (429). Wait before retrying. No registration attempted.')
     throw Error('FIXVIBE is unavailable. Try again later.')
    }
    status=await health.json()
@@ -93,7 +109,7 @@ export async function setup(args,{run=invoke,request=fetch,write=writeFileSync}=
   throw Error('The gateway has not enabled Codex CLI login. Use a supported published plugin or wait for rollout.')
  if(existing(run)!==found)throw Error('The profile changed during setup. Check your Codex settings.')
  const result=run([action,name,...(found?[]:['--url',endpoint]),...dcr],true)
- if(result.status!==0)throw Error('Codex did not complete setup. Use --check before trying again.')
+ if(result.status!==0)throw Error('Setup was cancelled or failed. Use --check before trying again. A new login requires your approval.')
  return 'Verify connection_status with verify=true in Codex. If login did not start, use --reauthorize.'
 }
 if(process.argv[1]&&/[/\\]setup\.mjs$/.test(process.argv[1])&&pathToFileURL(process.argv[1]).href===import.meta.url){

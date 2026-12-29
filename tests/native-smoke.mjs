@@ -3,6 +3,8 @@ import {mkdtempSync,writeFileSync,chmodSync,unlinkSync,rmdirSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join,delimiter,resolve} from 'node:path'
 import assert from 'node:assert/strict'
+// Standalone QA branch retains an older root package.
+const pkg = {version:'5.0.0-rc.3'}
 const dir=mkdtempSync(join(tmpdir(),'fxv-native-'))
 const binary=resolve(process.argv[2])
 const win=process.platform==='win32'
@@ -13,6 +15,8 @@ try{
 const args=process.argv.slice(2)
 if(args.join(' ')==='mcp get fixvibe --json'){
  console.log(JSON.stringify({name:'fixvibe',enabled:true,transport:{type:'streamable_http',url:'https://fixvibe-connect.fixam01.chatgpt.site/api/mcp'}}))
+}else if(args.join(' ')==='mcp list --json'){
+ console.log(JSON.stringify([{name:'fixvibe',enabled:true,auth_status:process.env.SIGNED_OUT?'not_logged_in':'oauth'}]))
 }else if(args.join(' ')==='app-server'){
  const site='fixture.example/shop'
  require('node:readline').createInterface({input:process.stdin}).on('line',line=>{
@@ -27,7 +31,7 @@ if(args.join(' ')==='mcp get fixvibe --json'){
    let data
    if(p.server!=='fixvibe')process.exit(4)
    if(p.tool==='connection_status'&&p.arguments.verify===true)data={verified:true,site,profile:'public_v4',permissions:{site_info:'read',draft_create:'review'}}
-   else if(p.tool==='site_info'&&p.arguments.site===site)data={site:process.env.MISMATCH?'wrong.example':site,fixvibe:'5.0.0-beta.1'}
+   else if(p.tool==='site_info'&&p.arguments.site===site)data={site:process.env.MISMATCH?'wrong.example':site,fixvibe:'5.0.0-rc.3'}
    else process.exit(4)
    result={content:[{type:'text',text:JSON.stringify(data)}]}
   }else if(q.method!=='initialize')process.exit(4)
@@ -40,11 +44,22 @@ if(args.join(' ')==='mcp get fixvibe --json'){
  const env={PATH:dir+delimiter+process.env.PATH,HOME:dir}
  if(win)Object.assign(env,{USERPROFILE:dir,SystemRoot:process.env.SystemRoot,TEMP:dir,TMP:dir})
  const run={env,encoding:'utf8',timeout:30000,cwd:dir}
- assert.match(execFileSync(binary,['--version'],run),/^FIXVIBE 5\.0\.0-beta\.1\b/)
+ assert.equal(execFileSync(binary,['--version'],run).trim(),'FIXVIBE '+pkg.version)
  assert.match(execFileSync(binary,['--check'],run),/Verified fixture\.example\/shop.*\nRead 1 · Review 1/)
+ for(let i=1;i<=10;i++){
+  const returned=spawnSync(binary,[],run)
+  assert.equal(returned.status,0,returned.stderr)
+  assert.match(returned.stdout,/Verified fixture\.example\/shop.*\nRead 1 · Review 1/)
+  assert.doesNotMatch(returned.stdout,/Press Enter|\[y\/N\]|Site number/)
+ }
+ console.log('PASS 10 native launches without input on an existing single-site CLI fixture (simulated CLI, no browser)')
  const mismatch=spawnSync(binary,['--check'],{...run,env:{...env,MISMATCH:'1'}})
  assert.equal(mismatch.status,1)
  assert.match(mismatch.stderr,/identity or version mismatch/)
+ const signedOut=spawnSync(binary,['--check'],{...run,env:{...env,SIGNED_OUT:'1'}})
+ assert.equal(signedOut.status,1)
+ assert.match(signedOut.stderr,/Codex is signed out/)
+ assert.doesNotMatch(signedOut.stdout,/Verifying WordPress/)
  console.log('PASS',process.platform,process.arch,'native launcher, isolated Codex protocol, site mismatch denied')
 }finally{
  if(win)unlinkSync(script)
