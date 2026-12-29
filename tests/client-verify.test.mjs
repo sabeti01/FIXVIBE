@@ -1,0 +1,60 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {inspectAccess,verify} from '../codex/verify.mjs'
+import {setup,endpoint} from '../codex/setup.mjs'
+
+const site='sample.example/shop'
+const live={verified:true,profile:'public_v4',site,permissions:{site_info:'read',draft_create:'review'}}
+const info={site,fixvibe:'5.0.0-beta.1'}
+test('v5 client supports authorized v4 sites and rejects unsupported future versions',async()=>{
+ const probe=fixvibe=>inspectAccess(async name=>name==='site_info'?{site,fixvibe}:live)
+ assert.equal((await probe('4.0.0-beta.4')).site,site)
+ await assert.rejects(probe('6.0.0'))
+})
+test('only verify exact site through two reads and report effective scopes',async()=>{
+ const calls=[]
+ const result=await inspectAccess(async(name,args)=>{
+  calls.push([name,args])
+  return name==='site_info'?info:live
+ },site)
+ assert.deepEqual(calls,[['connection_status',{verify:true,site}],['site_info',{site}]])
+ assert.deepEqual(result,{site,version:info.fixvibe,read:1,review:1,direct_low_risk:0,expires:null})
+})
+test('multi-site selection requires an explicit match and cannot fall back to another site',async()=>{
+ const selection={verified:false,code:'select_site',sites:[site,'sample.example/other']}
+ assert.deepEqual(await inspectAccess(async()=>selection),{sites:selection.sites})
+ await assert.rejects(inspectAccess(async()=>selection,'another.example'))
+ await assert.rejects(inspectAccess(async()=>live,'another.example'))
+ await assert.rejects(inspectAccess(async()=>({...selection,sites:['https://bad.example']})))
+})
+test('rejected, expired, wrong version, unexpected scope and site change fail closed',async()=>{
+ for(const delta of [{verified:false},{profile:'legacy'},{expires:'2020-01-01'},{grant_expires:'bad'},{permissions:{site_info:'read',other:'direct'}}]){
+  await assert.rejects(inspectAccess(async name=>name==='site_info'?info:{...live,...delta}))
+ }
+ for(const delta of [{site:'another.example'},{fixvibe:'3.3.0'}])await assert.rejects(inspectAccess(async name=>name==='site_info'?{...info,...delta}:live))
+})
+test('one fresh verification on transient failure, never on a policy error',async()=>{
+ let n=0
+ const call=async()=>{if(!n++)throw Object.assign(Error(),{retry:true});return live}
+ assert.equal(await verify(site,call),live)
+ assert.equal(n,2)
+ await assert.rejects(verify(site,async()=>{n++;throw Error('policy')}))
+ assert.equal(n,3)
+})
+test('uninstall only touches an exact server and confirms removal',async()=>{
+ const server=url=>({status:0,stdout:JSON.stringify({name:'fixvibe',enabled:true,transport:{type:'streamable_http',url}})})
+ let config=server('https://other.example')
+ let calls=[]
+ const run=args=>{
+  calls.push(args[0])
+  if(args[0]==='get')return config
+  if(args[0]==='remove')config={status:1,stderr:"Error: No MCP server named 'fixvibe' found."}
+  return {status:0}
+ }
+ await assert.rejects(setup(['--remove-confirmed'],{run}))
+ assert.deepEqual(calls,['get'])
+ calls=[]
+ config=server(endpoint)
+ await setup(['--remove-confirmed'],{run})
+ assert.deepEqual(calls,['get','logout','get','remove','get'])
+})

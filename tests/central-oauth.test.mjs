@@ -2,7 +2,7 @@ import test, { after, before } from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import fs from 'node:fs'
-import { Miniflare } from 'miniflare'
+import { workerFixture } from './worker-fixture.mjs'
 
 const origin = 'https://fixvibe-connect.fixam01.chatgpt.site'
 const callback = 'https://chatgpt.com/connector_platform_oauth_redirect'
@@ -44,7 +44,7 @@ async function wordpress(req) {
   return result({ pending_approval: entry.pending })
 }
 
-const mf = new Miniflare({
+const mf = await workerFixture({
   modules: true, compatibilityDate: '2026-06-01', script: fs.readFileSync('dist/central/index.js', 'utf8'),
   bindings: { FXV_SECRET: randomBytes(32).toString('base64') }, r2Buckets: ['BUCKET'], outboundService: wordpress
 })

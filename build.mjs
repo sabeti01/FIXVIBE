@@ -34,6 +34,11 @@ const plugins=[{name:'assets',setup(b){
 await build({entryPoints:['src/worker.js'],outfile:out+'/server/index.js',bundle:true,format:'esm',target:'es2022',loader:{'.html':'text'},plugins})
 const manifest={version,hashes:{}}
 await build({entryPoints:['src/central.js'],outfile:out+'/central/index.js',bundle:true,format:'esm',target:'es2022',plugins,loader:{'.html':'text','.woff2':'dataurl'}})
+// Keep esbuild's dependency labels identical with hoisted or local npm installs.
+const bundled=out+'/central/index.js'
+const emitted=fs.readFileSync(bundled,'utf8')
+const normalized=emitted.replace(/^\/\/ (?:\.\.\/)+node_modules\/jose\//gm,'// node_modules/jose/')
+if(normalized!==emitted)fs.writeFileSync(bundled,normalized)
 for(const p of ['FIXVIBE-'+version+'.zip','server/index.js','central/index.js'])manifest.hashes[p]=createHash('sha256').update(fs.readFileSync(out+'/'+p)).digest('hex')
 fs.writeFileSync(out+'/manifest.json',JSON.stringify(manifest,null,2))
 console.log(manifest)

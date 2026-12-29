@@ -16,7 +16,7 @@ $_SERVER['HTTPS']='on';$_SERVER['HTTP_HOST']='fixture.test';$_SERVER['REQUEST_UR
 define('WP_INSTALLING',true);define('WP_ADMIN',true);require '/wp/wp-load.php';require_once ABSPATH.'wp-admin/includes/admin.php';require_once ABSPATH.'wp-admin/includes/upgrade.php';
 wp_install('FIXVIBE Demo','owner','a@example.org',false,'',wp_generate_password(24,true));wp_installing(false);wp_set_current_user(1); echo get_bloginfo('version');
 `+fs.readFileSync('tests/fixture.php','utf8')+"wp_set_current_user(1);file_put_contents('/pair.test',Fixvibe\\make_pair());"});
-import {Miniflare} from 'miniflare'
+import {workerFixture} from './worker-fixture.mjs'
 import {randomBytes} from 'node:crypto'
 import assert from 'node:assert/strict'
 assert.ok(result.text.includes('PASS deactivated'))
@@ -24,7 +24,7 @@ const ticket=php.readFileAsText('/pair.test')
 const origin='https://cloud.test'
 import {unzipSync} from 'fflate'
 let lose=false,preflightLoss=0,intents=0
-const mf=new Miniflare({modules:true,script:fs.readFileSync('dist/server/index.js','utf8'),compatibilityDate:'2026-06-01',bindings:{FXV_PROFILE:'full',FXV_SECRET:randomBytes(32).toString('base64')},r2Buckets:['BUCKET'],outboundService:async r=>{
+const mf=await workerFixture({modules:true,script:fs.readFileSync('dist/server/index.js','utf8'),compatibilityDate:'2026-06-01',bindings:{FXV_PROFILE:'full',FXV_SECRET:randomBytes(32).toString('base64')},r2Buckets:['BUCKET'],outboundService:async r=>{
  const url=new URL(r.url)
  const res=await php.run({scriptPath:'/wp/index.php',relativeUri:url.pathname+url.search,protocol:'https',method:'POST',headers:{host:'fixture.test',...Object.fromEntries(r.headers)},body:new Uint8Array(await r.arrayBuffer())})
 

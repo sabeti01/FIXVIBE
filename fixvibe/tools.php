@@ -40,7 +40,7 @@ function catalog($mode){
         $add('search_files','Find literal text in active theme files.','query');
         $add('get_file_outline','Find declarations in a theme file.','path');
         $add('write_file','Propose CSS, JS, HTML, JSON or TXT. Use sha256 from read_file or new. Requires approval.','path sha256 content',true);
-        $add('edit_file','Propose one unique exact theme text replacement. Existing PHP goes through the WordPress editor. Requires approval.','path sha256 before after',true);
+        $add('edit_file','Propose one unique exact theme text replacement. Existing PHP uses the WordPress editor. Requires approval unless an administrator has temporarily authorized this exact file and connection.','path sha256 before after',true);
         $add('delete_file','Propose removal of a non-PHP theme text file. Requires approval.','path sha256',true);
         $add('activate_theme','Request activation of an installed theme by stylesheet slug.','slug',true);
         $add('flush_cache','Request a WordPress object cache flush.','',true);
@@ -73,7 +73,7 @@ function execute($name,$a,$kid){
     $limit=max(1,min(100,$a['limit']??20));
     switch ($name){
         case 'site_info':
-            return ['url'=>home_url(),'title'=>get_bloginfo('name'),'wordpress'=>get_bloginfo('version'),'theme'=>get_stylesheet(),'mode'=>$key['mode'],'fixvibe'=>'4.0.0-beta.3','access'=>management($key)?'management':(content_only($key)?'content':'local'),'namespaces'=>rest_get_server()->get_namespaces(),'additional_css'=> $key['mode']==='read'?null:wp_get_custom_css()];
+            return ['url'=>home_url(),'title'=>get_bloginfo('name'),'wordpress'=>get_bloginfo('version'),'theme'=>get_stylesheet(),'mode'=>$key['mode'],'fixvibe'=>'5.0.0-beta.1','access'=>management($key)?'management':(content_only($key)?'content':'local'),'namespaces'=>rest_get_server()->get_namespaces(),'additional_css'=> $key['mode']==='read'?null:wp_get_custom_css()];
         case 'rest_api':
             $method=strtoupper($a['method']??'GET');
             if(!in_array($method,['GET','POST','PUT','PATCH','DELETE'],true)||($key['mode']==='read'&&$method!=='GET')) throw new \Exception('Method disabled');

@@ -2,13 +2,15 @@
 
 # FIXVIBE
 
-**Public v4 beta branch** · [Setup and recovery](docs/V4.fa.md) · [Coverage and limitations](docs/v4-coverage.md) · [Historical beta.2 evidence](docs/v4-validation.md)
+**FIXVIBE 5.0.0-beta.1** · [Administrator sessions](docs/v5-sessions.md) · [Setup](docs/quick-start.md) · [Coverage and limitations](docs/v4-coverage.md)
 
-**4.0.0-beta.3 · public pilot** · [Start here](docs/quick-start.md) · [Compatibility](docs/client-compatibility.md) · [Release gates](docs/release-operations.md) · [Validation](docs/release-proof.md)
+[Windows x64 launcher and WordPress beta](https://github.com/sabeti01/FIXVIBE/releases/tag/v5.0.0-beta.1) · [Test scope](docs/v5-validation.md)
 
-The public gateway runs a [limited v4 pilot](docs/public-pilot.md). Initial ChatGPT setup still requires manual registration and OAuth. The v4 profile requires a matching gateway registry and fresh OAuth consent. Run the preflight in WordPress before pairing. This beta adds [network diagnostics](docs/v4-readiness.md) and an opt-in [recovery service](host/README.fa.md) for operator-approved updates of inactive plugins and themes. See the [Persian beta guide](docs/V4.fa.md).
+On an HTTPS staging site, review the first eligible change in WordPress and select the tools you trust for this session. A verified change permits up to 20 more reversible changes in 15 minutes under the same authorization. All chats sharing it are covered. The administrator can stop the session immediately. Sensitive changes retain individual review.
 
-نسخهٔ بتا مخصوص آزمون است. درگاه عمومی هنوز روی ۳.۳ است. پیش از اتصال در پیشخوان «آزمایش درگاه پیش از اتصال» را بزنید.
+The public profile retains the v4 wire protocol. Initial ChatGPT setup requires a compatible account, custom connector creation and OAuth. Run the WordPress preflight before pairing. See [network diagnostics](docs/v4-readiness.md), [optional recovery](host/README.fa.md) and [previous 4.5 results](docs/rc45.md).
+
+نسخهٔ ۴.۵ آزمایشی است. دسترسی نوشتن عمومی نشده است. پیش از اتصال در پیشخوان «آزمایش درگاه پیش از اتصال» را بزنید.
 
 **Free, open-source WordPress MCP connector for AI assistants**
 

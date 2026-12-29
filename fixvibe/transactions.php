@@ -69,7 +69,7 @@ function finish_write($name,$record,$out){
     if(!update_option($name,$record,false))throw new \Exception('Receipt unavailable. Inspect WordPress before retrying.');
 }
 add_action('fxv_gc',function($prefix,$id){
-    if(!in_array($prefix,['change','req'],true)||!preg_match('/^[a-f0-9]{24,64}$/D',$id))return;
+    if(!in_array($prefix,['change','req','php_once'],true)||!preg_match('/^[a-f0-9]{24,64}$/D',$id))return;
     delete_option("fxv_{$prefix}_{$id}");
 },10,2);
 function precondition($name,$a,$kid){
@@ -118,6 +118,10 @@ function central_preview($name,$args){
 function submit_write($name,$args,$kid,$key,$id,$review){
     [$option,$record,$replayed]=start_write($kid,$key,$id,$name,$args);
     if($replayed)return $record['response'];
+    if($review&&$name==='edit_file'&&management($key)){
+        $trusted=trust_apply($kid,$key,$args,$id);
+        if($trusted!==null){finish_write($option,$record,$trusted);return $trusted;}
+    }
     if($review){
         if(strlen(wp_json_encode($args))>2000000)throw new \Exception('Review payload too large');
         $jobid=bin2hex(random_bytes(12));

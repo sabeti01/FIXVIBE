@@ -1,6 +1,6 @@
 # FIXVIBE WordPress directory review file
 
-**Decision — hold for review.** This is the publisher's preparation checklist for an isolated development build. Public distribution has not been requested or approved.
+**Decision — hold for review.** This is the publisher's preparation checklist for an isolated development build. General rollout is pending independent testing and directory review.
 
 ## Proposed directory text
 

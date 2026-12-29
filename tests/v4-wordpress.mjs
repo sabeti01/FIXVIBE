@@ -85,7 +85,8 @@ export async function exercise({php,admin,mf,site,gateway,setup,first,ids,zip}){
  const consent=await request('/oauth/authorize?'+new URLSearchParams(params),{headers:identity})
  const flow=(await consent.text()).match(/name="flow" value="([^"]+)"/)?.[1];assert.ok(flow)
  const choices=Object.fromEntries(selected.filter(n=>n!=='roles_read').map(n=>['tool_0_'+n,'1']))
- const allow=await post('/oauth/authorize',{flow,choice:'allow',site_0:'1',direct_0_draft_create:'1',...choices},{...identity,Origin:gateway},true)
+ const review=process.env.FXV_TEST_PUBLIC_REVIEW==='1'
+ const allow=await post('/oauth/authorize',{flow,choice:'allow',site_0:'1',...(review?{}:{direct_0_draft_create:'1'}),...choices},{...identity,Origin:gateway},true)
  assert.equal(allow.status,303)
  const redirect=new URL(allow.headers.get('Location'))
  assert.equal(redirect.searchParams.get('state'),params.state)
@@ -136,11 +137,41 @@ export async function exercise({php,admin,mf,site,gateway,setup,first,ids,zip}){
  if(names.includes('discover_abilities'))assert.equal((await call('discover_abilities')).executable,false)
  await call('settings_patch',{request_id:randomUUID(),input:{siteurl:'https://example.org'}},true)
  console.log('PASS ZIP → pair → OAuth PKCE → public MCP, '+names.length+' granted tools across '+pageCount+' pages; disabled grants, admin routes, nested arguments and private reads denied')
+ const approve=async(op,step=true)=>JSON.parse(await admin(`
+ $_COOKIE[LOGGED_IN_COOKIE]=wp_generate_auth_cookie(1,time()+600,'logged_in');
+ $op='${op}';
+ ${step?`Fixvibe\\v4_decide($op,'reauth',Fixvibe\\v4_review_nonce($op,'reauth'));
+ $_POST['redirect_to']=Fixvibe\\v4_review_url($op);
+ add_filter('send_auth_cookies','__return_false');
+ add_action('set_logged_in_cookie',function($c){$_COOKIE[LOGGED_IN_COOKIE]=$c;});
+ $p=wp_generate_password(24,true);wp_set_password($p,1);
+ wp_signon(['user_login'=>get_userdata(1)->user_login,'user_password'=>$p],true);
+ unset($_POST['redirect_to']);`:''}
+ echo wp_json_encode(Fixvibe\\v4_decide($op,'approve',Fixvibe\\v4_review_nonce($op,'approve')));`))
  const draft={type:'post',title:'آزمون نسخه چهار',content:'نمونهٔ محلی'}
  const preview=await call('draft_create',{...draft,mode:'dry_run',request_id:randomUUID()})
  assert.equal(preview.status,'planned')
  const commit={...draft,mode:'commit',request_id:randomUUID(),plan_id:preview.plan_id,plan_hash:preview.plan_hash}
- const applied=await call('draft_create',commit)
+ let applied=await call('draft_create',commit)
+ if(review){
+   assert.equal(live.permissions.draft_create,'review')
+   assert.equal(applied.status,'awaiting_approval')
+   assert.equal((await call('operation_status',{original_id:commit.request_id})).status,'awaiting_approval')
+   assert.equal(await admin("global $wpdb;echo $wpdb->get_var(\"SELECT COUNT(*) FROM $wpdb->posts WHERE post_title='آزمون نسخه چهار'\");"),'0')
+   applied=JSON.parse(await admin(`
+     $_COOKIE[LOGGED_IN_COOKIE]=wp_generate_auth_cookie(1,time()+600,'logged_in');
+     $op='${applied.operation_id}';
+     echo wp_json_encode(Fixvibe\\v4_decide($op,'session',Fixvibe\\v4_review_nonce($op,'session'),['draft_create']));`))
+   assert.equal(applied.session_started,true)
+   const next={...draft,title:'Session follow-up',request_id:randomUUID()}
+   const follow=await call('draft_create',next)
+   assert.equal(follow.status,'verified',JSON.stringify(follow))
+   assert.equal((await call('draft_create',next)).operation_id,follow.operation_id)
+   assert.equal(await admin("Fixvibe\\v5_stop(Fixvibe\\raw_option(Fixvibe\\v5_option(1))['id']);echo 'stopped';"),'stopped')
+   const after=await call('draft_create',{...next,request_id:randomUUID()})
+   assert.equal(after.status,'awaiting_approval')
+   console.log('PASS explicit session, automatic follow-up, replay and manual stop through public MCP')
+ }
  assert.equal(applied.status,'verified',JSON.stringify(applied))
  assert.equal(applied.risk,'R1');assert.equal(applied.rollback_available,true)
  assert.equal((await call('draft_create',commit)).operation_id,applied.operation_id)
@@ -156,17 +187,6 @@ export async function exercise({php,admin,mf,site,gateway,setup,first,ids,zip}){
  assert.equal(authorView.content,draft.content)
  await call('post_editor_state',{id:ids.private},true)
  assert.equal((await call('post_terms_state',{id:ids.public})).id,ids.public)
- const approve=async(op,step=true)=>JSON.parse(await admin(`
- $_COOKIE[LOGGED_IN_COOKIE]=wp_generate_auth_cookie(1,time()+600,'logged_in');
- $op='${op}';
- ${step?`Fixvibe\\v4_decide($op,'reauth',Fixvibe\\v4_review_nonce($op,'reauth'));
- $_POST['redirect_to']=Fixvibe\\v4_review_url($op);
- add_filter('send_auth_cookies','__return_false');
- add_action('set_logged_in_cookie',function($c){$_COOKIE[LOGGED_IN_COOKIE]=$c;});
- $p=wp_generate_password(24,true);wp_set_password($p,1);
- wp_signon(['user_login'=>get_userdata(1)->user_login,'user_password'=>$p],true);
- unset($_POST['redirect_to']);`:''}
- echo wp_json_encode(Fixvibe\\v4_decide($op,'approve',Fixvibe\\v4_review_nonce($op,'approve')));`))
  const undo=async request=>{
    const r=await call('operation_rollback',{request_id:randomUUID(),original_id:request})
    assert.equal(r.status,'awaiting_approval')
@@ -176,7 +196,7 @@ export async function exercise({php,admin,mf,site,gateway,setup,first,ids,zip}){
  }
  await undo(commit.request_id)
  assert.equal(await admin(`echo get_post_status(${applied.verification.id});`),'trash')
- console.log('PASS T17 real callback, direct draft, dry_run/commit, replay, conflict, encrypted receipt and approved undo')
+ console.log('PASS T17 real callback, '+(review?'public reviewed draft':'direct draft')+', dry_run/commit, replay, conflict, encrypted receipt and approved undo')
  const member=Number(await admin("echo wp_insert_user(['user_login'=>'test_writer','role'=>'author','user_pass'=>wp_generate_password(24,true)]);"))
  const memberState=()=>call('member_read',{id:member})
  const current=await memberState()

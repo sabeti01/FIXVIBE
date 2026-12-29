@@ -9,11 +9,12 @@ add_action('admin_menu',function(){
     $hook=add_menu_page('FIXVIBE','FIXVIBE','manage_options','fixvibe',__NAMESPACE__.'\panel','dashicons-rest-api',59);
     add_action("load-$hook",function(){
         nocache_headers();
-        wp_enqueue_style('fxv',plugins_url('panel.css',__FILE__),[],'4.0.0-beta.3');
-        wp_enqueue_script('fxv',plugins_url('panel.js',__FILE__),[],'4.0.0-beta.3',true);
+        wp_enqueue_style('fxv',plugins_url('panel.css',__FILE__),[],'5.0.0-beta.1');
+        wp_enqueue_script('fxv',plugins_url('panel.js',__FILE__),[],'5.0.0-beta.1',true);
     });
 });
-function decide($id,$action){
+require_once __DIR__.'/session-trust.php';
+function decide($id,$action,$trust=false){
     $opt='fxv_job_'.$id;
     $job=get_option($opt);
     if(!$job||isset($job['result'])||$job['expires']<=time())throw new \Exception('این درخواست دیگر فعال نیست.');
@@ -44,11 +45,16 @@ function decide($id,$action){
             }
             catch(\Throwable $error){$result=['status'=>'failed','error'=>$error->getMessage()];}
         }
+        $trustNotice='';
+        if($trust&&$result['status']==='applied'&&$job['tool']==='edit_file'){
+            $trustNotice=' اعتماد موقت فعال نشد.';
+            try{if(trust_begin($job,$key))$trustNotice=' اعتماد موقت فعال شد.';}catch(\Throwable $ignored){}
+        }
         unset($job['args'],$job['review']);
         $job['result']=$result;
         update_option($opt,$job,false);
         log_event(wp_get_current_user()->user_login,$job['tool'].' • '.$result['status'].' • '.site_identity().' • '.($job['request']??$id));
-        return $result['error']??($action==='approve'?'درخواست اجرا شد.':'درخواست رد شد.');
+        return $result['error']??($action==='approve'?'درخواست اجرا شد.'.$trustNotice:'درخواست رد شد.');
     }finally{unlock_mutation($lock);}
 }
 function action_form($op,$id=''){
@@ -76,7 +82,10 @@ function panel(){
                 $key_lock=lock_mutation();
                 $keys=raw_option('fxv_keys')??[];
             }
-            if($op==='webdraft')$draft=web_draft(wp_unslash($_POST)); elseif($op==='create'&&is_ssl()){
+            if($op==='end_session'){v5_stop($id);$notice='نشست مدیریتی پایان یافت.';}
+            elseif($op==='start_php')$notice=trust_start_php($id,wp_unslash($_POST));
+            elseif($op==='end_trust'){trust_stop($id);$notice='اعتماد موقت پایان یافت.';}
+            elseif($op==='webdraft')$draft=web_draft(wp_unslash($_POST)); elseif($op==='create'&&is_ssl()){
                 $mode=sanitize_key($_POST['mode']);
                 $label=sanitize_text_field(wp_unslash($_POST['label']));
                 if(!isset($modes[$mode])||$label==='')throw new \Exception('نام و سطح دسترسی را مشخص کن.');
@@ -133,7 +142,7 @@ function panel(){
                 reverse_args($id,$kid);
                 submit_write('undo_patch',['change_id'=>$id],$kid,$entry,'undo.'.$id,true);
                 $notice='درخواست بازگردانی را در بخش تأیید تغییرات بررسی کنید. نسخهٔ کنونی هنوز تغییر نکرده است.';
-            }elseif(in_array($op,['approve','reject'],true)&&preg_match('/^[a-f0-9]{24}$/D',$id)) $notice=decide($id,$op);
+            }elseif(in_array($op,['approve','reject'],true)&&preg_match('/^[a-f0-9]{24}$/D',$id)) $notice=decide($id,$op,$op==='approve'&&($_POST['fxv_trust']??'')==='15');
         }catch(\Throwable $e){$notice=$e->getMessage();}
         finally{if(isset($key_lock))unlock_mutation($key_lock);}
     }
@@ -147,7 +156,7 @@ function panel(){
     <div id="fxv" dir="<?=onboarding_fa()?'rtl':'ltr'?>" lang="<?=onboarding_fa()?'fa':'en'?>">
     <header><b dir="ltr"><i></i> FIXVIBE</b><span dir="ltr"><?=esc_html(wp_parse_url(home_url(),PHP_URL_HOST))?></span></header>
     <?php if($notice):?><p class="note" role="status"><?=esc_html($notice)?></p><?php endif;?>
-    <?php onboarding_panel($keys); echo $public_v4;?>
+    <?php v5_banner(); trust_panel($keys); onboarding_panel($keys); echo $public_v4;?>
     <?php if(!defined('FIXVIBE_GATEWAY')&&is_ssl()):?>
     <details class="fxv-drawer" <?=gateway()?'':'open'?>><summary><?=onboarding_text('Advanced · private gateway','تنظیمات پیشرفته · درگاه خصوصی')?></summary>
     <?php action_form('gateway');?>
@@ -189,6 +198,7 @@ bearer_token_env_var = "<?=esc_html($env)?>"</pre>
     <input dir="ltr" name="namespaces" value="<?=esc_attr(get_option('fxv_namespaces',''))?>" placeholder="example/v1"><button>ذخیره مسیرها</button></details></form>
     <?php foreach($keys as $id=>$item):?>
     <?php if(management($item)&&owner($item)&&$item['user']===get_current_user_id()):?>
+    <?php trust_form($id,$item); ?>
     <details><summary>مجوز عملیات · <?=esc_html($item['name'])?></summary>
     <p>فقط ابزارهای انتخاب‌شده برای این کلید فعال می‌مانند. ابزارهای عمومی REST و Abilities ممکن است به چند نوع داده دسترسی داشته باشند. برای محدود کردن دسترسی، این مسیرها را هم بررسی کنید. تغییر فهرست، تأییدهای معلق و ساخت مستقیم پیش‌نویس را غیرفعال می‌کند.</p>
     <?php action_form('policy',$id);
@@ -217,7 +227,7 @@ bearer_token_env_var = "<?=esc_html($env)?>"</pre>
     <p>سایت <bdi dir="ltr"><?=esc_html($j['site']??'—')?></bdi> · شناسهٔ درخواست <bdi dir="ltr"><?=esc_html($j['request']??$id)?></bdi> · انقضا <?=esc_html(wp_date('Y/m/d H:i',$j['expires']))?></p>
     <pre dir="ltr"><?=esc_html(wp_json_encode($j['review']??$j['args'],JSON_UNESCAPED_UNICODE|JSON_PRETTY_PRINT|JSON_UNESCAPED_SLASHES))?></pre>
     <p>فقط درخواست‌هایی را اجرا کن که محتوا و اثرشان را بررسی کرده‌ای. کد جاوااسکریپت می‌تواند در مرورگر بازدیدکننده اجرا شود.</p>
-    <?php action_form('approve',$id);?><button>تأیید و اجرا</button></form> <?php action_form('reject',$id);?><button class="danger">رد درخواست</button></form></article>
+    <?php action_form('approve',$id); trust_offer($j,$keys[$j['key']]??null);?><button>تأیید و اجرا</button></form> <?php action_form('reject',$id);?><button class="danger">رد درخواست</button></form></article>
     <?php endforeach;?></section>
     <section id="events" class="view" hidden><?php $events=get_option('fxv_events',[]);if(!$events)echo '<p>هنوز فعالیتی ثبت نشده است.</p>';foreach($events as [$time,$label,$event]):?><div class="row"><b><?=esc_html($label)?></b><span><?=esc_html($event)?></span><time dir="ltr"><?=esc_html(wp_date('Y/m/d H:i',$time))?></time></div><?php endforeach;?></section>
     <section id="backups" class="view" hidden><h3>بازگردانی تغییر انتخابی</h3>

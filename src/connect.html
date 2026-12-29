@@ -360,6 +360,13 @@ let busy=false,replacement
      expiry.textContent=(labels[entry.profile]||labels.content)+t(' · اعتبار کلید تا ',' · Site key expires ')+date(entry.expires)
      grant.textContent=entry.grant_expires?t('آخرین مجوز دستیار تا ','Latest assistant grant expires ')+date(entry.grant_expires):t('مجوز فعال دستیار ثبت نشده است.','No active assistant grant recorded.')
      desc.append(name,expiry,grant);row.append(desc)
+     if(entry.profile==='public_v4'){
+       const notice=document.createElement('small')
+       const days=Math.ceil((Math.min(Date.parse(entry.expires),Date.parse(entry.grant_expires||entry.expires))-Date.now())/86400000)
+       notice.textContent=entry.writes_enabled===false?t('این درگاه فعلاً فقط خواندن را برای این نصب مجاز می‌داند.','Gateway allows only reads for this installation.'):t('مجوزهای دستیار را در همان برنامه بررسی کنید.','Check effective permissions in your assistant.')
+       if(days<=3)notice.textContent+=' '+(days<=0?t('مجوز منقضی شده است.','Access expired.'):t('کمتر از سه روز تا انقضا.','Access expires within three days.'))+' '+(Date.parse(entry.expires)<=Date.now()+259200000?t('از وردپرس تمدید کنید.','Renew in WordPress.'):t('دستیار را دوباره وصل کنید.','Reconnect the assistant.'))
+       desc.append(notice)
+     }
      if(entry.profile==='public_v4'&&entry.grant_expires&&Date.parse(entry.grant_expires)>Date.now()&&entry.granted_tools?.length){
        const chat=document.createElement('a')
        chat.href='https://chatgpt.com/'
@@ -410,7 +417,16 @@ let busy=false,replacement
      document.querySelectorAll('button').forEach(b=>b.disabled=true)
      info.textContent=t('در حال بررسی…','Checking…')
      try{
-       const r=await fetch('/setup',{method:'POST',headers:{'Content-Type':'application/json','X-Fixvibe':'setup'},body:JSON.stringify({action,...params})})
+       const read=action==='status'||action==='inspect'
+       let r
+       for(let i=0;i<2;i++){
+         try{
+           r=await fetch('/setup',{method:'POST',headers:{'Content-Type':'application/json','X-Fixvibe':'setup'},body:JSON.stringify({action,...params}),redirect:'error',cache:'no-store',
+             ...(read&&typeof AbortSignal!=='undefined'&&AbortSignal.timeout?{signal:AbortSignal.timeout(18000)}:{})})
+           if(!read||i||![502,503,504].includes(r.status))break
+         }catch(e){if(!read||i)throw e}
+         await new Promise(resolve=>setTimeout(resolve,300+Math.random()*400))
+       }
        const d=await r.json()
        if(!r.ok||!Array.isArray(d.sites)){
          info.textContent=requestError(d,r.status)

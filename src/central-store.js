@@ -5,6 +5,30 @@ import {registry,revision} from './v4-catalog.js'
 
 export const origin='https://fixvibe-connect.fixam01.chatgpt.site'
 export const audience=origin+'/api/mcp'
+// The dashboard and resource server must use the same installation gate.
+export function pilotWrites(env,installation){
+ const scope=env.FXV_V4_PILOT
+ return env.FXV_PUBLIC_V4_WRITES==='1'&&(scope===undefined&&env.FXV_REVIEW_ROLLOUT===undefined||
+   (typeof scope==='string'&&scope.split(',').map(s=>s.trim()).includes(installation)))
+}
+// An explicit review rollout cannot authorize direct writes. Keep the existing
+// master switch authoritative and require a canonical installation identity.
+export function reviewRollout(env){
+ return env.FXV_PUBLIC_V4_WRITES==='1'&&env.FXV_REVIEW_ROLLOUT==='review'&&
+   typeof env.FXV_V4_PILOT==='string'
+}
+export function publicReview(env,installation){
+ return reviewRollout(env)&&!pilotWrites(env,installation)&&
+   typeof installation==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(installation)
+}
+export function writesEnabled(env,installation){
+ return pilotWrites(env,installation)||publicReview(env,installation)
+}
+export function reviewCeiling(env,c){
+ if(!c?.v4||!publicReview(env,c.v4.installation_id))return c
+ return {...c,v4:{...c.v4,direct_until:0,tools:Object.fromEntries(Object.entries(c.v4.tools)
+   .map(([tool,mode])=>[tool,mode==='direct_low_risk'?'review':mode]))}}
+}
 export const callback='https://chatgpt.com/connector_platform_oauth_redirect'
 export const now=()=>Math.floor(Date.now()/1000)
 export const uid=req=>req.headers.get('oai-authenticated-user-id')
@@ -169,11 +193,19 @@ export async function setup(req,env,sub,checkSite){
  const display_scope=await hash('fixvibe.local.v1:'+sub)
  const displayKeys=new Map(await Promise.all(state.sites.map(async c=>[c.link,await hash(display_scope+':'+c.link)])))
  const dashboard=()=>{
-   const status=visible(state.sites,state.grants)
+   const status=visible(state.sites.map(c=>reviewCeiling(env,c)),state.grants)
    state.sites.forEach((c,n)=>{
      status.sites[n].display_key=displayKeys.get(c.link)
      // Owner's private dashboard only. Keep the rollout ID out of MCP results.
      if(c.v4)status.sites[n].installation_id=c.v4.installation_id
+     if(c.v4){
+       const entry=status.sites[n]
+       entry.writes_enabled=writesEnabled(env,c.v4.installation_id)
+       if(!entry.writes_enabled){
+         entry.mode='read'
+         entry.permitted_count=Object.values(c.v4.tools).filter(v=>v==='read').length
+       }
+     }
      if(c.v4)status.sites[n].granted_tools=[...new Set(state.grants.filter(g=>g.refresh&&g.links.includes(c.link))
        .flatMap(g=>Object.keys(g.permissions?.[c.link]||{})))].sort()
    })

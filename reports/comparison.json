@@ -25,10 +25,10 @@
       "tokens": 11122
     }
   },
-  "rounds": 42,
+  "rounds": 102,
   "comparable": 10,
-  "before_success": 420,
-  "after_success": 420,
+  "before_success": 1020,
+  "after_success": 1020,
   "median_across_tasks": {
     "first_use_tokens": {
       "before": 8451.5,
@@ -41,19 +41,19 @@
       "saving_pct": 94.56
     },
     "cold_ms": {
-      "before": 34.15,
-      "after": 31.05,
-      "saving_pct": 9.08
+      "before": 12.57,
+      "after": 9.54,
+      "saving_pct": 24.11
     },
     "median_ms": {
-      "before": 26.17,
-      "after": 23.16,
-      "saving_pct": 11.5
+      "before": 10.1,
+      "after": 6.73,
+      "saving_pct": 33.37
     },
     "p95_ms": {
-      "before": 50.42,
-      "after": 43.3,
-      "saving_pct": 14.12
+      "before": 14.96,
+      "after": 8.79,
+      "saving_pct": 41.24
     },
     "calls": {
       "before": 1.5,
@@ -78,5 +78,5 @@
   },
   "met_estimated_first_use": true,
   "met_estimated_warm": true,
-  "met_local_latency": false
+  "met_local_latency": true
 }

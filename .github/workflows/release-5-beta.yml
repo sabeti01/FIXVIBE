@@ -1,0 +1,73 @@
+name: Publish tested FIXVIBE 5 beta
+on:
+  push:
+    branches: ['release/v5.0.0-beta.1']
+permissions: {}
+jobs:
+  verify:
+    if: github.repository == 'sabeti01/FIXVIBE'
+    runs-on: windows-2025
+    permissions:
+      contents: read
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Reproduce all tested ZIPs on Windows and test the packaged executable
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm ci --no-audit --no-fund --ignore-scripts
+          node build.mjs
+          node build-clients.mjs
+          node package-source.mjs
+          node tests/release-proof.mjs
+          node --test tests/client-setup.test.mjs tests/client-verify.test.mjs
+          mkdir published
+          while read -r hash file; do
+            if [[ -f dist/"$file" ]]; then cp dist/"$file" published/
+            else cp dist/clients/"$file" published/; fi
+          done < preview/SHA256SUMS.txt
+          (cd published && sha256sum --check ../preview/SHA256SUMS.txt)
+          npm install --prefix .scratch/native-build --no-audit --no-fund --ignore-scripts @oven/bun-windows-x64@1.5.0
+          export FXV_BUN="$(cygpath -w "$PWD/.scratch/native-build/node_modules/@oven/bun-windows-x64/bin/bun.exe")"
+          node codex/native.mjs
+          win=FIXVIBE-Codex-windows-x64-5.0.0-beta.1.zip
+          cp "dist/clients/$win" published/
+          unzip -qq "published/$win" -d .scratch/extracted
+          node tests/native-smoke.mjs .scratch/extracted/Connect.exe "$FXV_BUN"
+          cat preview/SHA256SUMS.txt dist/clients/NATIVE-SHA256.txt > published/SHA256SUMS.txt
+          (cd published && sha256sum --check SHA256SUMS.txt)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-windows-release
+          path: published/*
+          retention-days: 2
+          if-no-files-found: error
+  publish:
+    needs: verify
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-windows-release
+          path: published
+      - name: Publish only this prerelease
+        working-directory: published
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          sha256sum --check SHA256SUMS.txt
+          test "$(ls *.zip | wc -l)" = 11
+          gh release create v5.0.0-beta.1 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false \
+            --title "FIXVIBE 5.0.0-beta.1 · WordPress administrator sessions" \
+            --notes "Staging beta. Install FIXVIBE-5.0.0-beta.1.zip in WordPress. Select eligible tools during the first review for up to 15 minutes and 20 further reversible changes. All conversations sharing the authorization are covered. Sensitive actions keep individual review. Public gateway deployment is separate. The optional Windows x64 launcher is unsigned. Keep system protections enabled. [Session guide](https://github.com/sabeti01/FIXVIBE/blob/v5.0.0-beta.1/docs/v5-sessions.md) · [Test scope](https://github.com/sabeti01/FIXVIBE/blob/v5.0.0-beta.1/docs/v5-validation.md)" \
+            *.zip SHA256SUMS.txt

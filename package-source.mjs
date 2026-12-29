@@ -15,7 +15,8 @@ const exclude=(process.env.FXV_EXCLUDE||'').split(',').filter(Boolean)
 const approved={
  src:/^(?:catalog\.js|core\.js|dashboard\.html|legacy\.json|resources\.js|worker\.js|central(?:-store|-tools|-oauth|-catalog|-grant)?\.js|v4-[a-z-]+\.(?:js|json|mjs)|connect\.html)$/,
  chatgpt:/^(?:plugin\.json|mcp\.json|build\.mjs|README\.md)$/,
- codex:/^(?:setup\.mjs|config\.example\.toml|AGENTS\.example\.md|build\.mjs|README\.md)$/,
+ codex:/^(?:(?:setup|launcher|verify|build|native)\.mjs|Connect\.(?:cmd|command)|config\.example\.toml|AGENTS\.example\.md|LAUNCH\.md|README\.md)$/,
+ chrome:/^(?:manifest\.json|worker\.js|connect\.js|README\.md)$/,
  'chatgpt/assets':/^fixvibe\.svg$/,
  'chatgpt/skills/get-started':/^SKILL\.md$/,
  fixvibe:/^[\w.-]+\.(?:txt|php|js|css|woff2)$/,
@@ -27,7 +28,7 @@ const approved={
  docs:/^[\w.-]+\.(?:json|md)$/,
  reports:/^(?:(?:initial|baseline|candidate|comparison|pass1-candidate|pass1-comparison)\.json|benchmark\.fa\.md|tests\.fa\.md)$/
 }
-const files=['.github/workflows/verify-connect.yml','.gitattributes','.gitignore','LICENSE','SECURITY.md','README.md','README.fa.md','package.json','package-lock.json','build.mjs','tool-reference.mjs','package-source.mjs']
+const files=['.github/workflows/verify-connect.yml','.github/workflows/native-qa.yml','.gitattributes','.gitignore','LICENSE','SECURITY.md','README.md','README.fa.md','package.json','package-lock.json','build.mjs','build-clients.mjs','tool-reference.mjs','package-source.mjs']
 for(const [folder,pattern] of Object.entries(approved)){
  for(const file of fs.readdirSync(folder).sort())if(pattern.test(file))files.push(folder+'/'+file)
 }
@@ -58,7 +59,7 @@ pack('central',{
 })
 // The standalone gateway does not ship every linked source file.
 function gatewayGuide(file){
- const ref=ver.includes('-')?'feature/public-v4':'v'+ver
+ const ref='v'+ver
  const base='https://github.com/sabeti01/FIXVIBE/blob/'+ref+'/'+file
  return Buffer.from(clean(file).toString('utf8').replace(/\]\((?!https?:|#)([^)]+)\)/g,(_,p)=>']('+new URL(p,base).href+')'))
 }

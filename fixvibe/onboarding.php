@@ -97,6 +97,12 @@ function onboarding_panel($keys){
     <?php elseif(!$origin):?>
     <p role="alert"><?=onboarding_text('Cloud pairing is disabled. Check your gateway settings.','اتصال ابری غیرفعال است. تنظیمات درگاه را بررسی کنید.')?></p>
     <?php else:?>
+    <details class="fxv-diag">
+    <summary><?=onboarding_text('Connection diagnostics','عیب‌یابی اتصال')?></summary>
+    <p><bdi><?=esc_html(home_url())?></bdi></p>
+    <button type="button" class="button" id="fxv-probe" data-rest="<?=esc_url(rest_url('fixvibe/v1/mcp'))?>"><?=onboarding_text('Test WordPress REST','آزمون ارتباط با وردپرس')?></button>
+    <p role="status" id="fxv-probe-result"><?=onboarding_text('This checks routing only. Verify permissions in your assistant.','این تست فقط مسیر ارتباطی را بررسی می‌کند. مجوزها را در دستیار بررسی کنید.')?></p>
+    </details>
     <?php if($current):?>
     <p><?=onboarding_text('WordPress issued access. Verify the AI account and live permissions in the gateway.','وردپرس مجوز صادر کرده است. حساب دستیار و دسترسی زنده را در درگاه بررسی کنید.')?></p>
     <ul><?php foreach($current as $key):?>

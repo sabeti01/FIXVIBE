@@ -10,15 +10,17 @@ const callback='https://chatgpt.com/connector_platform_oauth_redirect'
 const resource=gateway+'/api/mcp'
 const hex=n=>randomBytes(n).toString('hex')
 const sha=value=>createHash('sha256').update(value).digest('hex')
-async function run(baseline){
- const script=fs.readFileSync(baseline?process.env.FXV_CENTRAL_BASELINE:'dist/central/index.js','utf8')
+async function run(baseline,previous=false){
+ const script=fs.readFileSync(baseline?process.env.FXV_CENTRAL_BASELINE:previous?process.env.FXV_CENTRAL_RC1:'dist/central/index.js','utf8')
+ if(previous)assert.equal(sha(script),'f910c59d8a0353d96c1cd1b4861db56b37619f99634e2070501caeb251a07aec')
  if(baseline)assert.equal(sha(script),'8d4780da365ba35685954ed8aad896bfc4ebbfef6c7c7b4cb145d0f5dd072473')
  const profile=baseline?'content':'public_v4',fixvibe=baseline?'3.3.0':pkg.version
  const details={central:true,read:true,management:false,draft_direct:false,review:true,profile,site,fixvibe,
   expires:new Date(Date.now()+86400000).toISOString(),rest_url:root+'mcp',installation_id:randomUUID(),epoch:1,direct_until:0,revision,
   tools:{site_info:'read',read_content:'read',operation_status:'read',draft_create:'review'}}
  const key='fxv_'+hex(8)+'_'+hex(32)
- const mf=new Miniflare({modules:true,script,compatibilityDate:'2026-06-01',bindings:{FXV_PUBLIC_V4_WRITES:'1',FXV_SECRET:randomBytes(32).toString('base64')},
+ const rollout=baseline?{}:previous?{FXV_V4_PILOT:details.installation_id}:{FXV_V4_PILOT:'none',FXV_REVIEW_ROLLOUT:'review'}
+ const mf=new Miniflare({modules:true,script,compatibilityDate:'2026-06-01',bindings:{...rollout,FXV_PUBLIC_V4_WRITES:'1',FXV_SECRET:randomBytes(32).toString('base64')},
  r2Buckets:['BUCKET'],outboundService:async request=>{
     if(request.url===root+'pair')return Response.json({...details,key})
     assert.equal(request.headers.get('authorization'),'Bearer '+key)
@@ -72,7 +74,12 @@ async function run(baseline){
  }finally{await mf.dispose()}
 }
 const report={method:'Local Miniflare R2 and synthetic WordPress transport. OAuth PKCE. Sequential, no network or PHP. Includes cold calls.',runs:[]}
-if(process.env.FXV_CENTRAL_BASELINE)report.runs.push(await run(true))
-report.runs.push(await run(false))
+if(process.env.FXV_CENTRAL_RC1){
+ report.method+=' Three ABBA blocks, previous pilot vs public approval, fresh storage for each run.'
+ for(let block=0;block<3;block++)for(const previous of [true,false,false,true])report.runs.push(await run(false,previous))
+}else{
+ if(process.env.FXV_CENTRAL_BASELINE)report.runs.push(await run(true))
+ report.runs.push(await run(false))
+}
 console.log(JSON.stringify(report,null,2))
-fs.writeFileSync('docs/v4-benchmark.json',JSON.stringify(report,null,2)+'\n')
+fs.writeFileSync(process.env.FXV_CENTRAL_RC1?'docs/rollout-benchmark.json':'docs/v4-benchmark.json',JSON.stringify(report,null,2)+'\n')

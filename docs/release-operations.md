@@ -1,8 +1,14 @@
-# FIXVIBE 4.0.0-beta.3 — operator guide
+# FIXVIBE 4.5.0-rc.1 operator guide
 
 ## Release status
 
-Limited public pilot. Distribution remains on hold. Compare the deployed gateway digest with the local candidate before testing. A staging origin must use a separate registered issuer, client and audience, isolated accounts and storage, and a matching test plugin build. The standard ZIP pins the public origin. Never route a test identity into production. See the [client matrix](client-compatibility.md), [publisher dossier](client-submission.md) and [private gateway](PUBLISHER.md).
+The public review rollout is active. Stable distribution remains on hold. Compare the deployed gateway digest with the local candidate before testing. A staging origin must use a separate registered issuer, client and audience, isolated accounts and storage, and a matching test plugin build. The standard ZIP pins the public origin. Never route a test identity into production. See the [client matrix](client-compatibility.md), [publisher dossier](client-submission.md) and [private gateway](PUBLISHER.md).
+
+## Public review controls
+
+- Keep FXV_V4_PILOT explicitly set to the authorized installation list, or the literal none. Keep the existing secret and storage bindings. With FXV_PUBLIC_V4_WRITES=1 and FXV_REVIEW_ROLLOUT=review, other verified v4 installations may propose only individually authorized changes after OAuth. Direct execution remains unavailable to those installations. Existing read grants stay read-only.
+- Deploy after changing the environment. Confirm review_rollout on /health, OAuth discovery and the anonymous challenge, then verify the actual site and granted modes. Health reports configuration only.
+- To return to pilot-only mode, retain the explicit pilot list, remove FXV_REVIEW_ROLLOUT and redeploy. To suspend all public v4 mutations set FXV_PUBLIC_V4_WRITES=0 and redeploy. Check a pending proposal against the new policy in an isolated test. Confirm read access and revocation. Never remove both rollout settings while the master switch is enabled because older configurations interpret this as an unrestricted installation gate.
 
 ## Architecture and data boundaries
 

@@ -2,6 +2,7 @@
 namespace Fixvibe;
 defined('ABSPATH') || exit;
 require_once __DIR__.'/v4-db.php';
+require_once __DIR__.'/v5-session.php';
 
 // Identity deliberately excludes rotating key/grant IDs. Scope, on the other
 // hand, pins the original grant and key. A re-pair cannot replay an old intent.
@@ -184,6 +185,12 @@ function v4_submit($name,$args,$kid,$key,$request_id,$ctx,$mode='submit',$plan_i
         if($mode==='dry_run')return v4_receipt($r);
         if(v4_can_direct($r,$key,$policy))return v4_run($r,$lock,true);
         v4_transition($r,'awaiting_approval');
+        $session=v5_match($r);
+        if($session){
+            $r['decision']=['binding'=>v4_approval_binding($r,'approve'),'approver'=>$session['owner'],
+                'session'=>$session['id'],'origin'=>$session['origin'],'at'=>time()];
+            return v4_run($r,$lock,false);
+        }
         return v4_receipt($r);
     }finally{v4_unlock($lock);}
 }
@@ -259,6 +266,7 @@ function v4_run(&$r,$lock,$direct){
         }
         v4_fence($lock);
         v4_require(time()<$r['expires'],'expired');
+        if(isset($r['decision']['session']))v5_consume($r);
         $r['fence']=hash('sha256',$lock);
         $r['approval_used_at']=time();
         v4_transition($r,'queued');
@@ -335,8 +343,8 @@ function v4_step_up_ok($r){
     $session=\WP_Session_Tokens::get_instance($r['owner_id'])->get(wp_get_session_token());
     return ($session['fxv_approval']??null)===v4_approval_binding($r,'approve');
 }
-function v4_decide($op,$decision,$nonce){
-    v4_require(($_SERVER['REQUEST_METHOD']??'')==='POST'&&is_string($nonce)&&in_array($decision,['reauth','approve','reject'],true),'invalid_review');
+function v4_decide($op,$decision,$nonce,$tools=[]){
+    v4_require(($_SERVER['REQUEST_METHOD']??'')==='POST'&&is_string($nonce)&&in_array($decision,['reauth','approve','reject','session'],true),'invalid_review');
     $lock=v4_lock();
     try{
         $r=v4_reviewable($op);
@@ -348,19 +356,33 @@ function v4_decide($op,$decision,$nonce){
             v4_save_record($r);
             return ['status'=>'reauth'];
         }
+        $session=null;
+        if($decision==='session'){
+            $session=v5_prepare_session($r,$tools);
+            $binding=v4_approval_binding($r,'approve');
+        }
         $r['decision']=['binding'=>$binding,'approver'=>get_current_user_id(),'at'=>time()];
+        if($session)$r['decision']['starts_session']=$session['tools'];
         if($decision==='reject'){
             v4_transition($r,'rejected');
             return v4_receipt($r);
         }
         if($r['risk']==='R3')v4_require(v4_step_up_ok($r),'reauth_required');
-        return v4_run($r,$lock,false);
+        $result=v4_run($r,$lock,false);
+        if($session&&$result['status']==='verified'){
+            v4_fence($lock);
+            if(v5_active($session)&&update_option(v5_option($session['owner']),$session,false)){
+                log_event('FIXVIBE','start • '.$op.' • '.implode(',',$session['tools']));
+                $result['session_started']=true;
+            }else $result['session_started']=false;
+        }
+        return $result;
     }finally{v4_unlock($lock);}
 }
 add_action('admin_post_fxv_v4_decide',function(){
     $op=wp_unslash($_POST['fxv_operation']??'');
     try{
-        $out=v4_decide($op,wp_unslash($_POST['fxv_decision']??''),wp_unslash($_POST['fxv_review_nonce']??''));
+        $out=v4_decide($op,wp_unslash($_POST['fxv_decision']??''),wp_unslash($_POST['fxv_review_nonce']??''),wp_unslash($_POST['fxv_tools']??[]));
     }catch(\Throwable $e){
         wp_die('این درخواست معتبر نیست یا امکان بررسی آن وجود ندارد. وضعیت عملیات را دوباره بررسی کنید.','',['response'=>403]);
     }
@@ -413,6 +435,7 @@ function v4_review_panel(){
                 echo '<p>برای تأیید این تغییر حساس، یک بار دیگر وارد وردپرس شوید. پس از ورود، همین درخواست را جداگانه تأیید کنید.</p>';
                 v4_review_form($op,'reauth','ورود دوباره به وردپرس');
             }else v4_review_form($op,'approve','تأیید و اجرای همین تغییر');
+            v5_session_form($r);
             v4_review_form($op,'reject','رد درخواست');
             echo '</details>';
         }catch(\Throwable $e){

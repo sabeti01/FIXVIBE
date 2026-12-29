@@ -4,6 +4,7 @@
 import {hash,id} from './core.js'
 import {origin,audience,callback,esc,seal,open,fields,body,json,fail,account,now,throttle,profiles,validMode,dependentScopes} from './central-store.js'
 import {scopedV4,writesEnabled} from './central-grant.js'
+import {reviewCeiling,publicReview} from './central-store.js'
 import {registry,revision} from './v4-catalog.js'
 
 const scopes=['wordpress','offline_access']
@@ -128,7 +129,8 @@ function selection(v,state,q,env){
    for(const [name,mode] of choices(c,blocked)){
      const tool='tool_'+i+'_'+name,direct='direct_'+i+'_'+name
      permitted.add(tool)
-     if(mode==='direct_low_risk'&&c.v4.direct_until>now())permitted.add(direct)
+     if(mode==='direct_low_risk'&&c.v4.direct_until>now()&&!publicReview(env,c.v4.installation_id)&&
+        Array.isArray(v.reviewOnly)&&!v.reviewOnly.includes(i))permitted.add(direct)
      if(!selected||!q[tool]||restricted&&mode!=='read')continue
      modes[name]=mode==='read'?'read':q[direct]==='1'?'direct_low_risk':'review'
    }
@@ -156,8 +158,9 @@ export async function authorize(req,env,owner,render){
   if(!state.sites.length)return render('ابتدا وردپرس را متصل کنید','<p data-en="In WordPress, open FIXVIBE and connect your site to this account. Then return here.">در پیشخوان وردپرس، از بخش FIXVIBE سایت را به همین حساب متصل کنید و سپس به این صفحه برگردید.</p><a class="action" href="" data-en="Check again">بررسی دوباره</a>')
   const links=state.sites.map(c=>c.link)
   const blocked=state.sites.flatMap((c,i)=>c.v4&&!writesEnabled(env,c.v4.installation_id)?[i]:[])
-  const claim=await seal(env,'consent',{sub:owner,cid,redirect,state:a.state,pkce:a.code_challenge,scope:selected.join(' '),links,blocked,epoch:state.consentVersion||'first'},now()+300)
-  const rows=state.sites.map((c,i)=>consentRow(c,i,links.length,blocked.includes(i))).join('')
+  const reviewOnly=state.sites.flatMap((c,i)=>c.v4&&publicReview(env,c.v4.installation_id)?[i]:[])
+  const claim=await seal(env,'consent',{sub:owner,cid,redirect,state:a.state,pkce:a.code_challenge,scope:selected.join(' '),links,blocked,reviewOnly,epoch:state.consentVersion||'first'},now()+300)
+  const rows=state.sites.map((c,i)=>consentRow(reviewCeiling(env,c),i,links.length,blocked.includes(i))).join('')
   const note=state.sites.some(c=>c.v4)?'دسترسی به هر سایت به ابزارهای انتخاب‌شده و مجوز پیشخوان وردپرس محدود است.':'هر تغییر به تأیید مدیر در وردپرس نیاز دارد.'
   const local=redirect!==callback
   const warning=local?'<p role="alert">'+localized('فقط اگر خودتان اتصال برنامهٔ محلی را روی همین دستگاه شروع کرده‌اید تأیید کنید. هویت برنامه به‌صورت مستقل تأیید نشده است.','Only proceed if you started this connection on this device. The local application’s identity has not been independently verified.')+' <bdi dir="ltr">'+esc(redirect)+'</bdi></p>':''
@@ -252,7 +255,7 @@ export async function authorized(req,env){
  const sites=[]
  for(const c of state.sites){
    if(!grant.links.includes(c.link)||Boolean(c.v4)!==(c.profile==='public_v4'))continue
-   const limited=c.v4?scopedV4(c,grant):grant.readOnly?.includes(c.link)?{...c,registeredProfile:c.profile||'content',profile:'read',allowed:[]}:c
+   const limited=c.v4?reviewCeiling(env,scopedV4(c,grant)):grant.readOnly?.includes(c.link)?{...c,registeredProfile:c.profile||'content',profile:'read',allowed:[]}:c
    if(limited)sites.push({...limited,grant_expires:new Date(Math.min(grant.until*1000,Date.parse(c.expires))).toISOString()})
  }
  return sites.length?{sub:v.sub,sites,grant:grant.id,client:grant.cid,until:grant.until}:null

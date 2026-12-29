@@ -1,0 +1,35 @@
+name: FIXVIBE native client QA
+on:
+  push:
+    branches: [qa/native-45]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: windows-2025
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node --test tests/client-setup.test.mjs tests/client-verify.test.mjs
+      - name: Build and exercise the native launcher without any user credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          pkg="$(node -p "(process.platform==='win32'?'windows':process.platform)+'-'+(process.arch==='arm64'?'aarch64':'x64')")"
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            RUNNER_TEMP="$(cygpath -u "$RUNNER_TEMP")"
+          fi
+          npm install --prefix "$RUNNER_TEMP/compile" --ignore-scripts --no-audit --no-fund "@oven/bun-$pkg@1.5.0"
+          compiler="$RUNNER_TEMP/compile/node_modules/@oven/bun-$pkg/bin/bun"
+          suffix=""
+          if [[ "$RUNNER_OS" == Windows ]]; then suffix=".exe"; fi
+          "$compiler$suffix" build --compile --no-compile-autoload-dotenv --no-compile-autoload-bunfig --outfile "$RUNNER_TEMP/Connect$suffix" codex/launcher.mjs
+          node tests/native-smoke.mjs "$RUNNER_TEMP/Connect$suffix" "$compiler$suffix"
+      - name: Anonymous public gateway compatibility
+        run: node tests/native-network.mjs

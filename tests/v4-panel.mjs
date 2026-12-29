@@ -39,6 +39,12 @@ async function install(){
  }
  add_filter('determine_locale',fn($locale)=>($_SERVER['HTTP_X_FIXTURE_LOCALE']??'')==='fa'?'fa_IR':'en_US');
  add_filter('pre_http_request',function($value,$args,$url){
+     if(defined('Fixvibe\\CENTRAL_GATEWAY')&&$url===Fixvibe\\CENTRAL_GATEWAY.'/api/grant/check'){
+        $body=json_decode($args['body'],true);
+        if(($body['proof']??'')!=='panel-fixture')return new WP_Error('invalid');
+        unset($body['proof']);
+        return ['response'=>['code'=>200],'body'=>wp_json_encode($body+['valid'=>true]),'headers'=>[]];
+     }
      $flag=$_SERVER['HTTP_X_FIXTURE_GATEWAY']??'';
      if(!in_array($flag,['ready','post','legacy','disabled','malformed'],true)||$url!==Fixvibe\\CENTRAL_GATEWAY.'/health')return $value;
      $options=$flag==='legacy'?[]:['profiles'=>['legacy','public_v4'],'revision'=>Fixvibe\\V4_REVISION,
@@ -153,6 +159,23 @@ async function run(browser,cookie,width){
   try{
    const req=route.request(),url=new URL(req.url())
    if(url.origin!==origin)return await route.abort()
+    if(url.pathname==='/wp-json/fixvibe/v1/mcp'||url.searchParams.get('rest_route')==='/fixvibe/v1/mcp'){
+     assert.equal(req.method(),'GET')
+     assert.equal((await req.allHeaders()).cookie,undefined)
+     return route.fulfill({status:405,headers:{Allow:'POST'},contentType:'application/json',body:'null'})
+    }
+   if(url.pathname==='/wp-admin/admin-post.php'&&req.method()==='POST'){
+    const r=await php.run({scriptPath:'/wp/wp-admin/admin-post.php',relativeUri:url.pathname,method:'POST',protocol:'https',
+     headers:{host,cookie,'content-type':req.headers()['content-type']},body:req.postDataBuffer()})
+    assert.equal(r.httpStatusCode,303,'approval form redirect')
+    assert.equal(new URL(String(r.headers.location)).origin,origin)
+    // Playwright routes only the first URL in a redirect chain. Follow the
+    // verified WordPress redirect as a new request to the same offline origin.
+    const target=new URL(String(r.headers.location))
+    assert.equal(target.pathname,'/wp-admin/admin.php')
+    assert.equal(target.searchParams.get('page'),'fixvibe')
+    return await route.fulfill({contentType:'text/html',body:'<script>location.replace('+JSON.stringify(target.href)+')</script>'})
+   }
    if(url.pathname==='/wp-admin/admin.php'&&url.searchParams.get('page')==='fixvibe'){
     const headers={host,cookie,'x-fixture-locale':lang,'content-type':req.headers()['content-type']||'application/x-www-form-urlencoded'}
     const r=await php.run({scriptPath:'/wp/wp-admin/admin.php',relativeUri:url.pathname+url.search,method:req.method(),protocol:'https',headers,body:req.postDataBuffer()||undefined})
@@ -171,6 +194,10 @@ async function run(browser,cookie,width){
    await state(true)
    await page.goto(pageURL)
    await policy.waitFor()
+   await page.locator('.fxv-diag summary').click()
+   await page.locator('#fxv-probe').click()
+   await page.locator('#fxv-probe-result').filter({hasText:/REST route available|مسیر REST فعال/}).waitFor({timeout:5000})
+   await page.locator('.fxv-diag summary').click()
    assert.equal(await profile.inputValue(),'read')
    assert.equal(await page.locator('#fxv').getAttribute('lang'),lang)
    assert.equal(await page.locator('#fxv').getAttribute('dir'),lang==='fa'?'rtl':'ltr')
@@ -319,6 +346,35 @@ async function run(browser,cookie,width){
    assert.ok(persisted.ttl>0&&persisted.ttl<=900)
    assert.equal(await profile.inputValue(),'public_v4','connect selector after save')
    await geometry()
+   const proposal=await php.run({code:start+load+`
+     wp_set_current_user(1);Fixvibe\\v4_ledger_install();
+     $kid='abcdef0123456789';
+     $key=['name'=>'Panel fixture','user'=>1,'until'=>time()+3600,'mode'=>'review','central'=>true,
+        'product'=>true,'hash'=>hash('sha256','example'),'profile'=>'public_v4','v4'=>Fixvibe\\v4_current_policy(1)];
+     update_option('fxv_keys',[$kid=>$key],false);
+     $ctx=['actor'=>hash('sha256','panel'),'grant'=>wp_generate_uuid4(),'proof'=>'panel-fixture','direct'=>false];
+     $r=Fixvibe\\v4_submit('draft_create',['type'=>'post','title'=>'Test session','content'=>'Sample'],$kid,$key,wp_generate_uuid4(),$ctx);
+     echo $r['operation_id'];`})
+   assert.match(proposal.text,/^[0-9a-f-]{36}$/)
+   await page.goto(pageURL+'&fxv_check='+proposal.text)
+   const session=page.locator('#fxv-review-v4 details[open] details')
+   await session.locator('summary').click()
+   assert.equal(await session.locator('input:checked').count(),0)
+   assert.equal(await session.locator('[value="member_role"]').count(),0)
+   await session.locator('[value="draft_create"]').check()
+   await session.locator('button').click()
+   const stop=page.locator('form:has(input[value=end_session]) button')
+   await stop.waitFor()
+   assert.equal(await page.locator('section[role=status]').filter({hasText:'Panel fixture'}).count(),1)
+   await geometry()
+   await Promise.all([page.waitForNavigation(),stop.click()])
+   assert.equal(await stop.count(),0)
+   const check=await php.run({code:start+load+`
+     echo get_option('fxv_session_1')?'active':'stopped';
+     delete_option('fxv_keys');`})
+   assert.equal(check.text,'stopped')
+   console.log('PASS session consent and immediate stop in WordPress at '+width+'px')
+   await policy.locator('summary').click()
    await save('disable')
    assert.equal(dialogs.length,1,'disable confirmation required')
    assert.deepEqual(await state(),{epoch:2,tools:{},ttl:0})

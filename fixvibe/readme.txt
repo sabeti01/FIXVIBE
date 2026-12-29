@@ -3,7 +3,7 @@ Tags: ai, mcp, wordpress, editor, automation
 Requires at least: 6.4
 Tested up to: 7.2
 Requires PHP: 8.0
-Stable tag: 4.0.0-beta.3
+Stable tag: 5.0.0-beta.1
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/old-licenses/gpl-2.0.html
 
@@ -11,7 +11,9 @@ Connect a WordPress site to an eligible AI client. Choose what it can read and r
 
 == Description ==
 
-Development build for isolated staging. The public 3.3 service cannot authorize the v4 management profile. A compatible publisher deployment is required. Existing permissions are preserved. No public listing or universal account availability is implied.
+Beta for isolated staging. A compatible gateway supporting the public v4 profile is required for public management. Existing permissions are preserved. No public listing or universal account availability is implied.
+
+On single-site HTTPS installations, the approving administrator can select eligible tools when reviewing the first change. A verified change opens a session for up to 15 minutes and 20 further reversible changes. All conversations sharing the same authorization are covered. End the session in FIXVIBE or log out of the approving WordPress session. High-risk changes still require individual review.
 
 = External services =
 
@@ -62,12 +64,20 @@ Vazirmatn Arabic subset via Fontsource, SIL OFL. See font-license.txt.
 
 == Changelog ==
 
+= 5.0.0-beta.1 =
+
+* Add connection diagnostics and client setup guidance. Review permissions before pairing.
+
 = 4.0.0-beta.3 =
 
 * Added bilingual onboarding, permission selection, protected handoff to compatible gateways and existing connection checks.
 * Added scoped live verification and an optional Codex OAuth client flow.
 
 == Upgrade Notice ==
+
+= 5.0.0-beta.1 =
+
+Opt-in administrative sessions. Test on a copy and retain a backup.
 
 = 4.0.0-beta.3 =
 

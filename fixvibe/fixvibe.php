@@ -2,7 +2,7 @@
 /**
  * Plugin Name: FIXVIBE
  * Description: اتصال مستقیم ابزارهای MCP به وردپرس، مدیریت دسترسی و بازبینی تغییرات
- * Version: 4.0.0-beta.3
+ * Version: 5.0.0-beta.1
  * Requires PHP: 8.0
  * Requires at least: 6.4
  * Author: FIXAM
@@ -142,7 +142,7 @@ function rpc($r){
         $v=$q['params']['protocolVersion']??'';
         log_event($key['name'],'اتصال MCP');
         return $base+['result'=>['protocolVersion'=>in_array($v,['2025-11-25','2025-06-18','2025-03-26'],true)?$v:'2025-06-18',
-            'capabilities'=>['tools'=>(object)[]],'serverInfo'=>['name'=>'FIXVIBE','version'=>'4.0.0-beta.3']]];
+            'capabilities'=>['tools'=>(object)[]],'serverInfo'=>['name'=>'FIXVIBE','version'=>'5.0.0-beta.1']]];
     }
     if ($method==='ping') return $base+['result'=>(object)[]];
     $tools=catalog($key['mode']);
@@ -236,7 +236,8 @@ function jobs(){
     return $wpdb->get_col($wpdb->prepare("SELECT option_name FROM $wpdb->options WHERE option_name LIKE %s",$wpdb->esc_like('fxv_job_').'%'));
 }
 add_action('fxv_expire',function($id){delete_option('fxv_job_'.$id);delete_option('fxv_lock_'.$id);});
-function deactivate(){clear_pairs();
+function deactivate(){clear_pairs();delete_option('fxv_trusted_edit');
+    foreach((array)get_option('fxv_keys',[]) as $entry)if(isset($entry['user']))delete_option(v5_option($entry['user']));
     wp_unschedule_hook('fxv_v4_gc');
     delete_option('fxv_keys');
     foreach(jobs() as $option) delete_option($option);

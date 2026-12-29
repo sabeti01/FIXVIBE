@@ -133,6 +133,7 @@ function v4_set_policy($selected,$minutes=0,$expected=null){
             'direct_until'=>$direct?time()+$minutes*60:0];
         v4_fence($token);
         v4_require(update_option('fxv_v4_policies',$policies,false),'save_failed');
+        delete_option(v5_option($uid));
         return $policies[$uid];
     }finally{v4_unlock($token);}
 }
@@ -192,11 +193,11 @@ function v4_status_live($kid,$key){
         $tools[$name]=$mode==='direct_low_risk'&&$v['direct_until']<=time()?'review':$mode;
     }
     return ['profile'=>'public_v4','central'=>true,'review'=>true,'read'=>true,'management'=>false,'draft_direct'=>false,
-        'tools'=>(object)$tools,'fixvibe'=>'4.0.0-beta.3','expires'=>gmdate('c',$key['until'])]+$v;
+        'tools'=>(object)$tools,'fixvibe'=>'5.0.0-beta.1','expires'=>gmdate('c',$key['until'])]+$v;
 }
 function v4_read($name,$args,$kid,$key,$ctx){
     switch($name){
-        case 'site_info':return ['site'=>site_identity(),'url'=>home_url(),'title'=>wp_strip_all_tags(get_bloginfo('name')),'wordpress'=>get_bloginfo('version'),'fixvibe'=>'4.0.0-beta.3','profile'=>'public_v4'];
+        case 'site_info':return ['site'=>site_identity(),'url'=>home_url(),'title'=>wp_strip_all_tags(get_bloginfo('name')),'wordpress'=>get_bloginfo('version'),'fixvibe'=>'5.0.0-beta.1','profile'=>'public_v4'];
         case 'capabilities':return v4_status_live($kid,$key);
         case 'diagnose':return ['site'=>site_identity(),'https'=>is_ssl(),'permalinks'=>(bool)get_option('permalink_structure'),'multisite'=>is_multisite(),
             'recovery'=>v4_recovery_ready('package_update'),'wordpress'=>get_bloginfo('version'),'php'=>PHP_MAJOR_VERSION.'.'.PHP_MINOR_VERSION,'cron_disabled'=>defined('DISABLE_WP_CRON')&&DISABLE_WP_CRON];

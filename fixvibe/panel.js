@@ -1,6 +1,27 @@
 (()=>{
  const root=document.querySelector('#fxv');
  if(!root)return;
+ const probe=root.querySelector('#fxv-probe')
+ if(probe)probe.onclick=async()=>{
+   const output=root.querySelector('#fxv-probe-result')
+   const t=(en,fa)=>probe.closest('[lang]')?.lang==='fa'?fa:en
+   probe.disabled=true
+   output.textContent=t('Checking…','در حال بررسی…')
+   const controller=new AbortController()
+   const timer=setTimeout(()=>controller.abort(),9000)
+   try{
+     const url=new URL(probe.dataset.rest)
+     if(url.origin!==location.origin||url.protocol!=='https:'){
+       output.textContent=t('Check the HTTPS site and admin addresses.','نشانی HTTPS سایت و پیشخوان را بررسی کنید.')
+       return
+     }
+     const r=await fetch(url,{credentials:'omit',cache:'no-store',redirect:'error',signal:controller.signal})
+     output.textContent=r.status===405&&r.headers.get('allow')?.includes('POST')&&r.headers.get('content-type')?.includes('application/json')
+       ?t('REST route available. Verify access in your assistant.','مسیر REST فعال است. دسترسی را در دستیار بررسی کنید.')
+       :t('Check REST routing, firewall and cache. HTTP ','مسیر REST، فایروال و کش را بررسی کنید. کد ')+r.status
+   }catch{output.textContent=t('Check network, redirects and HTTPS.','شبکه، تغییر مسیر و HTTPS را بررسی کنید.')}
+   finally{clearTimeout(timer);probe.disabled=false}
+ }
  const form=root.querySelector('#fxv-connect')
  if(form){
    const selector=form.querySelector('[name=fxv_profile]')

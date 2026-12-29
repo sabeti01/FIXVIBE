@@ -1,4 +1,4 @@
-import {origin,audience,principal,esc,setup,json,throttle,fail} from './central-store.js'
+import {origin,audience,principal,esc,setup,json,throttle,fail,reviewRollout} from './central-store.js'
 import {metadata,resource,authorize,token,revoke,register} from './central-oauth.js'
 import {mcp} from './central-tools.js'
 import {checkGrant} from './central-grant.js'
@@ -46,7 +46,13 @@ function dashboard(owner,env){
  <p data-en="If your account supports Add custom MCP server, open Plugins, choose that option, paste this address and select OAuth. Otherwise ask your workspace administrator about availability.">در بخش Plugins گزینهٔ Add custom MCP server را انتخاب کنید. نشانی زیر را با OAuth اضافه کنید. اگر این گزینه را ندارید، دسترسی حساب را با مدیر فضای کاری بررسی کنید.</p>
  <code id="endpoint">${audience}</code>
  <button class="minor" id="copy" data-en="Copy address">کپی آدرس</button> <a id="open-plugins" class="action" href="https://chatgpt.com/plugins" target="_blank" rel="noopener noreferrer" data-en="Copy address and open Plugins">کپی آدرس و باز کردن Plugins</a>`
+ // Advertise a client only after the publisher has verified the matching assets.
+ const downloads=env.FXV_CLIENT_RELEASE===version?'https://github.com/sabeti01/FIXVIBE/releases/download/v'+version+'/':''
+ const chromeStore=/^[a-p]{32}$/.test(env.FXV_CHROME_STORE_ID||'')?'<a class="action" rel="noopener noreferrer" href="https://chromewebstore.google.com/detail/'+env.FXV_CHROME_STORE_ID+'" data-en="Install Chrome helper">نصب افزونهٔ کروم</a>':''
+ const platforms=['windows-x64','darwin-arm64','darwin-x64','linux-x64','linux-arm64']
+ const launchers=downloads?platforms.map((target,i)=>'<a class="minor" rel="noreferrer" href="'+downloads+'FIXVIBE-Codex-'+target+'-'+version+'.zip">'+['Windows x64','macOS Apple Silicon','macOS Intel','Linux x64','Linux ARM64'][i]+'</a>').join(' '):''
  const cli=env.FXV_CODEX_LOOPBACK==='1'?`
+ ${launchers}
  <p data-en="In a supported Codex CLI, run this once and approve access in your browser.">این دستور را یک بار در نسخهٔ سازگار Codex CLI اجرا و دسترسی را در مرورگر تأیید کنید.</p>
  <code id="command">codex mcp add fixvibe --url ${audience} --oauth-client-registration dcr</code>
  <button class="minor" id="copy-cli" data-en="Copy command">کپی دستور</button>
@@ -76,14 +82,14 @@ function dashboard(owner,env){
  <section id="next" hidden><h2 data-en="Authorize your assistant">مجوز دستیار</h2>
  <p data-en="For a new site, authorize it in your assistant using this account. If already authorized, verify it in a chat.">برای سایت جدید، در دستیار با همین حساب مجوز دهید. اگر قبلاً مجوز داده‌اید، اتصال را در گفتگو بررسی کنید.</p>
  <div class="clients"><button id="web" aria-controls="chatgpt">ChatGPT Web</button><button id="cli" aria-controls="codex">Codex</button></div>
- <div id="chatgpt">${web}</div><div id="codex" hidden>${cli}</div>
+ <div id="chatgpt">${chromeStore}${web}</div><div id="codex" hidden>${cli}</div>
  <p class="fine" data-en="In a new chat, ask FIXVIBE to check the live connection with connection_status and confirm the exact website and permissions.">در گفتگوی جدید از FIXVIBE بخواهید با connection_status اتصال زنده، نشانی دقیق و مجوزها را بررسی کند.</p></section>
  <button hidden class="minor" id="revoke" data-en="Revoke all assistant grants">لغو مجوز دستیارها</button>`
 }
 async function handle(req,env){
  const url=new URL(req.url),p=url.pathname,get=req.method==='GET',post=req.method==='POST'
  if(url.origin!==origin)fail(400,'invalid_origin')
- if(get&&p==='/health')return json({service:'FIXVIBE Connect',version,ready:Boolean(env.BUCKET&&env.FXV_SECRET),mcp:audience,profiles:['legacy','public_v4'],revision,form_handoff:true,codex_loopback:env.FXV_CODEX_LOOPBACK==='1'})
+ if(get&&p==='/health')return json({service:'FIXVIBE Connect',version,ready:Boolean(env.BUCKET&&env.FXV_SECRET),mcp:audience,profiles:['legacy','public_v4'],revision,form_handoff:true,codex_loopback:env.FXV_CODEX_LOOPBACK==='1',review_rollout:reviewRollout(env)})
  if(post&&p==='/handoff')return handoff(req)
  if(post&&p==='/api/grant/check')return checkGrant(req,env)
  if(get&&['/.well-known/oauth-protected-resource','/.well-known/oauth-protected-resource/api/mcp'].includes(p))return json(resource)

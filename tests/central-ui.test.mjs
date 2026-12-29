@@ -4,9 +4,20 @@ import {runInNewContext} from 'node:vm'
 import {randomBytes} from 'node:crypto'
 import worker from '../dist/central/index.js'
 import {fixture} from './client-fixture.mjs'
+import pkg from '../package.json' with {type:'json'}
 
 const origin='https://fixvibe-connect.fixam01.chatgpt.site'
 const state=new Map()
+test('health reports review rollout only with both gates and an explicit pilot boundary',async()=>{
+ const settings={FXV_PUBLIC_V4_WRITES:'1',FXV_V4_PILOT:'private-pilot',FXV_REVIEW_ROLLOUT:'review'}
+ for(const missing of [null,...Object.keys(settings)]){
+   const env={...settings}
+   if(missing)delete env[missing]
+   const health=await (await worker.fetch(new Request(origin+'/health'),env)).json()
+   assert.equal(health.review_rollout,!missing)
+   assert.equal(JSON.stringify(health).includes('private-pilot'),false)
+ }
+})
 test('only approved local consent pages allow their specific loopback form target',async()=>{
  const f=await fixture()
  const local='http://127.0.0.1:53421/callback'
@@ -20,7 +31,7 @@ test('only approved local consent pages allow their specific loopback form targe
    assert.equal((await page.text()).includes('independently verified'),redirect_uri===local)
  }
 })
-async function screen(login,hash='',env={},siteData){
+async function screen(login,hash='',env={},siteData,failFirst=false){
   const req=new Request(origin+'/',{headers:login?{'oai-authenticated-user-id':'sample-user'}:{}})
   const res=await worker.fetch(req,env)
   assert.equal(res.status,200)
@@ -43,15 +54,32 @@ async function screen(login,hash='',env={},siteData){
     }},
     history:{replaceState(_,s,url){cleaned=url==='/'}},
     sessionStorage:{setItem:(k,v)=>state.set(k,v),getItem:k=>state.get(k),removeItem:k=>state.delete(k)},
-    setTimeout(){},
+    setTimeout(fn,delay){if(delay>=300&&delay<=700)queueMicrotask(fn)},
     fetch:async(path,opts)=>{
       const args=JSON.parse(opts.body)
       calls.push({path,action:args.action,site:args.site})
+      if(failFirst&&calls.length===1)return {ok:false,status:503,json:async()=>({})}
       return {ok:true,json:async()=>({connected:true,sites:[siteData||{site:args.site}]})}
     }
   })
   return {calls,elements,cleaned,html,links,copies}
 }
+test('only status retry on startup, client assets require explicit publisher configuration',async()=>{
+ state.clear()
+ const on=await screen(true,'',{FXV_CODEX_LOOPBACK:'1',FXV_CLIENT_RELEASE:pkg.version,FXV_CHROME_STORE_ID:'a'.repeat(32)},undefined,true)
+ await new Promise(resolve=>setImmediate(resolve))
+ assert.deepEqual(on.calls.map(c=>c.action),['status','status'])
+ assert.equal(on.html.split('releases/download/v'+pkg.version+'/FIXVIBE-Codex-').length-1,5)
+ assert.ok(on.html.includes('chromewebstore.google.com/detail/'+'a'.repeat(32)))
+ const off=await screen(true,'',{FXV_CODEX_LOOPBACK:'1',FXV_CLIENT_RELEASE:'invalid',FXV_CHROME_STORE_ID:'../bad'})
+ assert.doesNotMatch(off.html,/releases\/download|chromewebstore\.google/)
+ const ticket=['FX2',Buffer.from('https://wp.example.org/wp-json/fixvibe/v1/pair').toString('base64url'),randomBytes(16).toString('hex'),randomBytes(24).toString('hex')].join('.')
+ const fresh=await screen(true,'#pair='+ticket,{},undefined,true)
+ fresh.elements.accept.onclick()
+ await new Promise(resolve=>setImmediate(resolve))
+ assert.deepEqual(fresh.calls.map(c=>c.action),['pair'])
+ state.clear()
+})
 test('Web setup copies only the public endpoint, authorized users can reopen chat',async()=>{
  state.clear()
  const entry={site:'site.example',profile:'public_v4',grant_expires:new Date(Date.now()+3600000).toISOString(),granted_tools:['site_info']}

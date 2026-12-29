@@ -1,16 +1,11 @@
 // Public v4 is always delegated by an explicit OAuth grant. The Sites identity
 // alone is sufficient only for legacy profiles and managing the pairing UI.
 import {hash,vault} from './core.js'
-import {account,body,fail,json,now,open,seal,throttle,validMode,dependentScopes} from './central-store.js'
+import {account,body,fail,json,now,open,seal,throttle,validMode,dependentScopes,writesEnabled} from './central-store.js'
 import {revision} from './v4-catalog.js'
+import {pilotWrites} from './central-store.js'
 
-// Staging and production deployments must opt in separately. The optional
-// pilot list contains exact installation UUIDs, never URL suffixes.
-export function writesEnabled(env,installation){
- const scope=env.FXV_V4_PILOT
- return env.FXV_PUBLIC_V4_WRITES==='1'&&(scope===undefined||
-   (typeof scope==='string'&&scope.split(',').map(s=>s.trim()).includes(installation)))
-}
+export {writesEnabled}
 
 export async function nativeContext(env,owner){
  if(!owner)return null
@@ -141,7 +136,7 @@ export async function v4Context(env,ctx,c,name,request_id,args){
  }
  if(!writesEnabled(env,v4.installation_id))fail(403,'writes_disabled')
  if(!isUUID(request_id))fail()
- const direct=mode==='direct_low_risk'&&v4.direct_until>now()
+ const direct=mode==='direct_low_risk'&&v4.direct_until>now()&&pilotWrites(env,v4.installation_id)
  const identity={actor,grant,installation_id:v4.installation_id,epoch:v4.epoch,tool:name,request_id,direct}
  const digest=await reserve(env,ctx,c,identity,args,original)
  // This opaque reference cannot invoke MCP or grant access by itself. Retain
@@ -157,7 +152,7 @@ export async function checkGrant(req,env){
  const q=await body(req,'application/json',8192)
  const p=await open(env,'v4-operation',q.proof)
  const deny=()=>fail(403,'invalid_grant')
- if(!writesEnabled(env,q.installation_id))deny()
+ if(!writesEnabled(env,q.installation_id)||q.direct&&!pilotWrites(env,q.installation_id))deny()
  if(!p||Object.keys(q).length!==Object.keys(p.identity).length+1||
    !Object.entries(p.identity).every(([k,v])=>Object.hasOwn(q,k)&&q[k]===v))deny()
  throttle('grant-check/'+p.sub,120)

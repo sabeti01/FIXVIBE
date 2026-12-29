@@ -82,10 +82,36 @@ export async function wp(c,name,args={},request_id,v4){
  if(typeof result?.content?.[0]?.text!=='string')throw new Problem('protocol','Invalid WordPress response')
  return {content:[{type:'text',text:result.content[0].text}],isError:!!result.isError}
 }
+// Retain only sealed bytes for hot private registries. R2 remains authoritative
+// on every request, including revocations and deletes. Never cache a grant,
+// a decrypted site object or a failed lookup.
+const sealedRegistries=new WeakMap()
+async function privateRecord(bucket,k){
+ let cache=sealedRegistries.get(bucket)
+ if(!cache){cache=new Map();sealedRegistries.set(bucket,cache)}
+ const hit=cache.get(k)
+ const item=await bucket.get(k,hit?{onlyIf:{etagDoesNotMatch:hit.etag}}:undefined)
+ if(!item){cache.delete(k);return {}}
+ if(hit&&item.etag===hit.etag&&item.version&&item.version===hit.version&&!item.body)
+   return {item,box:hit.box}
+ // Re-upload of identical bytes can have a new object version.
+ if(!item.body&&typeof item.json!=='function'){
+   cache.delete(k)
+   const fresh=await bucket.get(k)
+   return fresh?{item:fresh,box:await fresh.json()}:{}
+ }
+ const box=await item.json()
+ if(item.etag&&item.version&&typeof box?.box==='string'&&box.box.length<=65536){
+   cache.delete(k)
+   if(cache.size>=64)cache.delete(cache.keys().next().value)
+   cache.set(k,{etag:item.etag,version:item.version,box})
+ }
+ return {item,box}
+}
 export async function registry(env,user){
  const k='wordpress/'+encodeURIComponent(user)
- const item=await env.BUCKET.get(k)
- const old=item?await vault(env,user,await item.json(),true):null
+ const {item,box}=await privateRecord(env.BUCKET,k)
+ const old=item?await vault(env,user,box,true):null
  const sites=old?.sites || (old?[old]:[])
  const get=site=>sites.find(c=>id(c)===site)
  const status=()=>({connected:!!sites.length,host:sites.length===1?new URL(sites[0].url).hostname:undefined,sites:sites.map(c=>({site:id(c),mode:c.mode||'legacy',expires:c.expires||null,version:c.version||null}))})

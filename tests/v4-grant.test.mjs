@@ -154,6 +154,38 @@ test('T07/T10 live grant proof covers every callback field, survives rotation, f
  assert.equal(await session.context(),null)
  await assert.rejects(check(other),error('invalid_grant'))
 })
+test('public rollout requires a fresh scope and review across OAuth, intent, callback and emergency stop',async()=>{
+ const owner=hex(32),install=randomUUID()
+ await pair(owner,one,{pair:{installation_id:install}})
+ try{
+  const old=await (await consent(owner)).issue(direct)
+  const existing=await operation(await old.context())
+  assert.equal(existing.direct,true)
+  env.FXV_V4_PILOT=randomUUID()
+  const stale=await consent(owner)
+  env.FXV_REVIEW_ROLLOUT='review'
+  await assert.rejects(stale.accept(draft),error('invalid_request'))
+  await assert.rejects(check(existing),error('invalid_grant'))
+  const form=await consent(owner)
+  assert.match(form.html,/name="tool_0_draft_create"/)
+  assert.doesNotMatch(form.html,/name="direct_0_draft_create"/)
+  await assert.rejects(form.accept(direct),error('invalid_request'))
+  const capped=await old.context()
+  assert.equal(capped.sites[0].v4.tools.draft_create,'review')
+  const session=await (await consent(owner)).issue(draft)
+  const pending=await operation(await session.context())
+  assert.equal(pending.direct,false)
+  assert.equal((await check(pending)).valid,true)
+  const before=await consent(owner)
+  env.FXV_V4_PILOT=install
+  await assert.rejects(before.accept(direct),error('invalid_request'))
+  env.FXV_PUBLIC_V4_WRITES='0'
+  await assert.rejects(check(pending),error('invalid_grant'))
+  env.FXV_PUBLIC_V4_WRITES='1'
+  delete env.FXV_V4_PILOT
+  await assert.rejects(check(pending),error('invalid_grant'))
+ }finally{env.FXV_PUBLIC_V4_WRITES='1';delete env.FXV_V4_PILOT;delete env.FXV_REVIEW_ROLLOUT}
+})
 test('Read-only rollout is enforced at display and submission, including a pilot change in another tab',async()=>{
  const owner=hex(32),install=randomUUID()
  await pair(owner,one,{pair:{installation_id:install}})
