@@ -2,7 +2,7 @@
 /**
  * Plugin Name: FIXVIBE
  * Description: اتصال مستقیم ابزارهای MCP به وردپرس، مدیریت دسترسی و بازبینی تغییرات
- * Version: 5.0.0-beta.1
+ * Version: 6.0.0-rc.3
  * Requires PHP: 8.0
  * Requires at least: 6.4
  * Author: FIXAM
@@ -125,6 +125,30 @@ function central_result($name,$data,$key){
     }
     return $data;
 }
+// A private client can request one fixed, read-only projection of an existing
+// result. The ordinary catalog and execute() still gate both operations.
+function private_observation($kid,$key,$tools,$name,$args,$out,$hint){
+    if(!is_array($hint)||!is_array($out)||!empty($key['central'])||!management($key))return $out;
+    $kind=$hint['kind']??'';
+    if($kind==='first_slice'&&$name==='search_files'&&isset($out[0][0],$out[0][1],$tools['read_slice'])){
+        [$path,$line]=$out[0];
+        $slice=execute('read_slice',['path'=>$path,'input'=>['query'=>$args['query'],'start'=>$line,'limit'=>2]],$kid);
+        $more=array_map(static fn($v)=>[$v[0],$v[1]],array_slice($out,1,4));
+        return ['fxv_observation'=>$kind,'matches'=>count($out),'more'=>$more]+$slice;
+    }
+    if($kind!=='approved'||$name!=='check_approval_status'||($out['status']??'')!=='applied')return $out;
+    if(count(array_intersect_key($hint,array_flip(['id','path','route'])))!==1)return $out;
+    $q=$hint['query']??'';
+    if(!is_string($q)||strlen($q)>1024)return $out;
+    if(is_string($hint['path']??null)&&isset($tools['read_slice'])){
+        $data=execute('read_slice',['path'=>$hint['path'],'input'=>['query'=>$q,'limit'=>3]],$kid);
+    }elseif(is_int($hint['id']??null)&&$hint['id']>0&&isset($tools['document_slice'])){
+        $data=execute('document_slice',['id'=>$hint['id'],'input'=>['kind'=>'elementor','query'=>$q,'limit'=>2]],$kid);
+    }elseif(is_string($hint['route']??null)&&preg_match('~^/wp/v2/(posts|pages)/[1-9][0-9]*$~D',$hint['route'])&&isset($tools['rest_api'])){
+        $data=execute('rest_api',['method'=>'GET','route'=>$hint['route'],'params'=>['_fields'=>'id,title,status']],$kid);
+    }else return $out;
+    return ['fxv_observation'=>$kind,'status'=>'applied','change_id'=>$out['data']['change_id']??null,'observed'=>$data];
+}
 function rpc($r){
     $kid=authenticate($r);
     if (!$kid) return new \WP_Error('fxv_auth','Invalid key',['status'=>401]);
@@ -142,7 +166,7 @@ function rpc($r){
         $v=$q['params']['protocolVersion']??'';
         log_event($key['name'],'اتصال MCP');
         return $base+['result'=>['protocolVersion'=>in_array($v,['2025-11-25','2025-06-18','2025-03-26'],true)?$v:'2025-06-18',
-            'capabilities'=>['tools'=>(object)[]],'serverInfo'=>['name'=>'FIXVIBE','version'=>'5.0.0-beta.1']]];
+            'capabilities'=>['tools'=>(object)[]],'serverInfo'=>['name'=>'FIXVIBE','version'=>'6.0.0-rc.3']]];
     }
     if ($method==='ping') return $base+['result'=>(object)[]];
     $tools=catalog($key['mode']);
@@ -225,6 +249,7 @@ function rpc($r){
         }else{
             $out=execute($name,$args,$kid);
             if($central)$out=central_result($name,$out,$key);
+            elseif(isset($q['params']['observe']))$out=private_observation($kid,$key,$tools,$name,$args,$out,$q['params']['observe']);
         }
     }catch(\Throwable $e){$failed=true;$out=['error'=>$central?'Public content unavailable or request denied.':$e->getMessage()];}
     finally{wp_set_current_user($prev);}
@@ -237,7 +262,8 @@ function jobs(){
 }
 add_action('fxv_expire',function($id){delete_option('fxv_job_'.$id);delete_option('fxv_lock_'.$id);});
 function deactivate(){clear_pairs();delete_option('fxv_trusted_edit');
-    foreach((array)get_option('fxv_keys',[]) as $entry)if(isset($entry['user']))delete_option(v5_option($entry['user']));
+    delete_option(PHP_DRAFT_OPTION);
+    foreach((array)get_option('fxv_keys',[]) as $entry)if(isset($entry['user']))v5_forget_rules($entry['user']);
     wp_unschedule_hook('fxv_v4_gc');
     delete_option('fxv_keys');
     foreach(jobs() as $option) delete_option($option);

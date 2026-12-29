@@ -31,6 +31,8 @@ function copy(src,dst){
 async function install(){
  copy(fixture,'/wp')
  copy(root+'fixvibe','/wp/wp-content/plugins/fixvibe')
+ const pkg=JSON.parse(fs.readFileSync(root+'package.json','utf8'))
+ php.writeFile('/wp/wp-content/plugins/fixvibe/fixvibe-chatgpt.zip',fs.readFileSync(root+'dist/FIXVIBE-ChatGPT-'+pkg.version+'.zip'))
  php.mkdir('/wp/wp-content/mu-plugins')
  php.writeFile('/wp/wp-content/mu-plugins/onboarding-fixture.php',`<?php
  if(isset($_SERVER['HTTP_X_FIXTURE_PRIVATE'])){
@@ -46,9 +48,12 @@ async function install(){
         return ['response'=>['code'=>200],'body'=>wp_json_encode($body+['valid'=>true]),'headers'=>[]];
      }
      $flag=$_SERVER['HTTP_X_FIXTURE_GATEWAY']??'';
-     if(!in_array($flag,['ready','post','legacy','disabled','malformed'],true)||$url!==Fixvibe\\CENTRAL_GATEWAY.'/health')return $value;
+     if(!in_array($flag,['ready','post','legacy','disabled','malformed','v5','unknown','unreviewed'],true)||$url!==Fixvibe\\CENTRAL_GATEWAY.'/health')return $value;
      $options=$flag==='legacy'?[]:['profiles'=>['legacy','public_v4'],'revision'=>Fixvibe\\V4_REVISION,
        'form_handoff'=>$flag==='post','codex_loopback'=>$flag==='malformed'?'true':$flag!=='disabled'];
+     if(in_array($flag,['v5','unknown','unreviewed'],true))$options=array_merge($options,[
+       'version'=>'5.0.0-rc.3','revision'=>$flag==='unknown'?str_repeat('f',64):Fixvibe\\V6_PREVIOUS,
+       'review_rollout'=>$flag!=='unreviewed','form_handoff'=>true]);
      return ['headers'=>[],'response'=>['code'=>200],'body'=>wp_json_encode([
        'service'=>'FIXVIBE Connect','mcp'=>Fixvibe\\CENTRAL_GATEWAY.'/api/mcp','ready'=>true]+$options)];
  },10,3);`)
@@ -129,6 +134,8 @@ async function run(browser,cookie,width){
  const page=await context.newPage()
  const errors=[],dialogs=[]
  page.setDefaultTimeout(15000)
+ // Each full admin navigation boots an isolated WordPress instance in WASM.
+ page.setDefaultNavigationTimeout(60000)
  page.on('pageerror',e=>errors.push(e))
  page.on('dialog',async d=>{dialogs.push(d.message());await d.accept()})
  const policy=page.locator('#fxv-permissions')
@@ -170,11 +177,17 @@ async function run(browser,cookie,width){
     assert.equal(r.httpStatusCode,303,'approval form redirect')
     assert.equal(new URL(String(r.headers.location)).origin,origin)
     // Playwright routes only the first URL in a redirect chain. Follow the
-    // verified WordPress redirect as a new request to the same offline origin.
+    // verified 303 in the offline PHP transport, without a synthetic interim
+    // HTML page (which breaks wp-admin's cross-document view transitions).
     const target=new URL(String(r.headers.location))
     assert.equal(target.pathname,'/wp-admin/admin.php')
     assert.equal(target.searchParams.get('page'),'fixvibe')
-    return await route.fulfill({contentType:'text/html',body:'<script>location.replace('+JSON.stringify(target.href)+')</script>'})
+    const next=await php.run({scriptPath:'/wp/wp-admin/admin.php',relativeUri:target.pathname+target.search,
+      method:'GET',protocol:'https',headers:{host,cookie,'x-fixture-locale':lang}})
+    assert.equal(next.httpStatusCode,200)
+    assert.ok(next.text.includes('id="fxv-permissions"'))
+    const setURL='<script>history.replaceState(null,"",'+JSON.stringify(target.href).replaceAll('<','\\u003c')+')</script>'
+    return await route.fulfill({contentType:'text/html; charset=utf-8',body:next.text.replace('<head>',()=>'<head>'+setURL)})
    }
    if(url.pathname==='/wp-admin/admin.php'&&url.searchParams.get('page')==='fixvibe'){
     const headers={host,cookie,'x-fixture-locale':lang,'content-type':req.headers()['content-type']||'application/x-www-form-urlencoded'}
@@ -208,8 +221,8 @@ async function run(browser,cookie,width){
      await page.evaluate(()=>document.fonts.ready)
      await page.screenshot({path:path.join(process.env.FXV_PANEL_CAPTURE,'onboarding-'+width+'.png')})
    }
-   const connect=async(client,ready=false)=>{
-     const body=await page.locator('#fxv-connect').evaluate(f=>new URLSearchParams(new FormData(f)).toString())
+   const connect=async(client,ready=false,selector='#fxv-connect')=>{
+     const body=await page.locator(selector).evaluate(f=>new URLSearchParams(new FormData(f)).toString())
      return php.run({scriptPath:'/wp/wp-admin/admin-post.php',relativeUri:'/wp-admin/admin-post.php',method:'POST',protocol:'https',
        headers:{host,cookie,'content-type':'application/x-www-form-urlencoded','x-fixture-locale':lang,'x-fixture-gateway':typeof ready==='string'?ready:ready?'ready':'offline'},
        body:Buffer.from(body+'&fxv_client='+client)})
@@ -229,6 +242,46 @@ async function run(browser,cookie,width){
    const ticketCount=async()=>Number((await php.run({code:start+load+`
      global $wpdb;
      echo $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM $wpdb->options WHERE option_name LIKE %s",$wpdb->esc_like('fxv_pair_').'%'));`})).text)
+   assert.equal(await page.locator('#fxv-launch button:visible').count(),2)
+   assert.equal(await page.locator('#fxv-connect').isVisible(),false)
+   const selectedClient=lang==='fa'?'chatgpt':'codex'
+   const guide=page.locator('#fxv-web-setup')
+   await guide.locator('summary').click()
+   assert.equal(await guide.locator('#fxv-endpoint').inputValue(),'https://fixvibe-connect.fixam01.chatgpt.site/api/mcp')
+   assert.equal(await guide.locator('#fxv-plugin-download').getAttribute('href'),origin+'/wp-content/plugins/fixvibe/fixvibe-chatgpt.zip')
+   assert.equal(await guide.locator('a[target="_blank"]').getAttribute('href'),'https://chatgpt.com/plugins')
+   await guide.locator('#fxv-copy-endpoint').click()
+   await guide.locator('#fxv-copy-result').filter({hasText:/copied|selected|کپی/}).waitFor()
+   await geometry()
+   await guide.locator('summary').click()
+   const count=await ticketCount()
+   for(const flag of ['unknown','unreviewed','disabled','offline']){
+     const client=flag==='disabled'?'codex':selectedClient
+     assert.equal((await connect(client,flag,'#fxv-launch')).httpStatusCode,503,flag)
+   }
+   assert.equal(await ticketCount(),count)
+   assert.deepEqual(await state(),{epoch:0,tools:{},ttl:0})
+   await checkHandoff(await connect(selectedClient,'v5','#fxv-launch'),selectedClient,'public_v4')
+   const compat=await state()
+   assert.equal(compat.tools.draft_create,'review')
+   assert.equal(compat.tools.site_info,'read')
+   assert.ok(!Object.keys(compat.tools).some(n=>n.startsWith('php_draft_')))
+   assert.ok(!Object.values(compat.tools).includes('direct_low_risk'))
+   await state(true)
+   console.log('PASS '+lang+' first-use ZIP guide, safe v5 handoff, unknown contract and disabled service denied')
+   await checkHandoff(await connect(selectedClient,'post','#fxv-launch'),selectedClient,'public_v4')
+   const quick=await state()
+   assert.equal((await connect(selectedClient,'v5','#fxv-launch')).httpStatusCode,403)
+   assert.deepEqual(await state(),quick)
+   assert.equal(quick.tools.php_draft_request,'review')
+   assert.equal(quick.tools.php_draft_patch,'review')
+   assert.ok(!quick.tools.member_role&&!quick.tools.settings_patch)
+   assert.equal((await connect(selectedClient,'post','#fxv-launch')).httpStatusCode,403)
+   await state(true)
+   // The form requests above run in the PHP fixture without a browser
+   // navigation. Reuse the fresh form after restoring the same initial state.
+   await page.locator('#fxv-custom summary').first().click()
+   console.log('PASS T60 fresh one-button handoff, no direct writes, stale grant refused')
    const initialCount=await ticketCount()
    for(const flag of ['legacy','malformed','disabled','offline']){
      assert.equal((await connect('codex',flag)).httpStatusCode,503,'unsupported Codex gateway '+flag)
@@ -357,20 +410,21 @@ async function run(browser,cookie,width){
      echo $r['operation_id'];`})
    assert.match(proposal.text,/^[0-9a-f-]{36}$/)
    await page.goto(pageURL+'&fxv_check='+proposal.text)
-   const session=page.locator('#fxv-review-v4 details[open] details')
+   const session=page.locator('#fxv-review-v4 details[open] details'+(width===390?'.fxv-continuous':':not(.fxv-continuous)'))
    await session.locator('summary').click()
    assert.equal(await session.locator('input:checked').count(),0)
    assert.equal(await session.locator('[value="member_role"]').count(),0)
    await session.locator('[value="draft_create"]').check()
    await session.locator('button').click()
-   const stop=page.locator('form:has(input[value=end_session]) button')
+   const stop=page.locator(width===390?'form:has(input[value=end_drafts]) button':'form:has(input[value=end_session]) button')
    await stop.waitFor()
    assert.equal(await page.locator('section[role=status]').filter({hasText:'Panel fixture'}).count(),1)
    await geometry()
-   await Promise.all([page.waitForNavigation(),stop.click()])
+   await Promise.all([page.waitForNavigation({waitUntil:'load'}),stop.click()])
+   assert.equal(new URL(page.url()).pathname,'/wp-admin/admin.php')
    assert.equal(await stop.count(),0)
    const check=await php.run({code:start+load+`
-     echo get_option('fxv_session_1')?'active':'stopped';
+     echo (get_option('fxv_session_1')||get_option('fxv_draft_rules_1'))?'active':'stopped';
      delete_option('fxv_keys');`})
    assert.equal(check.text,'stopped')
    console.log('PASS session consent and immediate stop in WordPress at '+width+'px')

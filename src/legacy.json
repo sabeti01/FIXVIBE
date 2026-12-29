@@ -824,7 +824,7 @@
   },
   {
     "name": "theme_status",
-    "description": "Read live and draft version hashes, Customizer URL and rollback target.",
+    "description": "Live and draft versions, rollback target and optional php_draft.slug for inert PHP editing. Publish PHP only in the WordPress FIXVIBE panel.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -901,7 +901,7 @@
   },
   {
     "name": "draft_write",
-    "description": "Create or replace non-PHP draft text. Use new or current hash.",
+    "description": "Create (sha256 new) or fully replace draft text. PHP requires the private php_draft.slug and administrator consent.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -939,7 +939,7 @@
   },
   {
     "name": "draft_edit",
-    "description": "Replace one exact match in a non-PHP draft text file.",
+    "description": "Replace one exact match in draft text. For existing PHP use only php_draft.slug from theme_status. Never executes PHP.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -981,7 +981,7 @@
   },
   {
     "name": "draft_delete",
-    "description": "Delete a non-PHP draft text file.",
+    "description": "Delete draft text by hash. PHP requires the private php_draft.slug and administrator consent.",
     "inputSchema": {
       "type": "object",
       "properties": {

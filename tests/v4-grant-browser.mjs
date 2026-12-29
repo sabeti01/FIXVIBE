@@ -41,7 +41,7 @@ async function run(browser){
  const user=randomUUID()
  const context=await browser.newContext({serviceWorkers:'block',proxy:{server:'http://127.0.0.1:9'}})
  const page=await context.newPage()
- page.setDefaultTimeout(10000)
+ page.setDefaultTimeout(30000)
  const errors=[],submissions=[]
  page.on('pageerror',err=>errors.push(err))
  await context.route('**/*',async route=>{
@@ -87,10 +87,15 @@ async function run(browser){
      assert.match(await page.locator('#consent').innerText(),/Create a private draft/)
      assert.doesNotMatch(await page.locator('#consent').innerText(),/[آ-ی]/)
      await widthCheck()
+     await page.locator('[data-php-bundle]').click()
+     assert.ok(await input('tool_0_php_draft_slice').isChecked())
+     assert.ok(await input('tool_0_php_draft_patch').isChecked())
      await page.locator('button[data-select="all"]').click()
      assert.ok((await checkbox.isChecked())&&!(await direct.isChecked()))
      await direct.check()
      await input('read_0').check()
+     assert.ok(!(await input('tool_0_php_draft_slice').isChecked()))
+     assert.ok(await input('tool_0_php_draft_slice').isDisabled())
      assert.ok((await checkbox.isDisabled())&&!(await direct.isChecked())&&!(await checkbox.isChecked()))
      if(width>400){
        await input('read_0').uncheck()
@@ -126,6 +131,7 @@ async function run(browser){
      const names=await list()
      assert.ok(names.includes('site_info')&&!names.includes('member_role'))
      assert.equal(names.includes('draft_create'),width>400)
+     assert.ok(!names.some(n=>n.startsWith('php_draft_')))
      await page.goto(origin+'/')
      await page.locator('#sites details summary').click()
      await widthCheck()

@@ -5,8 +5,8 @@
       "tokens": 1483
     },
     "workflow": {
-      "tools": 26,
-      "tokens": 2382
+      "tools": 31,
+      "tokens": 2910
     },
     "content": {
       "tools": 51,
@@ -14,7 +14,7 @@
     },
     "design": {
       "tools": 54,
-      "tokens": 5196
+      "tokens": 5234
     },
     "operations": {
       "tools": 50,
@@ -22,38 +22,38 @@
     },
     "full": {
       "tools": 110,
-      "tokens": 11122
+      "tokens": 11160
     }
   },
-  "rounds": 102,
+  "rounds": 42,
   "comparable": 10,
-  "before_success": 1020,
-  "after_success": 1020,
+  "before_success": 420,
+  "after_success": 420,
   "median_across_tasks": {
     "first_use_tokens": {
       "before": 8451.5,
-      "after": 2506,
-      "saving_pct": 70.35
+      "after": 3035.5,
+      "saving_pct": 64.08
     },
     "warm_tokens": {
       "before": 2280.5,
-      "after": 124,
-      "saving_pct": 94.56
+      "after": 125.5,
+      "saving_pct": 94.5
     },
     "cold_ms": {
-      "before": 12.57,
-      "after": 9.54,
-      "saving_pct": 24.11
+      "before": 33.85,
+      "after": 27.8,
+      "saving_pct": 17.87
     },
     "median_ms": {
-      "before": 10.1,
-      "after": 6.73,
-      "saving_pct": 33.37
+      "before": 29.06,
+      "after": 17.16,
+      "saving_pct": 40.95
     },
     "p95_ms": {
-      "before": 14.96,
-      "after": 8.79,
-      "saving_pct": 41.24
+      "before": 47.38,
+      "after": 31.23,
+      "saving_pct": 34.09
     },
     "calls": {
       "before": 1.5,
@@ -62,18 +62,18 @@
     },
     "wp_calls": {
       "before": 2,
-      "after": 2,
-      "saving_pct": 0
+      "after": 1.5,
+      "saving_pct": 25
     },
     "rpc_payload_bytes": {
       "before": 7310.5,
-      "after": 613,
-      "saving_pct": 91.61
+      "after": 612,
+      "saving_pct": 91.63
     },
     "wp_payload_bytes": {
       "before": 13476,
-      "after": 1050,
-      "saving_pct": 92.21
+      "after": 949.5,
+      "saving_pct": 92.95
     }
   },
   "met_estimated_first_use": true,

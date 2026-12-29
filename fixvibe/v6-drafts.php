@@ -1,0 +1,99 @@
+<?php
+namespace Fixvibe;
+defined('ABSPATH')||exit;
+
+// The 5.x contract is a frozen subset. A previous grant cannot gain any new tool.
+const V6_PREVIOUS='7ca86c3cc731c96efc4498f9413eab4f5bb75976d2ab566b9369df8031d466b7';
+const V6_PHP_TOOLS=['php_draft_request','php_draft_slice','php_draft_patch'];
+function v6_policy_compatible($p){
+    return $p['revision']===V4_REVISION||($p['revision']===V6_PREVIOUS&&!array_intersect(array_keys($p['tools']),V6_PHP_TOOLS));
+}
+function v6_php_key($kid,$key){
+    if(!$key||empty($key['central'])||$key['user']!==get_current_user_id()||is_multisite()||v5_writes_paused())return false;
+    try{
+        $policy=v4_live_key($kid,$key);
+        foreach(V6_PHP_TOOLS as $name){
+            $mode=$name==='php_draft_slice'?'read':'review';
+            if(($policy['tools'][$name]??null)!==$mode||!v4_available($name,$key['user']))return false;
+        }
+        return $policy['revision']===V4_REVISION;
+    }catch(\Throwable $error){return false;}
+}
+function v6_php_scope($kid,$key,$ctx,$path,$slug=null){
+    $d=php_draft_current($kid,$slug);
+    v4_require($d&&isset($d['public'])&&$d['public']['scope']===v4_ledger_scope($kid,$key,$ctx)
+        &&in_array($path,$d['public']['paths'],true),'draft_access_denied');
+    return $d;
+}
+// Return at most 4 KiB per page, never the source of a file outside the grant.
+function v6_php_slice($a,$kid,$key,$ctx){
+    $d=v6_php_scope($kid,$key,$ctx,$a['path']);
+    $entry=$d['files'][$a['path']]??null;
+    $source=php_draft_source($a['path'],$entry);
+    $text=$entry['text']??$source['content'];
+    $sha256=hash('sha256',$text);
+    $start=$a['offset']??0;
+    v4_require($start<=strlen($text)&&(!$start||isset($a['sha256']))&&($a['sha256']??$sha256)===$sha256,'stale_draft_hash');
+    $content=substr($text,$start,4096);
+    for($i=0;$i<3&&!preg_match('//u',$content);$i++)$content=substr($content,0,-1);
+    v4_require(preg_match('//u',$content)&&($content!==''||$start===strlen($text)),'invalid_offset');
+    $next=$start+strlen($content);
+    return ['path'=>$a['path'],'slug'=>$d['slug'],'sha256'=>$sha256,'content'=>$content,
+        'next_offset'=>$next<strlen($text)?$next:null,'draft_only'=>true,'review_url'=>admin_url('admin.php?page=fixvibe')];
+}
+function v6_php_plan($name,$a,$kid,$key,$ctx){
+    v4_require(v6_php_key($kid,$key)&&!$ctx['direct'],'draft_access_denied');
+    $scope=v4_ledger_scope($kid,$key,$ctx);
+    $plan=['target'=>'php-draft/'.get_stylesheet(),'rollback'=>false,'risk'=>'R2','scope'=>$scope];
+    if($name==='php_draft_request'){
+        v4_require(!raw_option(PHP_DRAFT_OPTION),'draft_already_open');
+        $inventory=wp_get_theme()->get_files('php',-1);
+        $hashes=[];
+        foreach($a['paths'] as $path){
+            v4_require(isset($inventory[$path]),'existing_php_required');
+            $hashes[$path]=php_draft_source($path)['sha256'];
+        }
+        return $plan+['before'=>['value'=>null],'expected'=>['files'=>$hashes,'text_only'=>true],
+            'preview'=>['changed_fields'=>$a['paths'],'approval'=>'read and revise these PHP sources until revoked; no execution']];
+    }
+    v4_require($name==='php_draft_patch','tool_denied');
+    $d=v6_php_scope($kid,$key,$ctx,$a['path'],$a['slug']);
+    [$source,$next]=php_draft_replace($d,$a,'draft_edit');
+    return $plan+['before'=>['value'=>$a['sha256'],'revision'=>$d['revision'],'base'=>$source['sha256']],
+        'expected'=>hash('sha256',$next),'preview'=>['changed_fields'=>[$a['path']],'draft_only'=>true]];
+}
+function v6_php_apply($r,$lock){
+    $kid=$r['kid'];$a=$r['args'];$ctx=$r['ctx'];
+    $key=raw_option('fxv_keys')[$kid]??null;
+    v4_require(v6_php_key($kid,$key)&&v4_ledger_scope($kid,$key,$ctx)===$r['scope'],'scope_changed');
+    if($r['name']==='php_draft_request'){
+        v4_require(is_admin()&&wp_validate_auth_cookie('','logged_in')===$r['owner_id']&&isset($r['decision']),'admin_required');
+        $d=php_draft_new($kid,$key);
+        $d['public']=['scope'=>$r['scope'],'paths'=>$a['paths'],'authorization'=>$r['operation_id']];
+        v4_fence($lock);
+        v4_require(claim_option(PHP_DRAFT_OPTION,$d),'draft_create_failed');
+        return ['draft_only'=>true];
+    }
+    $d=v6_php_scope($kid,$key,$ctx,$a['path'],$a['slug']);
+    v4_require($d['revision']===$r['plan']['before']['revision'],'stale_draft_hash');
+    [$source,$next]=php_draft_replace($d,$a,'draft_edit');
+    v4_require(hash('sha256',$next)===$r['plan']['expected'],'plan_changed');
+    return php_draft_store($d,$a['path'],$source,$next,$lock,['ctx'=>$ctx,'request'=>$r['request_id']]);
+}
+function v6_php_verify($r){
+    $d=php_draft_current($r['kid']);
+    v4_require($d&&($d['public']['scope']??null)===$r['scope'],'draft_access_denied');
+    $receipt=['draft_only'=>true,'slug'=>$d['slug'],'revision'=>$d['revision']];
+    if($r['name']==='php_draft_request'){
+        v4_require($d['public']['authorization']===$r['operation_id'],'verification_failed');
+    }else{
+        $path=$r['args']['path'];
+        $entry=$d['files'][$path]??null;
+        $src=php_draft_source($path,$entry);
+        $receipt['sha256']=hash('sha256',$entry['text']??$src['content']);
+        v4_require($receipt['sha256']===$r['plan']['expected']&&$d['slug']===$r['args']['slug']
+            &&($d['proof']['request']??null)===$r['request_id'],'verification_failed');
+    }
+    return ['after'=>$d['revision'],'receipt'=>$receipt];
+}
+

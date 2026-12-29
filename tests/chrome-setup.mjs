@@ -20,10 +20,18 @@ try{
  let page=ctx.pages()[0]
  const url='https://chatgpt.com/plugins'
  let fixture=''
- await ctx.route('**/*',route=>route.request().url()===url?route.fulfill({contentType:'text/html; charset=utf-8',body:fixture}):route.abort())
+ const chat='https://chatgpt.com/'
+ await ctx.route('**/*',route=>route.request().url()===url?route.fulfill({contentType:'text/html; charset=utf-8',body:fixture}):route.request().url()===chat?route.fulfill({contentType:'text/html',body:'<p>Chat fixture</p>'}):route.abort())
  const form='<dialog open><input type="text" placeholder="Custom Tool"><input type="url" aria-label="Server URL"><select><option>OAuth</option></select><input type="checkbox"><button onclick="window.submitted=true">Create</button></dialog>'
  const base='<button onclick="document.querySelector(\'div\').hidden=false">Add</button><div hidden><button role="menuitem" onclick="document.querySelector(\'section\').hidden=false">Add custom MCP server</button></div><section hidden>'+form+'</section>'
- for(const kind of ['ordinary','new','existing','occupied','wrong-auth','late','persian','ambiguous','wrong-field','unrelated','implicit-text','duplicate-text','french','spanish']){
+ async function openFixture(){
+  const next=ctx.waitForEvent('page')
+  await worker.evaluate(()=>launchFixvibe())
+  page=await next
+  await page.waitForURL(url)
+  await page.locator('aside').waitFor({state:'attached',timeout:4500})
+ }
+ for(const kind of ['ordinary','new','new','new','existing','occupied','wrong-auth','late','persian','ambiguous','wrong-field','unrelated','implicit-text','duplicate-text','french','spanish']){
   fixture=kind==='existing'?'<a href="/plugins/own">FIXVIBE 4</a>'+base:kind==='occupied'?base.replace('type="url"','type="url" value="https://existing.example/"'):kind==='wrong-auth'?base.replace('OAuth','None'):base
   if(kind==='late')fixture=base+'<span id="label">FIXVIBE 5 Example</span><script>setTimeout(()=>document.body.insertAdjacentHTML("beforeend",\'<a style="display:block;width:40px;height:40px" aria-labelledby="label" href="/plugins/own"></a>\'),500)</script>'
   if(kind==='persian')fixture='<html lang="fa">'+base.replace('>Add<','>افزودن<').replace('Add custom MCP server','افزودن سرور MCP سفارشی').replace('Custom Tool','ابزار سفارشی').replace('Server URL','نشانی سرور')+'</html>'
@@ -35,13 +43,7 @@ try{
   if(kind==='wrong-field')fixture=base.replace('Server URL','Callback URL')
   if(kind==='unrelated')fixture+=form
   if(kind==='ordinary')await page.goto(url)
-  else{
-   const next=ctx.waitForEvent('page')
-   await worker.evaluate(()=>launchFixvibe())
-   page=await next
-   await page.waitForURL(url)
-  }
-  if(kind!=='ordinary')await page.locator('aside').waitFor({state:'attached',timeout:4500})
+  else await openFixture()
   const fill=['new','persian','implicit-text','french','spanish'].includes(kind)
   if(fill)await page.waitForFunction(()=>document.querySelector('input[type=url]').value!=='',null,{timeout:5500})
   if(['wrong-field','wrong-auth','occupied','duplicate-text'].includes(kind))await page.locator('section dialog').waitFor({timeout:5000})
@@ -54,5 +56,35 @@ try{
   for(const input of await page.locator('input[type=checkbox]').all())assert.equal(await input.isChecked(),false)
   assert.equal(await page.evaluate(()=>window.submitted),undefined)
   console.log('PASS',kind)
+  if(kind!=='ordinary')await page.close()
  }
+ console.log('PASS 3 blank setup fixtures prepared, no OAuth or submission, no actual account')
+ fixture='<a href="/plugins/own">FIXVIBE 5</a>'
+ await openFixture()
+ await page.locator('a').focus()
+ await page.keyboard.press('Tab')
+ await page.keyboard.press('Tab')
+ await page.keyboard.press('Space')
+ assert.equal(await worker.evaluate(async()=>(await chrome.storage.session.get('home')).home),true)
+ await page.close()
+ const durations=[]
+ for(let i=0;i<10;i++){
+  fixture='<a href="/plugins/own">FIXVIBE '+(i%2?4:5)+'</a>'+base
+  const start=Date.now()
+  await openFixture()
+  await page.waitForURL(chat,{timeout:8500})
+  assert.equal(await page.locator('p').textContent(),'Chat fixture')
+  durations.push(Date.now()-start)
+  await page.close()
+ }
+ console.log('PASS 10 returning single toolbar simulations, ChatGPT home fixture only, elapsed ms',durations.join(','))
+ for(const extra of ['<a href="/plugins/other">FIXVIBE 4</a>','<script>setTimeout(()=>document.body.insertAdjacentHTML("beforeend",\'<a href="/plugins/second">FIXVIBE 5</a>\'),500)</script>','<dialog open>Busy</dialog>']){
+  fixture='<a href="/plugins/own">FIXVIBE 5</a>'+base+extra
+  await openFixture()
+  await page.waitForTimeout(3000)
+  assert.equal(page.url(),url)
+  assert.equal(await page.locator('section dialog').isVisible(),false)
+  await page.close()
+ }
+ console.log('PASS no shortcut or form action for multiple, late or ambiguous entries')
 }finally{await ctx.close()}

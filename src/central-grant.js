@@ -1,8 +1,8 @@
 // Public v4 is always delegated by an explicit OAuth grant. The Sites identity
 // alone is sufficient only for legacy profiles and managing the pairing UI.
 import {hash,vault} from './core.js'
-import {account,body,fail,json,now,open,seal,throttle,validMode,dependentScopes,writesEnabled} from './central-store.js'
-import {revision} from './v4-catalog.js'
+import {account,body,fail,json,now,open,seal,admit,validMode,dependentScopes,writesEnabled} from './central-store.js'
+import {revision,compatible} from './v4-catalog.js'
 import {pilotWrites} from './central-store.js'
 
 export {writesEnabled}
@@ -20,7 +20,7 @@ export async function nativeContext(env,owner){
 // every callback. Expiry of a direct exception restores review, never the reverse.
 export function scopedV4(c,g){
  const entry=g.permissions?.[c.link]
- if(c.profile!=='public_v4'||c.v4?.revision!==revision||!entry||!g.links.includes(c.link))return null
+ if(c.profile!=='public_v4'||!compatible(c.v4)||!entry||!g.links.includes(c.link))return null
  const tools={}
  for(const [name,mode] of Object.entries(entry)){
    const limit=c.v4.tools[name]
@@ -61,51 +61,21 @@ async function readRecord(env,key){
  if(!item)return null
  return {etag:item.etag,data:await vault(env,key,await item.json(),true)}
 }
-async function writeRecord(env,key,data,prior){
- const onlyIf=prior?{etagMatches:prior.etag}:{etagDoesNotMatch:'*'}
- return env.BUCKET.put(key,JSON.stringify(await vault(env,key,data)),{onlyIf})
-}
-
-// Fixed-size striped minute counters. CAS is authoritative across isolates.
-// Stripe overflow avoids hot keys on R2. Never fall back to in-memory limits.
-async function spend(env,principal,write,token){
- const minute=Math.floor(now()/60)
- const stripes=write?6:15,limit=write?2:6
- const index=parseInt(token.slice(0,8),16)%stripes
- for(let n=0;n<stripes;n++){
-   const key='central-v4/quota/'+principal+'/'+(write?'w':'r')+((index+n)%stripes)
-   const old=await readRecord(env,key)
-   if(old&&old.data.minute>minute)continue
-   const tokens=old?.data.minute===minute?old.data.tokens:[]
-   if(tokens.includes(token))return
-   if(tokens.length>=limit)continue
-   try{
-     if(await writeRecord(env,key,{minute,tokens:[...tokens,token]},old))return
-   }catch(e){if(!/429|rate limit/i.test(String(e)))throw e}
-   // A concurrent retry of this exact intent may just have won the slot.
-   const current=await readRecord(env,key)
-   if(current?.data.minute===minute&&current.data.tokens.includes(token))return
- }
- fail(429,'rate_limited')
-}
-async function quota(env,sub,v4,write,token){
- const install=await hash(v4.installation_id+'/'+v4.rest_url)
- await Promise.all([spend(env,'a/'+sub,write,token),spend(env,'s/'+install,write,token)])
-}
-
 // One immutable, encrypted reservation per actor, installation and intent.
 // WordPress owns progress and the actual receipt. No text or tokens in R2.
 async function reserve(env,ctx,c,identity,args,original){
  const key=await intentKey(identity)
  const digest=await hash(canonical({identity,args,link:c.link,client:ctx.client}))
- let prior=await readRecord(env,key)
- if(!prior){
-   await quota(env,ctx.sub,c.v4,true,digest)
-   try{
-     if(await writeRecord(env,key,{digest,created:now(),tool:identity.tool,grant:ctx.grant,original},null))return digest
-   }catch(e){if(!/429|rate limit/i.test(String(e)))throw e}
-   prior=await readRecord(env,key)
+ // Atomic create is the fast path. A replay, CAS loss or ambiguous put
+ // must read and compare the durable record before reaching WordPress.
+ const record={digest,created:now(),tool:identity.tool,grant:ctx.grant,original}
+ const sealed=JSON.stringify(await vault(env,key,record))
+ try{
+   if(await env.BUCKET.put(key,sealed,{onlyIf:{etagDoesNotMatch:'*'}}))return digest
+ }catch{
+   // A storage error can occur after commit. Never repeat the put blindly.
  }
+ const prior=await readRecord(env,key)
  if(!prior)fail(503,'reservation_unavailable')
  if(prior.data.digest!==digest)fail(409,'request_id_reused')
  return digest
@@ -131,7 +101,6 @@ export async function v4Context(env,ctx,c,name,request_id,args){
    await originalScope(env,c,actor,grant,args?.payload?.original_id??args?.original_id,name==='operation_rollback'):undefined
  if(mode==='read'){
    if(request_id!=null)fail()
-   await quota(env,ctx.sub,v4,false,await hash(crypto.randomUUID()))
    return {actor,grant,proof:'',direct:false}
  }
  if(!writesEnabled(env,v4.installation_id))fail(403,'writes_disabled')
@@ -155,7 +124,13 @@ export async function checkGrant(req,env){
  if(!writesEnabled(env,q.installation_id)||q.direct&&!pilotWrites(env,q.installation_id))deny()
  if(!p||Object.keys(q).length!==Object.keys(p.identity).length+1||
    !Object.entries(p.identity).every(([k,v])=>Object.hasOwn(q,k)&&q[k]===v))deny()
- throttle('grant-check/'+p.sub,120)
+ // Isolate live callbacks from the outer MCP lane so a saturated site
+ // can still complete its in-flight WordPress checks.
+ const release=admit(p.sub,[p.identity.installation_id],'callback')
+ if(!release)return json({error:'gateway_busy',retry_after_ms:1000},503,{'Retry-After':'1'})
+ try{return await confirmGrant(env,p,q,deny)}finally{release()}
+}
+async function confirmGrant(env,p,q,deny){
  const record=await readRecord(env,await intentKey(p.identity))
  if(record?.data.digest!==p.digest)deny()
  // Read the grant last. Disconnect, token revocation, per-tool reduction,

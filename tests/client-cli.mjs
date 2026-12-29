@@ -14,6 +14,7 @@ import {createInterface} from 'node:readline'
 import worker from '../dist/central/index.js'
 import assert from 'node:assert/strict'
 import {fixture} from './client-fixture.mjs'
+import {inspectAccess} from '../codex/verify.mjs'
 import {origin,audience} from '../src/central-store.js'
 import {metadata,resource} from '../src/central-oauth.js'
 
@@ -41,7 +42,7 @@ function wordpressIssuer({mf,identity}){
   }
  }
 }
-export async function testClient(wp){
+export async function testClient(wp,returns=0){
 const f=wp?wordpressIssuer(wp):await fixture()
 let reads=0
 const originalFetch=globalThis.fetch
@@ -49,9 +50,9 @@ if(!wp)globalThis.fetch=async (url,options)=>{
  assert.equal(url,f.site.url)
  const {params}=JSON.parse(options.body)
  assert.equal(params.site_id,'example.org/shop')
- assert.equal(params.name,'connector_status')
+ assert.ok(['connector_status','site_info'].includes(params.name))
  reads++
- const info={...f.site.v4,central:true,read:true,review:true,site:params.site_id,profile:f.site.profile}
+ const info={...f.site.v4,central:true,read:true,review:true,site:params.site_id,profile:f.site.profile,fixvibe:pkg.version,url:'https://'+params.site_id}
  return Response.json({result:{content:[{type:'text',text:JSON.stringify(info)}]}})
 }
 let issued=false,done=false,oauthError=''
@@ -99,6 +100,7 @@ const home=mkdtempSync(join(tmpdir(),'fxv-cli-'))
 const isolated={cwd:home,windowsHide:true,env:{...process.env,CODEX_HOME:home,NO_PROXY:'127.0.0.1',no_proxy:'127.0.0.1'}}
 async function callWithCodex(){
  const app=spawn('codex',['app-server'],isolated)
+ const closed=new Promise(resolve=>app.once('close',resolve))
  app.stderr.resume()
  const lines=createInterface({input:app.stdout})[Symbol.asyncIterator]()
  let id=0
@@ -139,11 +141,20 @@ async function callWithCodex(){
    return
   }
   assert.deepEqual(verified.permissions,{site_info:'read'})
+  const identity=await inspectAccess(async(tool,args)=>{
+    if(tool==='connection_status')return verified
+    const r=await rpc('mcpServer/tool/call',{threadId:thread.id,server:'fixvibe',tool,arguments:args})
+    assert.ok(!r.isError,tool+' failed')
+    return JSON.parse(r.content[0].text)
+  })
+  assert.equal(identity.version,pkg.version)
+  assert.equal(identity.site,'example.org/shop')
   assert.ok(reads>0)
   console.log('PASS real Codex app-server to compiled FIXVIBE MCP, verified fixture site and effective permission')
  }finally{
   clearTimeout(deadline)
-  if(app.exitCode===null){app.kill();await once(app,'close')}
+  if(app.exitCode===null&&app.signalCode===null)app.kill()
+  await closed
  }
 }
 try{
@@ -174,6 +185,12 @@ try{
   assert.ok(issued&&code===0,'CLI failed code='+code+' consent='+done+' issued='+issued)
   console.log('PASS real CLI, synthetic loopback issuer, DCR, consent, PKCE and token exchange')
   await callWithCodex()
+  for(let n=1;n<=returns;n++){
+   const before=reads
+   await callWithCodex()
+   assert.ok(reads>=before+2,'Expected two live reads on every return')
+   console.log('PASS fresh Codex process return',n,'using the same isolated authorization')
+  }
  }finally{clearTimeout(timer)}
 }finally{
  server.closeAllConnections()
@@ -182,4 +199,12 @@ try{
  rmSync(home,{recursive:true,force:true,maxRetries:5})
 }
 }
-if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url)await testClient()
+if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
+ if(process.argv[2]==='--repeat'){
+  for(let n=1;n<=3;n++){
+   await testClient(undefined,n===1?10:0)
+   console.log('PASS new temporary CLI profile',n)
+  }
+  console.log('PASS 3 CLI OAuth setups and 10 returns, synthetic accounts and WordPress. No real UI click count.')
+ }else await testClient()
+}

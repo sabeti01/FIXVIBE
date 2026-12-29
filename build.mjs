@@ -18,6 +18,9 @@ for(const file of fs.readdirSync(source).sort()){
  }
  entries[source+'/'+file]=contents
 }
+// Include the same static, credential-free upload used by ChatGPT web.
+await import('./chatgpt/build.mjs')
+entries['fixvibe/fixvibe-chatgpt.zip']=fs.readFileSync(out+'/FIXVIBE-ChatGPT-'+version+'.zip')
 const zip=zipSync(entries,{level:8,mtime:new Date(2026,0,1)})
 if(!fs.readFileSync('fixvibe/fixvibe.php','utf8').includes('Version: '+version))throw Error('Version mismatch')
 fs.writeFileSync(out+'/FIXVIBE-'+version+'.zip',zip)

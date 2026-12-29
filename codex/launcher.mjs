@@ -1,4 +1,4 @@
-import {setup,cliPath,projectReference} from './setup.mjs'
+import {setup,cliPath,projectReference,loginMissing} from './setup.mjs'
 import {verify,verifyOnce} from './verify.mjs'
 import {createInterface} from 'node:readline/promises'
 import {readFileSync,statSync} from 'node:fs'
@@ -13,7 +13,7 @@ async function ask(question){
 async function run(){
  const mode=args[0]
  if(args.length>1||mode&&!['--check','--repair','--uninstall','--project','--version'].includes(mode))throw Error('Use --check, --repair, --project or --uninstall.')
- if(mode==='--version'){console.log('FIXVIBE 5.0.0-beta.1');return}
+ if(mode==='--version'){console.log('FIXVIBE 6.0.0-rc.3');return}
  if(mode==='--uninstall'){
   if(await ask('Remove FIXVIBE from this Codex user? Type REMOVE to log out and remove the server: ')!=='REMOVE')return
   console.log(await setup(['--remove-confirmed']))
@@ -23,7 +23,19 @@ async function run(){
  const config=await setup(['--check'])
  const installed=config.startsWith('Server configured.')
  if(!installed&&['--project','--check'].includes(mode))throw Error('Server not configured. Run Connect first.')
- if(!installed)await setup([])
+ let signedInNow=false
+ if(!installed){
+  await setup([])
+  if(!(await setup(['--check'])).startsWith('Server configured.'))throw Error('Could not confirm server registration. Check the Codex profile.')
+  if(loginMissing())throw Error('Registration saved, but login was not completed. Use --repair to sign in.')
+ }
+ else if(loginMissing()){
+  const message='FIXVIBE is configured but Codex is signed out. Open Connect to approve OAuth or run codex mcp login fixvibe --oauth-client-registration dcr.'
+  if(!interactive||mode==='--check'||mode==='--project')throw Error(message)
+  if(await ask('Codex is signed out of FIXVIBE. Open the browser to sign in? [y/N] ')!=='y')throw Error(message)
+  await setup(['--reauthorize'])
+  signedInNow=true
+ }
  const project='.fixvibe.project.json'
  const file=mode==='--project'&&statSync(project,{throwIfNoEntry:false})
  if(file&&(!file.isFile()||file.size>2048))throw Error('Check project file.')
@@ -37,7 +49,7 @@ async function run(){
  let r
  try{r=await live(preferred)}
  catch(error){
-  if(error.retry||mode==='--check'||mode==='--project'||!installed||!interactive)throw error
+  if(!error.renew||mode!=='--repair'||!installed||!interactive||signedInNow)throw error
   if(await ask('Cannot verify. Open OAuth to repair access? [y/N] ')!=='y')throw error
   await setup(['--reauthorize'])
   r=await live(preferred)
@@ -58,4 +70,7 @@ try{await run()}catch(error){
  console.error(/^(?:SyntaxError|TypeError|RangeError)$/.test(error.name)||error.code?'Check the Codex installation, project file and network.':error.message)
  process.exitCode=1
 }
-if(interactive&&!args.length)await ask('Press Enter to close. ')
+if(interactive&&!args.length){
+ if(process.exitCode)await ask('Press Enter to close. ')
+ else await new Promise(resolve=>setTimeout(resolve,4000))
+}

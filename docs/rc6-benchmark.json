@@ -1,0 +1,201 @@
+{
+  "method": "Local Miniflare and R2, simulated WordPress. ABBA. No external traffic or human time. Same synthetic site per pair.",
+  "private": [
+    {
+      "version": "5.0.0-beta.1",
+      "sha256": "efaa423208b685c3c386ea105f2b4e455037dfa64397f90245cd72be509ee767",
+      "metrics": {
+        "status": {
+          "samples": 102,
+          "p50_ms": 4.769,
+          "p95_ms": 6.974
+        },
+        "source": {
+          "samples": 102,
+          "p50_ms": 7.228,
+          "p95_ms": 9.003
+        },
+        "css_request": {
+          "samples": 102,
+          "p50_ms": 27.322,
+          "p95_ms": 32.772
+        },
+        "elementor": {
+          "samples": 102,
+          "p50_ms": 25.639,
+          "p95_ms": 31.368
+        },
+        "draft": {
+          "samples": 102,
+          "p50_ms": 21.813,
+          "p95_ms": 26.944
+        },
+        "media": {
+          "samples": 102,
+          "p50_ms": 5.254,
+          "p95_ms": 6.829
+        },
+        "diagnostics": {
+          "samples": 102,
+          "p50_ms": 5.088,
+          "p95_ms": 6.999
+        },
+        "fleet": {
+          "samples": 102,
+          "p50_ms": 6.065,
+          "p95_ms": 7.566
+        },
+        "selective_merge": {
+          "samples": 102,
+          "p50_ms": 19.888,
+          "p95_ms": 25.102
+        },
+        "undo_only": {
+          "samples": 102,
+          "p50_ms": 19.569,
+          "p95_ms": 22.933
+        },
+        "restore_file": {
+          "samples": 102,
+          "p50_ms": 19.327,
+          "p95_ms": 23.168
+        },
+        "read_page": {
+          "samples": 102,
+          "p50_ms": 5.073,
+          "p95_ms": 6.603
+        }
+      }
+    },
+    {
+      "version": "6.0.0-rc.1",
+      "sha256": "972ca312ae773fa7b9bfbd5da9e6b30b94d5d258b275b8095de0eeb1440f583a",
+      "metrics": {
+        "status": {
+          "samples": 102,
+          "p50_ms": 4.578,
+          "p95_ms": 6.272
+        },
+        "source": {
+          "samples": 102,
+          "p50_ms": 5.998,
+          "p95_ms": 7.925
+        },
+        "css_request": {
+          "samples": 102,
+          "p50_ms": 26.144,
+          "p95_ms": 31.282
+        },
+        "elementor": {
+          "samples": 102,
+          "p50_ms": 24.852,
+          "p95_ms": 29.599
+        },
+        "draft": {
+          "samples": 102,
+          "p50_ms": 18.748,
+          "p95_ms": 23.559
+        },
+        "media": {
+          "samples": 102,
+          "p50_ms": 5.327,
+          "p95_ms": 7.075
+        },
+        "diagnostics": {
+          "samples": 102,
+          "p50_ms": 4.999,
+          "p95_ms": 6.617
+        },
+        "fleet": {
+          "samples": 102,
+          "p50_ms": 6.144,
+          "p95_ms": 8.57
+        },
+        "selective_merge": {
+          "samples": 102,
+          "p50_ms": 19.227,
+          "p95_ms": 23.178
+        },
+        "undo_only": {
+          "samples": 102,
+          "p50_ms": 19.419,
+          "p95_ms": 23.381
+        },
+        "restore_file": {
+          "samples": 102,
+          "p50_ms": 18.407,
+          "p95_ms": 23.314
+        },
+        "read_page": {
+          "samples": 102,
+          "p50_ms": 4.957,
+          "p95_ms": 6.311
+        }
+      }
+    }
+  ],
+  "public": [
+    {
+      "version": "5.0.0-beta.1",
+      "sha256": "b781035743d0dba8786cb54c472ae3392d7d3cb6a22a783f21c4d1b91f35a0bc",
+      "metrics": {
+        "list": {
+          "samples": 108,
+          "p50_ms": 7.327,
+          "p95_ms": 10.066
+        },
+        "site_info": {
+          "samples": 108,
+          "p50_ms": 21.296,
+          "p95_ms": 24.381
+        },
+        "read_content": {
+          "samples": 108,
+          "p50_ms": 21.945,
+          "p95_ms": 26.418
+        },
+        "proposal": {
+          "samples": 108,
+          "p50_ms": 29.537,
+          "p95_ms": 35.318
+        },
+        "connection_status": {
+          "samples": 108,
+          "p50_ms": 6.543,
+          "p95_ms": 8.023
+        }
+      }
+    },
+    {
+      "version": "6.0.0-rc.1",
+      "sha256": "a8a4537f81627b1d0436dbc6245b842aa10ebc2dd34511856e00557616946525",
+      "metrics": {
+        "list": {
+          "samples": 108,
+          "p50_ms": 7.479,
+          "p95_ms": 9.362
+        },
+        "site_info": {
+          "samples": 108,
+          "p50_ms": 6.743,
+          "p95_ms": 8.184
+        },
+        "read_content": {
+          "samples": 108,
+          "p50_ms": 6.382,
+          "p95_ms": 8.327
+        },
+        "proposal": {
+          "samples": 108,
+          "p50_ms": 14.05,
+          "p95_ms": 17.582
+        },
+        "connection_status": {
+          "samples": 108,
+          "p50_ms": 6.576,
+          "p95_ms": 8.77
+        }
+      }
+    }
+  ]
+}

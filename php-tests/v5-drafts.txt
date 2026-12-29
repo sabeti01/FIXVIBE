@@ -1,0 +1,96 @@
+function expect5($value,$msg){if(!$value)throw new \RuntimeException('Failed '.$msg);echo "PASS $msg\n";}
+function refuse5($call,$msg){try{$call();}catch(\Throwable $e){expect5(true,$msg);return;}expect5(false,$msg);}
+function send5($fields=[],$ctx=[]){
+    global $kid,$key,$actor;
+    return v4_submit('draft_create',$fields+['type'=>'post','title'=>'Fixture'], $kid,$key,wp_generate_uuid4(),$ctx+$actor);
+}
+function grant5(){
+    $_COOKIE[LOGGED_IN_COOKIE]=wp_generate_auth_cookie(1,time()+600,'logged_in');
+    $r=send5();
+    expect5($r['status']==='awaiting_approval','no implicit permission');
+    $op=$r['operation_id'];
+    $n=v4_review_nonce($op,'drafts');
+    refuse5(fn()=>v4_decide($op,'drafts',$n,['draft_create','settings_patch']),'no side effects in persistent scope');
+    refuse5(fn()=>v4_decide($op,'drafts',v4_review_nonce($op,'session'),['draft_create']),'distinct consent required');
+    $result=v4_decide($op,'drafts',$n,['draft_create','draft_revise']);
+    expect5(!empty($result['session_started']),'owner opt-in');
+    \WP_Session_Tokens::get_instance(1)->destroy(wp_get_session_token());
+    unset($_COOKIE[LOGGED_IN_COOKIE]);
+    return $result;
+}
+global $kid,$key,$actor,$online;
+v4_ledger_install();
+$kid='abcdef0123456789';
+v4_set_policy(['draft_create'=>'review','draft_revise'=>'review','post_editor_state'=>'read','operation_rollback'=>'review','operation_status'=>'read','settings_patch'=>'review']);
+$key=['name'=>'Staging','user'=>1,'until'=>time()+50*DAY_IN_SECONDS,'mode'=>'review','central'=>true,
+    'product'=>true,'hash'=>hash('sha256','example'),'profile'=>'public_v4','v4'=>v4_current_policy(1)];
+update_option('fxv_keys',[$kid=>$key],false);
+$actor=['actor'=>hash('sha256','person'),'grant'=>wp_generate_uuid4(),'proof'=>'fixture','direct'=>false];
+$online=true;
+add_filter('pre_http_request',function($prev,$args,$url){
+    global $online;
+    if(!$online||$url!==CENTRAL_GATEWAY.'/api/grant/check')return new \WP_Error('offline');
+    $body=json_decode($args['body'],true);
+    if(($body['proof']??'')!=='fixture')return new \WP_Error('invalid');
+    unset($body['proof']);
+    return ['response'=>['code'=>200],'body'=>wp_json_encode(['valid'=>true]+$body),'headers'=>[]];
+},9,3);
+$first=grant5();
+$time5=time();
+$scope5=v4_ledger_scope($kid,$key,$actor);
+$g=raw_option(v5_draft_option(1))[$scope5];
+expect5(!isset($g['login'])&&!isset($g['until'])&&!isset($g['remaining']),'preference stores no cookie, counter or deadline');
+$id=$first['verification']['id'];
+$snap=v4_editor_read($id,$scope5);
+$rev=['id'=>$id,'sha256'=>$snap['sha256'],'input'=>['title'=>'Changed']];
+$edit=v4_submit('draft_revise',$rev,$kid,$key,wp_generate_uuid4(),$actor);
+expect5($edit['status']==='verified'&&get_the_title($id)==='Changed'&&get_post_status($id)==='draft','scoped revision after logout');
+refuse5(fn()=>v4_submit('draft_revise',$rev,$kid,$key,wp_generate_uuid4(),$actor),'stale draft');
+expect5(send5([],['grant'=>wp_generate_uuid4()])['status']==='awaiting_approval','grant isolated');
+expect5(send5([],['actor'=>hash('sha256','another')])['status']==='awaiting_approval','actor isolated');
+expect5(send5(['type'=>'page'])['status']==='awaiting_approval','page still requires review');
+expect5(send5(['content'=>'https://example.org'])['status']==='awaiting_approval','links excluded');
+refuse5(fn()=>send5(['content'=>'<script>test</script>']),'active markup rejected');
+$online=false;
+expect5(send5()['status']==='denied','live authorization mandatory');
+$online=true;
+for($i=1;$i<=FXV_COUNT;$i++){
+    $r=send5(['title'=>'Example '.$i]);
+    if($r['status']!=='verified'||get_post_status($r['verification']['id'])!=='draft'||get_the_title($r['verification']['id'])!=='Example '.$i)
+        throw new \RuntimeException('write '.$i.' '.$r['status']);
+    if(in_array($i,[1,20,21,100,1000],true))expect5(true,'readback '.$i);
+    if(!($i%50))wp_cache_flush();
+}
+if(FXV_SECONDS)update_option('fixture5_resume',[$kid,$key,$actor,$scope5,$g,$time5],false);
+// ELAPSED_CHECKPOINT
+if(FXV_SECONDS){
+    expect5(time()-$time5>=FXV_SECONDS&&send5()['status']==='verified','elapsed '.(time()-$time5).' seconds');
+}
+foreach([900,960,86400,2592000] as $age){
+    $aged=[$scope5=>array_replace($g,['created'=>time()-$age])];
+    update_option(v5_draft_option(1),$aged,false);
+    expect5(send5()['status']==='verified','saved preference age '.$age.' with valid grant');
+}
+$expired=array_replace($key,['until'=>time()-1]);
+update_option('fxv_keys',[$kid=>$expired],false);
+refuse5(fn()=>send5(),'expired key denied');
+update_option('fxv_keys',[$kid=>$key],false);
+refuse5(fn()=>v5_draft_stop('old'),'stale revoke');
+v5_draft_stop($g['id']);
+expect5(send5()['status']==='awaiting_approval','revocation');
+grant5();
+v5_set_pause(true);
+refuse5(fn()=>send5(),'emergency pause');
+v5_set_pause(false);
+expect5(send5()['status']==='awaiting_approval','resume never regrants');
+grant5();
+$user=get_userdata(1);
+$user->set_role('subscriber');
+expect5(!raw_option(v5_draft_option(1)),'role downgrade clears preference');
+$user->set_role('administrator');
+wp_set_current_user(0);wp_set_current_user(1);
+grant5();
+v4_set_policy(['operation_status'=>'read']);
+expect5(!raw_option(v5_draft_option(1)),'policy change clears preference');
+refuse5(fn()=>send5(),'old policy rejected');
+echo "PASS ledger complete\n";

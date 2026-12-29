@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import pkg from '../package.json' with {type:'json'}
 import {PHP} from '@php-wasm/universal';
 import {loadNodeRuntime} from '@php-wasm/node';
-const php=new PHP(await loadNodeRuntime('8.3',{emscriptenOptions:{processId:17}}));
+const php=new PHP(await loadNodeRuntime(process.env.FXV_EDITOR_PHP||'8.3',{emscriptenOptions:{processId:17}}));
 function copy(src,dst){php.mkdir(dst);for(const d of fs.readdirSync(src,{withFileTypes:true})){let f=src+'/'+d.name,t=dst+'/'+d.name;if(['akismet','code-snippets','wp-config.php'].includes(d.name))continue;if(d.isDirectory())copy(f,t);else php.writeFile(t,fs.readFileSync(f))}}
 copy(process.env.WP_FIXTURE,'/wp');
 php.mkdir('/wp/wp-content/plugins/fixvibe');for(const [file,bytes] of Object.entries(unzipSync(fs.readFileSync('dist/FIXVIBE-'+pkg.version+'.zip'))))php.writeFile('/wp/wp-content/plugins/'+file,bytes);
@@ -11,6 +11,8 @@ php.writeFile('/wp/wp-config.php',`<?php
 define('DB_NAME','test');define('DB_HOST','localhost');define('DB_USER','test');define('DB_PASSWORD','');
 define('DISABLE_WP_CRON',true);define('WP_HTTP_BLOCK_EXTERNAL',true);define('WP_DEBUG',false);define('FIXVIBE_GATEWAY','https://gateway.test');
 define('WP_HOME','https://fixture.test');define('WP_SITEURL',WP_HOME);$table_prefix='wp_';require __DIR__.'/wp-settings.php';`);
+php.mkdir('/wp/wp-content/mu-plugins')
+php.writeFile('/wp/wp-content/mu-plugins/health.php',fs.readFileSync('tests/v6-probe-fixture.php'))
 const result=await php.run({code:`<?php
 $_SERVER['HTTPS']='on';$_SERVER['HTTP_HOST']='fixture.test';$_SERVER['REQUEST_URI']='/';$_SERVER['SERVER_PROTOCOL']='HTTP/1.1';$_SERVER['REQUEST_METHOD']='GET';
 define('WP_INSTALLING',true);define('WP_ADMIN',true);require '/wp/wp-load.php';require_once ABSPATH.'wp-admin/includes/admin.php';require_once ABSPATH.'wp-admin/includes/upgrade.php';
@@ -23,8 +25,9 @@ assert.ok(result.text.includes('PASS deactivated'))
 const ticket=php.readFileAsText('/pair.test')
 const origin='https://cloud.test'
 import {unzipSync} from 'fflate'
-let lose=false,preflightLoss=0,intents=0
-const mf=await workerFixture({modules:true,script:fs.readFileSync('dist/server/index.js','utf8'),compatibilityDate:'2026-06-01',bindings:{FXV_PROFILE:'full',FXV_SECRET:randomBytes(32).toString('base64')},r2Buckets:['BUCKET'],outboundService:async r=>{
+let lose=false,preflightLoss=0,intents=0,wpRequests=0
+const mf=await workerFixture({modules:true,script:fs.readFileSync('dist/server/index.js','utf8'),compatibilityDate:'2026-06-01',bindings:{FXV_SECRET:randomBytes(32).toString('base64')},r2Buckets:['BUCKET'],outboundService:async r=>{
+ wpRequests++
  const url=new URL(r.url)
  const res=await php.run({scriptPath:'/wp/index.php',relativeUri:url.pathname+url.search,protocol:'https',method:'POST',headers:{host:'fixture.test',...Object.fromEntries(r.headers)},body:new Uint8Array(await r.arrayBuffer())})
 
@@ -59,13 +62,16 @@ const admin=async code=>{
  if(r.errors)throw Error(r.errors.slice(0,200))
 }
 const scope=async op=>admin("$keys=array_filter(get_option('fxv_keys'),fn($k)=>!empty($k['product']));$id=array_key_last($keys);$_POST=['fxv_nonce'=>wp_create_nonce('fxv_"+op+"'.$id),'fxv_op'=>'"+op+"','fxv_id'=>$id];$_REQUEST=$_POST;ob_start();Fixvibe\\panel();ob_end_clean();")
-const data=async(name,args)=>{const r=await rpc(name,args);assert.ok(!r.isError,r.content[0].text.slice(0,140));let v=JSON.parse(r.content[0].text);if(!v.handle)return v;let raw=v.excerpt;while(v.next!==null){v=JSON.parse((await rpc('result_page',{handle:v.handle,offset:v.next})).content[0].text);raw+=v.excerpt}return JSON.parse(raw)}
+const data=async(name,args)=>{if(process.env.FXV_TRACE)console.log(name,args?.path||'');const r=await rpc(name,args);assert.ok(!r.isError,r.content[0].text.slice(0,140));let v=JSON.parse(r.content[0].text);if(!v.handle)return v;let raw=v.excerpt;while(v.next!==null){const offset=v.next;assert.ok(Number.isInteger(offset));const page=await rpc('result_page',{handle:v.handle,offset});assert.ok(!page.isError,page.content[0].text.slice(0,120));v=JSON.parse(page.content[0].text);assert.ok(v.next===null||v.next>offset);raw+=v.excerpt}return JSON.parse(raw)}
 const decide=async ticket=>{
  assert.match(ticket,/^[a-f0-9]{24}$/)
  await admin("Fixvibe\\decide('"+ticket+"','approve');")
  return data('check_approval_status',{ticket})
 }
 const tools=(await call('/mcp',{id:4,method:'tools/list'})).result.tools
+for(const name of 'php_draft_request php_draft_slice php_draft_patch theme_status clone_theme draft_list draft_read draft_write draft_edit draft_delete draft_batch publish_theme restore_theme'.split(' '))assert.ok(tools.some(t=>t.name===name),name)
+assert.equal((await data('connection_status',{site:undefined})).tools,tools.length)
+console.log('PASS default tools/list',tools.length)
 assert.equal(new Set(tools.map(t=>t.name)).size,tools.length)
 for(const tool of tools)if(!tool.annotations.readOnlyHint&&!tool.name.startsWith('fleet_'))assert.ok(tool.inputSchema.required.includes('site'))
 assert.equal((await data('site_info')).access,'content')
@@ -87,7 +93,9 @@ assert.equal(doc.elements[0].settings.title,'Sample')
 const job=await data('elementor_edit',{id,element:'a1b2c3d',sha256:doc.sha256,input:{title:'Updated'}})
 const response=await decide(job.pending_approval)
 assert.equal(response.status,'applied',response.error)
+const beforeReadback=wpRequests
 assert.equal((await data('approval_readback',{ticket:job.pending_approval,id,query:'a1b2c3d'})).observed.elements[0].settings.title,'Updated')
+assert.equal(wpRequests-beforeReadback,1,'Elementor readback in one request')
 assert.equal((await data('elementor_read',{id})).elements[0].settings.title,'Updated')
 console.log('PASS Elementor heading read, approval and persistence')
 const afterEdit=await data('elementor_read',{id})
@@ -101,7 +109,10 @@ assert.equal((await decide(layout.pending_approval)).status,'applied')
 assert.equal((await data('elementor_read',{id})).elements[0].settings.title,'Layout changed')
 console.log('PASS Elementor restore and layout')
 
+}else if(process.argv.includes('--php-only')){
+await (await import('./php-drafts.mjs')).testPhpDrafts({php,admin,data,rpc})
 }else{
+await (await import('./php-drafts.mjs')).testPhpDrafts({php,admin,data,rpc})
 const path='site/article-detail.css'
 const css=process.env.ARTICLE_FIXTURE?fs.readFileSync(process.env.ARTICLE_FIXTURE,'utf8'):'.article-rating h2 { font-size: 1.25rem; }\n'+'.foo { color: red }\n'.repeat(60)
 await admin("wp_mkdir_p(get_stylesheet_directory().'/site');file_put_contents(get_stylesheet_directory().'/site/article-detail.css',base64_decode('"+Buffer.from(css).toString('base64')+"'));")
@@ -110,7 +121,9 @@ const after=before+'\n.article-content .article-rating #article-rating-title {\n
 const read=()=>data('read_file',{path})
 const initial=await read()
 assert.equal(initial.content,css)
+const beforeLocate=wpRequests
 assert.equal((await data('locate_source',{query:before})).sha256,initial.sha256)
+assert.equal(wpRequests-beforeLocate,1,'locate and slice in one request')
 const priorDraft=await data('create_draft_theme',{css:'.old-draft { margin: 3px; }'})
 assert.equal((await decide(priorDraft.pending_approval)).status,'applied')
 const preview=await data('get_preview_url')
@@ -135,7 +148,9 @@ const liveChange=async suffix=>admin("file_put_contents(get_stylesheet_directory
 await liveChange('/* parallel */')
 const applied=await decide(replay.pending_approval)
 assert.equal(applied.status,'applied',applied.error)
+const beforeReadback=wpRequests
 const combined=await data('approval_readback',{ticket:replay.pending_approval,path,query:'#article-rating-title'})
+assert.equal(wpRequests-beforeReadback,1,'receipt and current CSS in one request')
 assert.equal(combined.change_id,applied.data.change_id)
 assert.match(combined.observed.content,/text-align: center/)
 assert.equal(applied.data.merged,true)

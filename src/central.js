@@ -13,8 +13,7 @@ import regular from '../fixvibe/regular.woff2'
 import bold from '../fixvibe/bold.woff2'
 
 const github='https://github.com/sabeti01/FIXVIBE'
-const preview=version.includes('-')
-const guide=github+(preview?'/blob/feature/public-v4/docs/V4.fa.md':'/blob/main/docs/README.fa.md')
+const guide=github+'/blob/v'+version+'/docs/v5-sessions.md'
 const consentInfo='<p>فقط از سایت‌هایی استفاده کنید که مجوز مدیریت آن‌ها را دارید. هیچ اطلاعات درمانی قابل شناسایی، دادهٔ پرداخت یا اطلاعات محرمانه وارد نکنید.</p>'
 const pages={
  '/privacy':['حریم خصوصی','<p>با تأیید شما، FIXVIBE برای ثبت اتصال، از شناسهٔ مختص این سرویس در ChatGPT استفاده می‌کند. نشانی ایمیل فقط برای نمایش حساب در همین صفحه استفاده می‌شود. درگاه به گذرواژهٔ شما دسترسی ندارد.</p><p>برای عبور از صفحهٔ ورود، مجوز یک‌بارمصرف وردپرس موقتاً در همین زبانه نگهداری می‌شود و حداکثر ده دقیقه اعتبار دارد. شناسهٔ حساب به شکل درهم‌سازی‌شده، نشانی سایت، کلید محدود وردپرس و مجوزهای اتصال در فضای خصوصی سرویس به‌صورت رمزگذاری‌شده نگهداری می‌شوند. اعتبار کلید وردپرس ۹۰ روز و مجوز دستیار حداکثر ۳۰ روز است. پایان اعتبار به‌تنهایی به معنای حذف فوری رکورد ذخیره‌شده نیست.</p><p>درگاه روی زیرساخت ChatGPT Sites کار می‌کند. درخواست‌های مجاز بین دستیار، درگاه و وردپرس شما منتقل می‌شوند. در نسخهٔ ۴، درگاه اثرانگشت درخواست و زمان ثبت را برای جلوگیری از تکرار، در فضای رمزگذاری‌شده نگه می‌دارد. متن مقاله و تغییر پیشنهادی در پایگاه دادهٔ درگاه ذخیره نمی‌شود. سرویس میزبان، ChatGPT و وردپرس سیاست‌های خود را برای نگهداری داده و گزارش‌ها دارند.</p><p>برای حذف داده‌های اتصال درگاه، در صفحهٔ اصلی وارد شوید، دسترسی دستیارها را لغو کنید و سایت را قطع کنید. لغو کلید را در وردپرس نیز بررسی کنید. تغییرات پیشین و سابقهٔ گفتگو به‌صورت جداگانه مدیریت می‌شوند.</p>'+consentInfo],
@@ -49,8 +48,8 @@ function dashboard(owner,env){
  // Advertise a client only after the publisher has verified the matching assets.
  const downloads=env.FXV_CLIENT_RELEASE===version?'https://github.com/sabeti01/FIXVIBE/releases/download/v'+version+'/':''
  const chromeStore=/^[a-p]{32}$/.test(env.FXV_CHROME_STORE_ID||'')?'<a class="action" rel="noopener noreferrer" href="https://chromewebstore.google.com/detail/'+env.FXV_CHROME_STORE_ID+'" data-en="Install Chrome helper">نصب افزونهٔ کروم</a>':''
- const platforms=['windows-x64','darwin-arm64','darwin-x64','linux-x64','linux-arm64']
- const launchers=downloads?platforms.map((target,i)=>'<a class="minor" rel="noreferrer" href="'+downloads+'FIXVIBE-Codex-'+target+'-'+version+'.zip">'+['Windows x64','macOS Apple Silicon','macOS Intel','Linux x64','Linux ARM64'][i]+'</a>').join(' '):''
+ const launchers=downloads?'<a class="action" rel="noreferrer" href="'+downloads+'FIXVIBE-Codex-windows-x64-'+version+'.zip" data-en="Download Codex launcher for Windows x64">دانلود لانچر کدکس برای ویندوز ۶۴ بیتی</a>':''
+ const chromeHelper=chromeStore||(downloads?'<a class="minor" rel="noreferrer" href="'+downloads+'FIXVIBE-Chrome-Launcher-'+version+'.zip" data-en="Download Chrome helper ZIP for manual installation">دانلود افزونهٔ کروم برای نصب دستی (ZIP)</a>':'')
  const cli=env.FXV_CODEX_LOOPBACK==='1'?`
  ${launchers}
  <p data-en="In a supported Codex CLI, run this once and approve access in your browser.">این دستور را یک بار در نسخهٔ سازگار Codex CLI اجرا و دسترسی را در مرورگر تأیید کنید.</p>
@@ -82,7 +81,8 @@ function dashboard(owner,env){
  <section id="next" hidden><h2 data-en="Authorize your assistant">مجوز دستیار</h2>
  <p data-en="For a new site, authorize it in your assistant using this account. If already authorized, verify it in a chat.">برای سایت جدید، در دستیار با همین حساب مجوز دهید. اگر قبلاً مجوز داده‌اید، اتصال را در گفتگو بررسی کنید.</p>
  <div class="clients"><button id="web" aria-controls="chatgpt">ChatGPT Web</button><button id="cli" aria-controls="codex">Codex</button></div>
- <div id="chatgpt">${chromeStore}${web}</div><div id="codex" hidden>${cli}</div>
+ <div id="chatgpt">${chromeHelper}${web}</div><div id="codex" hidden>${cli}</div>
+ <p><a href="${guide}" rel="noreferrer" data-en="FIXVIBE 5 session guide">راهنمای نشست نسخهٔ ۵</a> · <span data-en="An administrator can approve selected reversible tools for 15 minutes and up to 20 additional changes. All chats sharing that authorization are covered.">تأیید مدیر برای حداکثر ۱۵ دقیقه و ۲۰ تغییر قابل بازگردانی بعدی با ابزارهای انتخابی، برای همهٔ گفتگوهای همان مجوز معتبر است.</span></p>
  <p class="fine" data-en="In a new chat, ask FIXVIBE to check the live connection with connection_status and confirm the exact website and permissions.">در گفتگوی جدید از FIXVIBE بخواهید با connection_status اتصال زنده، نشانی دقیق و مجوزها را بررسی کند.</p></section>
  <button hidden class="minor" id="revoke" data-en="Revoke all assistant grants">لغو مجوز دستیارها</button>`
 }

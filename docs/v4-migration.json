@@ -1,6 +1,6 @@
 {
-  "version": "5.0.0-beta.1",
-  "revision": "7ca86c3cc731c96efc4498f9413eab4f5bb75976d2ab566b9369df8031d466b7",
+  "version": "6.0.0-rc.3",
+  "revision": "08d1a17a19ddc94230ce373180f3e748455c0c5dce9944720dafcfdcfd07d6d7",
   "baseline": {
     "repo": "sabeti01/FIXVIBE",
     "commit": "eb84d55a7cce2b417fe13a22362d40df93efc16f",
@@ -1003,6 +1003,27 @@
       "status": "requires_service",
       "replacement": "theme_delete",
       "reason": "independent_provider_required"
+    },
+    {
+      "name": "php_draft_request",
+      "route": "new",
+      "status": "supported",
+      "replacement": "php_draft_request",
+      "reason": null
+    },
+    {
+      "name": "php_draft_slice",
+      "route": "new",
+      "status": "supported",
+      "replacement": "php_draft_slice",
+      "reason": null
+    },
+    {
+      "name": "php_draft_patch",
+      "route": "new",
+      "status": "supported",
+      "replacement": "php_draft_patch",
+      "reason": null
     }
   ]
 }

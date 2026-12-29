@@ -46,6 +46,40 @@ function onboarding_consent_action($tools){
     // Reject a stale form if the installation, gateway or offered tools changed.
     return 'fxv_consent:'.hash('sha256',wp_json_encode([gateway(),v4_location(),V4_REVISION,$tools]));
 }
+// A narrow launch preset is offered only on a fresh install. No new role,
+// direct live writes, raw source access or replacement of a saved policy.
+function v6_common_launch($available){
+    $names=['site_info','read_content','capabilities','operation_status','theme_status','draft_create','draft_revise','post_editor_state'];
+    $selected=array_intersect_key($available,array_flip($names));
+    return isset($selected['site_info'],$selected['operation_status'],$selected['draft_create'])?$selected:[];
+}
+function v6_launch_policy(){
+    $available=onboarding_preset();
+    $common=v6_common_launch($available);
+    if(!$common||array_diff(V6_PHP_TOOLS,array_keys($available)))return $common;
+    return $common+array_intersect_key($available,array_flip(V6_PHP_TOOLS));
+}
+function v6_launch_form($origin,$tools){
+    ?>
+    <form method="post" id="fxv-launch" action="<?=esc_url(admin_url('admin-post.php'))?>">
+    <?php wp_nonce_field('fxv_start:'.$origin,'fxv_start_nonce',false);
+    wp_nonce_field('v6:'.onboarding_consent_action($tools),'fxv_launch_nonce',false);?>
+    <input type="hidden" name="action" value="fxv_start">
+    <input type="hidden" name="fxv_profile" value="v6_launch">
+    <p><?=onboarding_text('Start with site and theme information, public content and reviewed post drafts. Your account may require sign-in or setup.',
+        'شروع با اطلاعات سایت و قالب، محتوای عمومی و پیش‌نویس نوشته با بازبینی. ممکن است ورود یا راه‌اندازی حساب لازم باشد.')?></p>
+    <?php if(isset($tools['php_draft_request'])):?>
+    <p><?=onboarding_text('Gateway 5 supports the standard tools only. Gateway 6 also lets you request approval for selected PHP files. Each publication requires review.',
+        'درگاه ۵ فقط ابزارهای استاندارد را دارد. با درگاه ۶ می‌توانید برای فایل‌های مشخص PHP هم درخواست مجوز بدهید. هر انتشار به تأیید نیاز دارد.')?></p>
+    <?php endif;?>
+    <div class="fxv-actions">
+    <button type="submit" name="fxv_client" value="chatgpt"><?=onboarding_text('Connect to ChatGPT','اتصال به ChatGPT')?></button>
+    <button type="submit" name="fxv_client" value="codex"><?=onboarding_text('Connect to Codex','اتصال به Codex')?></button>
+    </div>
+    <span role="status" id="fxv-launch-state"></span>
+    </form>
+    <?php
+}
 function onboarding_keys($keys){
     $uid=get_current_user_id();
     $origin=gateway();
@@ -78,11 +112,32 @@ function onboarding_mode($entry){
 function onboarding_label($key){
     if(empty($key['central']))return management($key)?onboarding_text('Private management with review','مدیریت خصوصی با تأیید')
         :onboarding_text('Private content','محتوای خصوصی');
-    if(isset($key['v4']))return onboarding_text('Version 4 · selected tools','نسخهٔ ۴ · ابزارهای انتخابی').' ('.count($key['v4']['tools']).')';
+    if(isset($key['v4']))return onboarding_text('Selected tools','ابزارهای انتخابی').' ('.count($key['v4']['tools']).')';
     return onboarding_profiles()[$key['profile']??'content']??'—';
 }
 function onboarding_hints($client){
     return 'client='.($client==='codex'?'codex':'chatgpt').'&lang='.(onboarding_fa()?'fa':'en');
+}
+function v6_chatgpt_setup(){
+    $bundle='fixvibe-chatgpt.zip';
+    $endpoint=CENTRAL_GATEWAY.'/api/mcp';
+    ?>
+    <details id="fxv-web-setup">
+    <summary><?=onboarding_text('First time using FIXVIBE in ChatGPT?','اولین بار است که فیکس‌وایب را به ChatGPT وصل می‌کنید؟')?></summary>
+    <p><?=onboarding_text('If FIXVIBE is installed, use the same account and confirm the site. Otherwise check the options in Plugins.','اگر فیکس‌وایب را قبلاً نصب کرده‌اید، با همان حساب وارد شوید و سایت را تأیید کنید. در غیر این صورت گزینه‌های بخش Plugins را بررسی کنید.')?></p>
+    <div class="fxv-actions">
+    <?php if(is_file(__DIR__.'/'.$bundle)):?>
+    <a class="fxv-resume-setup" id="fxv-plugin-download" href="<?=esc_url(plugins_url($bundle,__FILE__))?>" download="FIXVIBE-ChatGPT.zip"><?=onboarding_text('Download ChatGPT ZIP','دریافت فایل ChatGPT')?></a>
+    <?php endif;?>
+    <a class="fxv-resume-setup" href="https://chatgpt.com/plugins" target="_blank" rel="noreferrer noopener"><?=onboarding_text('Open Plugins','باز کردن Plugins')?></a>
+    </div>
+    <p><?=onboarding_text('Use Upload plugin if offered, or add a custom MCP server using OAuth and this address. Complete sign-in and select the site.','اگر Upload plugin دارید، فایل ChatGPT را بارگذاری کنید. اگر افزودن سرور MCP دارید، نشانی زیر و OAuth را انتخاب کنید. ورود و انتخاب سایت را کامل کنید.')?></p>
+    <input id="fxv-endpoint" dir="ltr" type="text" readonly aria-label="MCP URL" value="<?=esc_attr($endpoint)?>">
+    <button class="button" type="button" id="fxv-copy-endpoint"><?=onboarding_text('Copy server address','کپی نشانی سرور')?></button>
+    <span role="status" id="fxv-copy-result"></span>
+    <p><?=onboarding_text('If neither option is available, ask your workspace admin or use Codex with a supported account. Opening ChatGPT alone does not verify access.','اگر هیچ‌کدام را ندارید، دسترسی را از مدیر فضای کاری بخواهید یا با حساب پشتیبانی‌شده از Codex استفاده کنید. باز شدن ChatGPT به‌تنهایی نشانهٔ اتصال نیست.')?></p>
+    </details>
+    <?php
 }
 function onboarding_panel($keys){
     $fa=onboarding_fa();
@@ -116,6 +171,10 @@ function onboarding_panel($keys){
     <?php foreach($central?['chatgpt'=>'ChatGPT','codex'=>'Codex']:['private'=>'FIXVIBE'] as $client=>$title):?>
     <a class="fxv-resume" rel="noreferrer noopener" href="<?=esc_url($origin.'/'.($central?'#'.onboarding_hints($client):''))?>"><?=esc_html(onboarding_text('Continue with ','ادامه با ').$title)?></a>
     <?php endforeach;?></div>
+    <?php if($central&&array_filter($current,fn($k)=>isset($k['v4']))):?>
+    <p><a class="fxv-open-chat" href="https://chatgpt.com/" rel="noopener noreferrer"><?=esc_html(onboarding_text('Open ChatGPT with an existing connector','باز کردن ChatGPT با اتصال قبلی'))?></a>
+    · <?=esc_html(onboarding_text('Awaiting verification in the assistant. Check this exact site with connection_status (verify=true) and site_info.','منتظر بررسی در دستیار. همین نشانی را با connection_status (verify=true) و site_info بررسی کنید.'))?> <bdi><?=esc_html(home_url())?></bdi></p>
+    <?php endif;?>
     <details><summary><?=onboarding_text('Authorize a new connection','صدور مجوز اتصال جدید')?></summary>
     <p><?=onboarding_text('This may replace the connection for this site in your gateway account. Review older keys after verifying the new one.','این کار ممکن است اتصال قبلی سایت در حساب درگاه شما را جایگزین کند. پس از تأیید اتصال تازه، کلیدهای قدیمی را بررسی کنید.')?></p>
     <?php elseif($inactive):?>
@@ -128,6 +187,7 @@ function onboarding_panel($keys){
     <?php if($central):?><a href="<?=esc_url(CENTRAL_GATEWAY.'/privacy')?>" target="_blank" rel="noopener noreferrer"><?=onboarding_text('Privacy','حریم خصوصی')?></a><?php endif;?></p>
     <?php connect_button();?>
     <?php if($current):?></details><?php endif;?>
+    <?php if($central)v6_chatgpt_setup();?>
     <?php endif;?></div></section>
     <?php
 }
@@ -139,12 +199,14 @@ function connect_button(){
     $profiles=onboarding_profiles();
     if($central&&v4_enabled()){
         $saved=v4_current_policy(get_current_user_id());
-        $profiles=['public_v4'=>onboarding_text('Version 4 · saved permissions','نسخهٔ ۴ · مجوزهای ذخیره‌شده')]+$profiles;
+        $profiles=['public_v4'=>onboarding_text('FIXVIBE · saved permissions','مجوزهای ذخیره‌شدهٔ فیکس‌وایب')]+$profiles;
     }
     if($preset)$profiles=['read'=>$profiles['read'],'v4_review'=>onboarding_text('Manage all supported tools with review (v4)','مدیریت همهٔ ابزارهای پشتیبانی‌شده با تأیید (نسخهٔ ۴)')]+$profiles;
     if(!$central)$profiles=['content'=>onboarding_text('Content with review','محتوا با تأیید')];
     if($private)$profiles['private_review']=onboarding_text('Private management with review','مدیریت خصوصی با تأیید');
     ?>
+    <?php $quick=$preset?v6_launch_policy():[];
+    if($quick){v6_launch_form($origin,$quick);echo '<details id="fxv-custom"><summary>'.esc_html(onboarding_text('Choose different permissions','انتخاب دسترسی‌های دیگر')).'</summary>';}?>
     <form method="post" id="fxv-connect" action="<?=esc_url(admin_url('admin-post.php'))?>">
     <?php wp_nonce_field('fxv_start:'.$origin,'fxv_start_nonce',false);?>
     <?php if(isset($saved))wp_nonce_field(onboarding_consent_action($saved),'fxv_saved_nonce',false);?>
@@ -178,5 +240,6 @@ function connect_button(){
     <small><?=onboarding_text('Access depends on your client and account. Setup or sign-in may be required.','دسترسی به برنامه و حساب شما بستگی دارد. ممکن است نصب یا ورود به حساب لازم باشد.')?></small>
     <span role="status" id="fxv-progress"></span>
     </form>
+    <?php if($quick)echo '</details>';?>
     <?php
 }

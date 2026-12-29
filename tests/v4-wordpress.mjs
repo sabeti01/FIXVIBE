@@ -3,7 +3,7 @@ import {unzipSync} from 'fflate'
 import fs from 'node:fs'
 import assert from 'node:assert/strict'
 import pkg from '../package.json' with {type:'json'}
-export async function exercise({php,admin,mf,site,gateway,setup,first,ids,zip}){
+export async function exercise({php,admin,mf,site,gateway,setup,first,ids,zip,compat=false}){
  const owner=first+'-four'
  const callback='https://chatgpt.com/connector_platform_oauth_redirect'
  const request=(path,opts={})=>mf.dispatchFetch(gateway+path,{redirect:'manual',...opts})
@@ -24,6 +24,7 @@ export async function exercise({php,admin,mf,site,gateway,setup,first,ids,zip}){
    return JSON.stringify({status:r.status,body:await r.text()})
  })
  php.mkdir('/wp/wp-content/mu-plugins')
+ php.writeFile('/wp/wp-content/mu-plugins/health.php',fs.readFileSync('tests/v6-probe-fixture.php'))
  php.writeFile('/wp/wp-content/mu-plugins/local-check.php',`<?php
  add_filter('pre_http_request',function($prev,$args,$url){
   if($url==='${gateway}/health'){
@@ -54,7 +55,29 @@ export async function exercise({php,admin,mf,site,gateway,setup,first,ids,zip}){
    await setup(first,'disconnect')
    console.log('PASS T04 previous full scope unchanged through upgrade, downgrade and re-upgrade')
  }
- const selected=JSON.parse(await admin(`
+ assert.ok(Buffer.from(zip['fixvibe/fixvibe-chatgpt.zip']).equals(fs.readFileSync('dist/FIXVIBE-ChatGPT-'+pkg.version+'.zip')))
+ let selected,ticket
+ if(compat){
+   assert.equal(await admin("echo Fixvibe\\v4_gateway_check();"),'incompatible','exact release still requires v6')
+   const payload=JSON.parse(await admin(`
+      $tools=Fixvibe\\v6_launch_policy();
+      if(!$tools)exit('fresh policy unavailable');
+      echo wp_json_encode([wp_create_nonce('fxv_start:'.Fixvibe\\gateway()),
+          wp_create_nonce('v6:'.Fixvibe\\onboarding_consent_action($tools))]);`))
+   const result=await admin(`
+      $_SERVER['REQUEST_METHOD']='POST';
+      $_REQUEST=$_POST=['action'=>'fxv_start','fxv_profile'=>'v6_launch','fxv_client'=>'codex',
+         'fxv_start_nonce'=>'${payload[0]}','fxv_launch_nonce'=>'${payload[1]}'];
+      do_action('admin_post_fxv_start');`)
+   ticket=result.match(/name="ticket" value="([^"]+)"/)?.[1]
+   assert.ok(ticket?.startsWith('FX2.'),'quick handoff via matching v5 contract')
+   selected=JSON.parse(await admin(`
+     $policy=Fixvibe\\v4_current_policy(1);
+     if($policy['revision']!==Fixvibe\\V6_PREVIOUS||$policy['direct_until']||array_intersect(Fixvibe\\V6_PHP_TOOLS,array_keys($policy['tools'])))exit('wrong grant');
+     echo wp_json_encode(array_keys($policy['tools']));`))
+   assert.ok(selected.includes('site_info')&&selected.includes('draft_create'))
+ }else{
+ selected=JSON.parse(await admin(`
  $policy=[];
  foreach(Fixvibe\\v4_registry() as $name=>$spec){
   if(!Fixvibe\\v4_available($name,1))continue;
@@ -69,7 +92,8 @@ export async function exercise({php,admin,mf,site,gateway,setup,first,ids,zip}){
  assert.equal(archive.headers.get('Content-Disposition'),'attachment; filename="FIXVIBE-'+pkg.version+'.zip"')
  assert.ok(Buffer.from(await archive.arrayBuffer()).equals(fs.readFileSync('dist/FIXVIBE-'+pkg.version+'.zip')))
  console.log('PASS WordPress preflight matches public Worker registry, endpoint and package version')
- const ticket=await admin("echo Fixvibe\\make_pair('public_v4');")
+ ticket=await admin("echo Fixvibe\\make_pair('public_v4');")
+ }
  const paired=await setup(owner,'pair',ticket,'public_v4')
  assert.ok(paired.connected,'v4 pair '+JSON.stringify(paired.error))
  assert.equal(paired.sites[0].profile,'public_v4')
@@ -91,7 +115,7 @@ export async function exercise({php,admin,mf,site,gateway,setup,first,ids,zip}){
  const redirect=new URL(allow.headers.get('Location'))
  assert.equal(redirect.searchParams.get('state'),params.state)
  const token=await post('/oauth/token',{client_id,grant_type:'authorization_code',code_verifier,resource,code:redirect.searchParams.get('code'),redirect_uri:callback},{},true)
- const {access_token}=await token.json();assert.ok(access_token)
+ let {access_token,refresh_token}=await token.json();assert.ok(access_token)
  const rpc=async(method,params)=> (await post('/api/mcp',{jsonrpc:'2.0',id:2,method,params},{Authorization:'Bearer '+access_token})).json()
  const call=async(name,args={},deny=false)=>{
    const response=await rpc('tools/call',{name,arguments:{site,...args}})
@@ -120,6 +144,16 @@ export async function exercise({php,admin,mf,site,gateway,setup,first,ids,zip}){
  assert.equal(live.permissions.site_info,'read')
  assert.equal(live.permitted_count,names.length-1)
  assert.ok((await call('capabilities')).tools.draft_create)
+ if(compat){
+   assert.ok(!names.some(n=>n.startsWith('php_draft_')))
+   await call('php_draft_slice',{path:'index.php'},true)
+   const post=await call('read_content',{route:'/wp/v2/posts/'+ids.public})
+   assert.equal(post.data.id,ids.public)
+   const draft=await call('draft_create',{request_id:randomUUID(),type:'post',title:'Compatibility test'})
+   assert.equal(draft.status,'awaiting_approval')
+   console.log('PASS v6 WordPress launch through frozen v5 gateway, OAuth, live site check, read, reviewed proposal, no PHP')
+   return
+ }
  await call('roles_read',{},true);await call('rest_api',{route:'/wp/v2/users'},true)
  await call('site_inventory',{input:{fields:['theme','files']}},true)
  assert.ok((await call('site_inventory',{input:{fields:['theme']}})))
@@ -148,10 +182,51 @@ export async function exercise({php,admin,mf,site,gateway,setup,first,ids,zip}){
  wp_signon(['user_login'=>get_userdata(1)->user_login,'user_password'=>$p],true);
  unset($_POST['redirect_to']);`:''}
  echo wp_json_encode(Fixvibe\\v4_decide($op,'approve',Fixvibe\\v4_review_nonce($op,'approve')));`))
+ if(names.includes('php_draft_request')){
+   const path='fxv-sample.php',second='fxv-widgets.php'
+   const original=await admin("echo get_stylesheet();")
+   await admin("foreach(['fxv-sample.php','fxv-widgets.php'] as $file)file_put_contents(get_stylesheet_directory().'/'.$file,'<?php /* initial '.str_repeat('آ',2600).' */');")
+   await call('php_draft_slice',{path},true)
+   await call('php_draft_request',{paths:['../wp-config.php'],request_id:randomUUID()},true)
+   const workspace=await call('php_draft_request',{paths:[path,second],request_id:randomUUID()})
+   assert.equal(workspace.status,'awaiting_approval')
+   await call('php_draft_slice',{path},true)
+   assert.equal((await approve(workspace.operation_id,false)).status,'verified')
+   const first=await call('php_draft_slice',{path})
+   assert.equal(first.draft_only,true)
+   assert.ok(first.next_offset>0)
+   const last=await call('php_draft_slice',{path,offset:first.next_offset,sha256:first.sha256})
+   assert.equal(first.content+last.content,'<?php /* initial '+'آ'.repeat(2600)+' */')
+   await call('php_draft_slice',{path:'functions.php'},true)
+   const patch={path,slug:first.slug,sha256:first.sha256,before:'initial',after:'first',request_id:randomUUID()}
+   const change=await call('php_draft_patch',patch)
+   assert.equal(change.status,'verified',JSON.stringify(change))
+   assert.equal(change.verification.draft_only,true)
+   assert.equal((await call('php_draft_patch',patch)).operation_id,change.operation_id)
+   await call('php_draft_patch',{...patch,request_id:randomUUID()},true)
+   const other=await call('php_draft_slice',{path:second})
+   const batch=await call('php_draft_patch',{...patch,path:second,sha256:other.sha256,request_id:randomUUID()})
+   assert.equal(batch.status,'verified')
+   assert.equal(await admin("echo substr(file_get_contents(get_stylesheet_directory().'/fxv-sample.php'),9,7);"),'initial')
+   const action=async(op,expression)=>admin(
+    "$_COOKIE[LOGGED_IN_COOKIE]=wp_generate_auth_cookie(1,time()+600,'logged_in');"+
+    "$d=Fixvibe\\raw_option('fxv_php_draft');$kid=$d['kid'];$digest="+expression+";"+
+    "echo Fixvibe\\php_draft_action('"+op+"',$kid,['fxv_digest'=>$digest,'fxv_bound'=>wp_create_nonce('"+op+"'.$kid.$digest)]);")
+   const outcome=await action('php_release','Fixvibe\\php_draft_digest($d)')
+   assert.notEqual(await admin("echo get_stylesheet();"),original,outcome)
+   assert.equal(await admin("echo substr(file_get_contents(get_stylesheet_directory().'/fxv-widgets.php'),9,5);"),'first')
+   const rotated=await call('php_draft_slice',{path})
+   assert.notEqual(rotated.slug,first.slug)
+   await action('php_restore',"Fixvibe\\php_draft_rollback_id(Fixvibe\\raw_option('fxv_previous'))")
+   assert.equal(await admin("echo get_stylesheet();"),original)
+   await call('php_draft_slice',{path},true)
+   console.log('PASS T60 public OAuth + owner consent, file scope, UTF-8 pages, idempotent PHP drafts, batch publish, rollback, revoke')
+ }
  const draft={type:'post',title:'آزمون نسخه چهار',content:'نمونهٔ محلی'}
  const preview=await call('draft_create',{...draft,mode:'dry_run',request_id:randomUUID()})
  assert.equal(preview.status,'planned')
  const commit={...draft,mode:'commit',request_id:randomUUID(),plan_id:preview.plan_id,plan_hash:preview.plan_hash}
+ let savedFollow
  let applied=await call('draft_create',commit)
  if(review){
    assert.equal(live.permissions.draft_create,'review')
@@ -170,6 +245,22 @@ export async function exercise({php,admin,mf,site,gateway,setup,first,ids,zip}){
    assert.equal(await admin("Fixvibe\\v5_stop(Fixvibe\\raw_option(Fixvibe\\v5_option(1))['id']);echo 'stopped';"),'stopped')
    const after=await call('draft_create',{...next,request_id:randomUUID()})
    assert.equal(after.status,'awaiting_approval')
+   const saved=JSON.parse(await admin(`
+     $_COOKIE[LOGGED_IN_COOKIE]=wp_generate_auth_cookie(1,time()+600,'logged_in');
+     $op='${after.operation_id}';
+     echo wp_json_encode(Fixvibe\\v4_decide($op,'drafts',Fixvibe\\v4_review_nonce($op,'drafts'),['draft_create','draft_revise']));`))
+   assert.equal(saved.session_started,true)
+   const renewed=await post('/oauth/token',{client_id,grant_type:'refresh_token',refresh_token,resource},{},true)
+   const fresh=await renewed.json()
+   assert.ok(fresh.access_token&&fresh.access_token!==access_token)
+   access_token=fresh.access_token
+   const change={...next,title:'Saved follow up',request_id:randomUUID()}
+   savedFollow=await call('draft_create',change)
+   assert.equal(savedFollow.status,'verified')
+   assert.equal((await call('draft_create',change)).operation_id,savedFollow.operation_id)
+   assert.equal(await admin(`echo get_the_title(${savedFollow.verification.id});`),change.title)
+   assert.equal(await admin("Fixvibe\\v5_draft_stop(array_values(Fixvibe\\raw_option(Fixvibe\\v5_draft_option(1)))[0]['id']);echo 'stopped';"),'stopped')
+   assert.equal((await call('draft_create',{...change,request_id:randomUUID()})).status,'awaiting_approval')
    console.log('PASS explicit session, automatic follow-up, replay and manual stop through public MCP')
  }
  assert.equal(applied.status,'verified',JSON.stringify(applied))
@@ -193,6 +284,11 @@ export async function exercise({php,admin,mf,site,gateway,setup,first,ids,zip}){
    const receipt=await approve(r.operation_id)
    assert.equal(receipt.status,'verified',JSON.stringify(receipt))
    assert.equal((await status(request)).status,'rolled_back')
+ }
+ if(savedFollow){
+   await undo(savedFollow.request_id)
+   assert.equal(await admin(`echo get_post_status(${savedFollow.verification.id});`),'trash')
+   console.log('PASS saved drafts, replay, independent readback, revocation and rollback')
  }
  await undo(commit.request_id)
  assert.equal(await admin(`echo get_post_status(${applied.verification.id});`),'trash')

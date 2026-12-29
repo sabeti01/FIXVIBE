@@ -2,6 +2,7 @@
 namespace Fixvibe;
 defined('ABSPATH') || exit;
 function web_draft($data){
+    v5_require_writes();
     $kind=$data['kind']??'';
     if(!current_user_can('manage_options')||!in_array($kind,['post','page'],true)||!current_user_can($kind==='post'?'edit_posts':'edit_pages'))throw new \Exception('دسترسی ساخت این محتوا را نداری.');
     $title=sanitize_text_field($data['title']??'');

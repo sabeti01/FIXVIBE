@@ -11,7 +11,7 @@ function trust_login($user,$fingerprint){
     return false;
 }
 function trust_key($key){
-    return is_ssl() && owner($key) && management($key) && operation_allowed($key,'edit_file')
+    return is_ssl() && !v5_writes_paused() && owner($key) && management($key) && operation_allowed($key,'edit_file')
         && $key['user']===get_current_user_id() && current_user_can('edit_themes') && wp_is_file_mod_allowed('fixvibe')
         && !is_multisite();
 }

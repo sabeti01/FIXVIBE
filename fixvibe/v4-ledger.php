@@ -31,6 +31,7 @@ function v4_existing($id,$kid,$key,$ctx){
     return $r;
 }
 function v4_plan_for($name,$args,$kid,$key,$ctx,$correlation){
+    if(in_array($name,['php_draft_request','php_draft_patch'],true))return v6_php_plan($name,$args,$kid,$key,$ctx);
     if($name==='operation_rollback'){
         $src=v4_existing($args['original_id']??null,$kid,$key,$ctx);
         v4_require($src['state']==='verified'&&$src['name']!=='operation_rollback'&&($src['plan']['rollback']??false)===true,'rollback_unavailable');
@@ -65,6 +66,7 @@ function v4_receipt($r){
         'plan_hash'=>$r['plan_hash'],'rollback_available'=>$state==='verified'&&$r['undo_scope']&&($r['plan']['rollback']??false)===true
     ];
     if($r['mode']==='dry_run')$out['plan_id']=$op;
+    if(isset($r['original_plan_hash']))$out['original_plan_hash']=$r['original_plan_hash'];
     if($r['name']==='operation_rollback')$out['original_id']=$r['args']['original_id'];
     if(isset($r['committed_request_id']))$out['committed_request_id']=$r['committed_request_id'];
     if($state==='awaiting_approval')$out+=['ticket_id'=>$op,'review_url'=>v4_review_url($op)];
@@ -132,6 +134,7 @@ function v4_submit($name,$args,$kid,$key,$request_id,$ctx,$mode='submit',$plan_i
     v4_require((int)$key['user']===get_current_user_id()&&is_string($ctx['proof']??null)&&$ctx['proof']!=='','not_authorized');
     $identity=v4_identity_hash($request_id,$key,$ctx);
     $scope=v4_ledger_scope($kid,$key,$ctx);
+    v5_require_writes();
     $policy=v4_guard($kid,$key,$name,$ctx,$request_id,false);
     $intent=v4_fingerprint([$name,$args,$mode,$plan_id,$plan_hash]);
     v4_ledger_install();
@@ -185,6 +188,13 @@ function v4_submit($name,$args,$kid,$key,$request_id,$ctx,$mode='submit',$plan_i
         if($mode==='dry_run')return v4_receipt($r);
         if(v4_can_direct($r,$key,$policy))return v4_run($r,$lock,true);
         v4_transition($r,'awaiting_approval');
+        if($name==='php_draft_patch'){
+            // Only a scoped, previously approved text overlay can reach this point.
+            $d=v6_php_scope($kid,$key,$ctx,$args['path'],$args['slug']);
+            $r['decision']=['binding'=>v4_approval_binding($r,'approve'),'approver'=>$d['owner'],
+                'workspace'=>$d['public']['authorization'],'at'=>time()];
+            return v4_run($r,$lock,false);
+        }
         $session=v5_match($r);
         if($session){
             $r['decision']=['binding'=>v4_approval_binding($r,'approve'),'approver'=>$session['owner'],
@@ -205,7 +215,7 @@ function v4_finish_restore($r){
     elseif(in_array($r['state'],['denied','failed','expired','manual_recovery'],true))v4_transition($src,'rollback_failed','recovery_required');
 }
 function v4_verified(&$r,$lock){
-    $readback=v4_action_verify($r['name'],$r['args'],$r['plan'],$r['result']??[]);
+    $readback=in_array($r['name'],V6_PHP_TOOLS,true)?v6_php_verify($r):v4_action_verify($r['name'],$r['args'],$r['plan'],$r['result']??[]);
     v4_require(isset($readback['after'])&&is_array($readback['receipt']??null),'verification_failed');
     v4_fence($lock);
     if($r['state']==='reconciling')v4_transition($r,'applied');
@@ -280,7 +290,7 @@ function v4_run(&$r,$lock,$direct){
         v4_require(time()<$r['expires'],'expired');
         v4_transition($r,'executing');
         v4_fence($lock);
-        $r['result']=v4_action_apply($r['name'],$r['args'],$r['plan']);
+        $r['result']=in_array($r['name'],V6_PHP_TOOLS,true)?v6_php_apply($r,$lock):v4_action_apply($r['name'],$r['args'],$r['plan']);
         v4_fence($lock);
         v4_transition($r,'applied');
         v4_verified($r,$lock);
@@ -303,11 +313,37 @@ function v4_reviewable($op){
     return $r;
 }
 function v4_approval_binding($r,$decision){
+    if(isset($r['original_plan_hash'])){
+        $original=$r;
+        $original['plan_hash']=$r['original_plan_hash'];
+        unset($original['original_plan_hash']);
+        return v4_fingerprint(['draft_review_R1_to_R2',v4_approval_binding($original,$decision),
+            $r['original_plan_hash'],$r['plan_hash']]);
+    }
     return v4_fingerprint([$r['scope'],$r['owner_id'],$r['operation_id'],$r['request_id'],$r['name'],$r['target_hash'],
         $r['intent'],$r['plan_hash'],$r['backup_id'],$r['expires'],$r['nonce_id'],$r['challenge']??null,$decision]);
 }
+// A wp-admin-only save callback can raise draft risk. Never change the
+// sealed proposal on GET or weaken the live recheck in v4_run.
+function v4_review_draft($r){
+    if($r['name']!=='draft_create'||$r['mode']!=='submit'||$r['risk']!=='R1'
+        ||($r['ctx']['direct']??null)!==false)return $r;
+    $old=$r['plan'];
+    v4_require($old['risk']==='R1'&&hash_equals($r['plan_hash'],
+        v4_plan_digest($r['scope'],$r['name'],$r['args'],$r['correlation'],$old)),'plan_changed');
+    $plan=v4_draft_plan($r['args'],$r['correlation'],$r['scope']);
+    if($plan===$old)return $r;
+    v4_require($plan===array_replace($old,['risk'=>'R2']),'plan_changed');
+    $r['original_plan_hash']=$r['plan_hash'];
+    $r['risk']='R2';
+    $r['plan']=$plan;
+    $r['plan_hash']=v4_plan_digest($r['scope'],$r['name'],$r['args'],$r['correlation'],$plan);
+    return $r;
+}
 function v4_review_nonce($op,$decision){
-    return wp_create_nonce(v4_approval_binding(v4_reviewable($op),$decision));
+    $r=v4_reviewable($op);
+    if($decision!=='reject')$r=v4_review_draft($r);
+    return wp_create_nonce(v4_approval_binding($r,$decision));
 }
 
 // Reauthenticate via WordPress itself (including site login/MFA plugins).
@@ -344,12 +380,18 @@ function v4_step_up_ok($r){
     return ($session['fxv_approval']??null)===v4_approval_binding($r,'approve');
 }
 function v4_decide($op,$decision,$nonce,$tools=[]){
-    v4_require(($_SERVER['REQUEST_METHOD']??'')==='POST'&&is_string($nonce)&&in_array($decision,['reauth','approve','reject','session'],true),'invalid_review');
+    v4_require(($_SERVER['REQUEST_METHOD']??'')==='POST'&&is_string($nonce)&&in_array($decision,['reauth','approve','reject','session','drafts'],true),'invalid_review');
     $lock=v4_lock();
     try{
+        if($decision!=='reject')v5_require_writes();
         $r=v4_reviewable($op);
+        if($decision!=='reject')$r=v4_review_draft($r);
         $binding=v4_approval_binding($r,$decision);
         v4_require(wp_validate_auth_cookie('','logged_in')===$r['owner_id']&&wp_verify_nonce($nonce,$binding),'invalid_review');
+        if(isset($r['original_plan_hash'])){
+            v4_require(in_array($decision,['approve','session'],true),'invalid_review');
+            $r['audit'][]=['draft_review_R1_to_R2',time(),$r['original_plan_hash'],$r['plan_hash']];
+        }
         if($decision==='reauth'){
             v4_require($r['risk']==='R3','invalid_review');
             $r['challenge']=bin2hex(random_bytes(24));
@@ -357,8 +399,8 @@ function v4_decide($op,$decision,$nonce,$tools=[]){
             return ['status'=>'reauth'];
         }
         $session=null;
-        if($decision==='session'){
-            $session=v5_prepare_session($r,$tools);
+        if(in_array($decision,['session','drafts'],true)){
+            $session=$decision==='drafts'?v5_draft_prepare($r,$tools):v5_prepare_session($r,$tools);
             $binding=v4_approval_binding($r,'approve');
         }
         $r['decision']=['binding'=>$binding,'approver'=>get_current_user_id(),'at'=>time()];
@@ -371,7 +413,7 @@ function v4_decide($op,$decision,$nonce,$tools=[]){
         $result=v4_run($r,$lock,false);
         if($session&&$result['status']==='verified'){
             v4_fence($lock);
-            if(v5_active($session)&&update_option(v5_option($session['owner']),$session,false)){
+            if($decision==='drafts'?v5_draft_save($session):(v5_active($session)&&update_option(v5_option($session['owner']),$session,false))){
                 log_event('FIXVIBE','start • '.$op.' • '.implode(',',$session['tools']));
                 $result['session_started']=true;
             }else $result['session_started']=false;
@@ -393,12 +435,12 @@ add_action('admin_post_fxv_v4_decide',function(){
     exit;
 });
 
-function v4_review_form($op,$decision,$label){
+function v4_review_form($op,$decision,$label,$displayed=null){
     echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'">',
         '<input type="hidden" name="action" value="fxv_v4_decide">',
         '<input type="hidden" name="fxv_operation" value="'.esc_attr($op).'">',
         '<input type="hidden" name="fxv_decision" value="'.esc_attr($decision).'">',
-        '<input type="hidden" name="fxv_review_nonce" value="'.esc_attr(v4_review_nonce($op,$decision)).'">',
+        '<input type="hidden" name="fxv_review_nonce" value="'.esc_attr($displayed?wp_create_nonce(v4_approval_binding($displayed,$decision)):v4_review_nonce($op,$decision)).'">',
         '<button type="submit">'.esc_html($label).'</button></form>';
 }
 function v4_review_panel(){
@@ -409,6 +451,8 @@ function v4_review_panel(){
     if(v4_uuid_ok($focus))array_unshift($items,$focus);
     if(!$items)return;
     echo '<section id="fxv-review-v4"><h2>بررسی تغییرات اتصال عمومی</h2>';
+    $changed=onboarding_text('The plan changed. Nothing was applied. Check the target before submitting a fresh request.',
+        'طرح تغییر کرده و چیزی اجرا نشده است. پیش از درخواست تازه وضعیت مقصد را بررسی کنید.');
     $labels=['verified'=>'تغییر انجام شد و نتیجه بررسی شد.','rejected'=>'درخواست را رد کردید.','cancelled'=>'درخواست لغو شده است.',
         'expired'=>'مهلت درخواست گذشته است.','denied'=>'اجازه یا وضعیت مقصد تغییر کرده یا درگاه در دسترس نیست. تغییری اعمال نشد.',
         'planned'=>'این طرح هنوز برای اجرا ثبت نشده است.','rolled_back'=>'وضعیت قبلی بازگردانده شد.'];
@@ -419,13 +463,28 @@ function v4_review_panel(){
             $state=$r['state'];
             if($state==='awaiting_approval'&&$r['expires']<=time())$state='expired';
             if($state!=='awaiting_approval'){
-                echo '<p>',esc_html($labels[$state]??'هنوز نتیجهٔ قطعی در دسترس نیست. پیش از هر تلاش تازه، وضعیت مقصد را بررسی کنید.'),' <code>',esc_html($op),'</code></p>';
+                $status=($r['reason']??'')==='plan_changed'?$changed:($labels[$state]??'هنوز نتیجهٔ قطعی در دسترس نیست. پیش از هر تلاش تازه، وضعیت مقصد را بررسی کنید.');
+                echo '<p>',esc_html($status),' <code>',esc_html($op),'</code></p>';
+                continue;
+            }
+            try{$r=v4_review_draft($r);}
+            catch(\Throwable $error){
+                echo '<p role="alert">',esc_html($changed),' <code>',esc_html($op),'</code></p>';
+                v4_review_form($op,'reject','رد درخواست');
                 continue;
             }
             $p=$r['plan'];
             $diff=['before'=>$p['before']['value']??null,'after'=>$p['expected']??null,'change'=>$p['preview']];
             echo '<details',($focus===$op?' open':''),'><summary><bdi>',esc_html($r['name'].' · '.$r['risk'].' · '.$p['target']),'</bdi></summary>';
+            if(isset($r['original_plan_hash'])){
+                echo '<p role="alert">',esc_html(onboarding_text(
+                    'Risk increased from R1 to R2. Additional WordPress save callbacks may run. Review this new risk before approving. Persistent draft access is unavailable.',
+                    'ریسک از R1 به R2 افزایش یافت. هنگام ذخیره ممکن است توابع اضافی وردپرس اجرا شوند. پیش از تأیید این خطر را بررسی کنید. مجوز مستمر در دسترس نیست.')),'</p>';
+            }
             if($r['name']==='upload_media')echo v4_upload_preview($p);
+            if($r['name']==='php_draft_request')echo '<p role="alert">'.esc_html(onboarding_text(
+                'This connection can read the entire source of each listed theme file and repeatedly edit a text-only draft until revoked while authorization is valid. Check for secrets first. Publication requires a separate WordPress review.',
+                'این اتصال می‌تواند متن کامل فایل‌های فهرست‌شده را بخواند و تا زمان لغو با مجوز معتبر پیش‌نویس را بدون سقف دفعات ویرایش کند. وجود اطلاعات محرمانه را بررسی کنید. انتشار به تأیید جداگانه در وردپرس نیاز دارد.')).'</p>';
             echo '<p>مقصد <bdi>',esc_html(site_identity()),'</bdi> · پایان مهلت ',esc_html(wp_date('Y-m-d H:i:s',$r['expires'])),'</p>',
                 '<p>مقادیر زیر داده‌های سایت هستند. تغییر را پیش از تأیید بررسی کنید.</p>',
                 '<pre dir="ltr" style="text-align:left;overflow:auto;max-height:24em;white-space:pre-wrap;overflow-wrap:anywhere">',
@@ -434,7 +493,7 @@ function v4_review_panel(){
             if($r['risk']==='R3'&&!v4_step_up_ok($r)){
                 echo '<p>برای تأیید این تغییر حساس، یک بار دیگر وارد وردپرس شوید. پس از ورود، همین درخواست را جداگانه تأیید کنید.</p>';
                 v4_review_form($op,'reauth','ورود دوباره به وردپرس');
-            }else v4_review_form($op,'approve','تأیید و اجرای همین تغییر');
+            }else v4_review_form($op,'approve','تأیید و اجرای همین تغییر',$r);
             v5_session_form($r);
             v4_review_form($op,'reject','رد درخواست');
             echo '</details>';

@@ -2,7 +2,10 @@
 namespace Fixvibe;
 defined('ABSPATH')||exit;
 
-function tree_version($root,$target=null){
+require_once __DIR__.'/php-drafts.php';
+require_once __DIR__.'/php-review.php';
+
+function tree_version($root,$target=null,&$manifest=null){
     if(is_link($root)||!is_dir($root))throw new \Exception('Invalid theme root');
     $items=[];$size=0;
     $tree=new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($root,\FilesystemIterator::SKIP_DOTS),\RecursiveIteratorIterator::SELF_FIRST);
@@ -19,6 +22,7 @@ function tree_version($root,$target=null){
         if(!$items[$rel]||($target&&!copy($path,$target.'/'.$rel)))throw new \Exception('Incomplete theme copy');
     }
     ksort($items);
+    $manifest=$items;
     return hash('sha256',serialize($items));
 }
 function theme_state($slug){
@@ -35,7 +39,8 @@ function workspace($name,$a,$kid){
     $live=get_stylesheet();
     $d=get_option('fxv_workspace');
     $previous=get_option('fxv_previous');
-    if($name==='theme_status')return ['live'=>$live,'draft'=>$d&&$d['key']===$kid?draft_info($d):null,'previous'=>$previous['source']??null,'version'=>theme_state($live)];
+    if($name==='theme_status')return ['live'=>$live,'draft'=>$d&&$d['key']===$kid?draft_info($d):null,'php_draft'=>php_draft_info($kid),'previous'=>$previous['source']??null,'version'=>theme_state($live)];
+    if(str_starts_with($a['slug']??'','php-')&&str_starts_with($name,'draft_'))return php_draft_read($name,$a,$kid);
     if($name==='restore_theme'){
         if(!$previous||$previous['key']!==$kid||$previous['published']!==$live||$previous['source']!==$a['slug']||!current_user_can('switch_themes'))throw new \Exception('Restore point unavailable');
         if($a['version']!==theme_state($live))throw new \Exception('Live theme changed since review');

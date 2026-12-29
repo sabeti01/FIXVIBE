@@ -5,7 +5,7 @@ import {hash,id} from './core.js'
 import {origin,audience,callback,esc,seal,open,fields,body,json,fail,account,now,throttle,profiles,validMode,dependentScopes} from './central-store.js'
 import {scopedV4,writesEnabled} from './central-grant.js'
 import {reviewCeiling,publicReview} from './central-store.js'
-import {registry,revision} from './v4-catalog.js'
+import {registry,compatible} from './v4-catalog.js'
 
 const scopes=['wordpress','offline_access']
 const form='application/x-www-form-urlencoded'
@@ -48,11 +48,14 @@ async function client(env,str,revoking=false){
  return c
 }
 function choices(c,blocked){
- if(c.v4?.revision!==revision)return []
- return Object.entries(c.v4.tools).filter(([k,v])=>validMode(k,v)&&(!blocked||v==='read')).sort(([a],[b])=>a.localeCompare(b))
+ if(!compatible(c.v4))return []
+ return Object.entries(c.v4.tools).filter(([k,v])=>validMode(k,v)&&(!blocked||v==='read'&&!k.startsWith('php_draft_'))).sort(([a],[b])=>a.localeCompare(b))
 }
 const englishProfiles={read:'Public read',content:'Public content',editor:'Content and media',seo:'SEO and content',design:'Design and media',shop:'Store',operations:'WordPress operations',full:'All permitted v3 tools',public_v4:'Selected v4 permissions'}
 const englishTools={
+ php_draft_request:'Ask the administrator for continuing access to named PHP files',
+ php_draft_slice:'Read approved theme PHP source in sections',
+ php_draft_patch:'Edit approved PHP drafts until revoked, without execution or publication',
  post_summary:'Read a public post or page summary',recent_activity:'View receipts for this connection',list_backups:'List available restore points',
  rest_routes:'List public WordPress routes',discover_abilities:'List public abilities',get_ability_info:'Read a public ability description',
  get_page_html:'Read public HTML without scripts or attributes',site_info:'Check website address and version',capabilities:'Check tool permissions',
@@ -102,7 +105,7 @@ function toolList(c,i,blocked){
    '<div class="scope-tools">'+options+'</div></div>'
 }
 function consentRow(c,i,count,blocked){
- if(c.v4&&c.v4.revision!==revision)return '<div class="scope"><bdi dir="ltr">'+esc(id(c))+'</bdi><small>'+localized('نسخهٔ ابزارها تغییر کرده است. افزونه را به‌روز کنید و از پیشخوان دوباره وصل شوید.','Tool versions changed. Update the plugin and reconnect from WordPress.')+'</small></div>'
+ if(c.v4&&!compatible(c.v4))return '<div class="scope"><bdi dir="ltr">'+esc(id(c))+'</bdi><small>'+localized('نسخهٔ ابزارها تغییر کرده است. افزونه را به‌روز کنید و از پیشخوان دوباره وصل شوید.','Tool versions changed. Update the plugin and reconnect from WordPress.')+'</small></div>'
  const tools=c.v4?toolList(c,i,blocked):c.profile==='read'?'':'<label><input type="checkbox" name="read_'+i+'" value="1"> '+localized('محدود به خواندن مطالب عمومی','Limit access to reading public content')+'</label>'
  return '<div class="scope"><label><input type="checkbox" name="site_'+i+'" value="1"'+(count===1?' checked':'')+'> <bdi dir="ltr">'+esc(id(c))+'</bdi></label>'+
    '<small>'+localized(profiles[c.profile||'content']+' · اعتبار کلید تا',englishProfiles[c.profile||'content']+' · Key expires')+' '+esc(c.expires.slice(0,10))+'</small>'+tools+'</div>'
@@ -131,7 +134,7 @@ function selection(v,state,q,env){
      permitted.add(tool)
      if(mode==='direct_low_risk'&&c.v4.direct_until>now()&&!publicReview(env,c.v4.installation_id)&&
         Array.isArray(v.reviewOnly)&&!v.reviewOnly.includes(i))permitted.add(direct)
-     if(!selected||!q[tool]||restricted&&mode!=='read')continue
+     if(!selected||!q[tool]||restricted&&(mode!=='read'||name.startsWith('php_draft_')))continue
      modes[name]=mode==='read'?'read':q[direct]==='1'?'direct_low_risk':'review'
    }
    if(selected){

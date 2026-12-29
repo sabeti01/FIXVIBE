@@ -103,6 +103,21 @@ if(location.pathname==='/oauth/authorize'){
    const row=list.closest('.scope'),site=row.querySelector('input[name^=site_]'),readonly=row.querySelector('input[name^=read_]')
    const tools=[...list.querySelectorAll('input[name^=tool_]')]
    const search=list.querySelector('.tool-search'),warning=list.querySelector('.tool-warning')
+   const php=[...tools].filter(tool=>/_php_draft_(request|patch|slice)$/.test(tool.name))
+   const bundle=document.createElement('button')
+   if(php.length===3){
+     bundle.type='button'
+     bundle.className='minor'
+     bundle.dataset.phpBundle='1'
+     notice(bundle,'انتخاب سه ابزار پیش‌نویس PHP و پیگیری درخواست · فایل‌ها با اجازهٔ جداگانه','Select 3 PHP draft tools and request tracking · file approval required')
+     bundle.onclick=()=>{
+       for(const item of php)item.checked=true
+       const status=list.querySelector('input[name$="_operation_status"]')
+       if(status)status.checked=true
+       search.value='';search.oninput();refresh()
+     }
+     list.insertBefore(bundle,list.querySelector('.scope-tools'))
+   }
    search.hidden=false
    search.oninput=()=>{
      const query=search.value.trim().toLowerCase()
@@ -113,10 +128,11 @@ if(location.pathname==='/oauth/authorize'){
    }
    function refresh(){
      list.hidden=!site.checked
+     bundle.disabled=!site.checked||readonly.checked
      document.getElementById('choice-error').hidden=true
      for(const tool of tools){
        const entry=tool.closest('.scope-tool'),direct=entry.querySelector('input[name^=direct_]')
-       tool.disabled=!site.checked||readonly.checked&&entry.dataset.mode!=='read'
+       tool.disabled=!site.checked||readonly.checked&&(entry.dataset.mode!=='read'||php.includes(tool))
        if(tool.disabled&&readonly.checked)tool.checked=false
        if(direct){
          direct.disabled=tool.disabled||!tool.checked
@@ -158,6 +174,13 @@ if(location.pathname==='/oauth/authorize'){
      const status=list.querySelector('input[name$="_operation_status"]'),seo=list.querySelector('input[name$="_seo_read"]')
      const write=list.querySelector('.scope-tool:not([data-mode="read"]) input:enabled:checked')
      const batch=list.querySelector('input[name$="_seo_batch"]:enabled:checked')
+     const php=[...list.querySelectorAll('input[name^=tool_]:checked:enabled')].filter(tool=>/_php_draft_(request|patch|slice)$/.test(tool.name))
+     if(php.length&&php.length!==3){
+       e.preventDefault();issue.hidden=false
+       notice(issue,'هر سه ابزار پیش‌نویس PHP را با هم انتخاب یا غیرفعال کنید.','Select all three PHP draft tools together, or clear them.')
+       list.querySelector('[data-php-bundle]')?.focus()
+       return
+     }
      if(write&&!status?.checked||batch&&!seo?.checked){
        e.preventDefault();issue.hidden=false
        const missing=write&&!status?.checked?status:seo
@@ -367,14 +390,16 @@ let busy=false,replacement
        if(days<=3)notice.textContent+=' '+(days<=0?t('مجوز منقضی شده است.','Access expired.'):t('کمتر از سه روز تا انقضا.','Access expires within three days.'))+' '+(Date.parse(entry.expires)<=Date.now()+259200000?t('از وردپرس تمدید کنید.','Renew in WordPress.'):t('دستیار را دوباره وصل کنید.','Reconnect the assistant.'))
        desc.append(notice)
      }
-     if(entry.profile==='public_v4'&&entry.grant_expires&&Date.parse(entry.grant_expires)>Date.now()&&entry.granted_tools?.length){
+     if(entry.profile==='public_v4'&&entry.grant_expires&&Date.parse(entry.grant_expires)>Date.now()&&(!entry.expires||Date.parse(entry.expires)>Date.now())&&entry.granted_tools?.length){
        const chat=document.createElement('a')
        chat.href='https://chatgpt.com/'
        chat.className='action'
        chat.rel='noopener noreferrer'
        chat.target='_blank'
        chat.textContent=t('باز کردن ChatGPT','Open ChatGPT')
-       desc.append(chat)
+       const hint=document.createElement('small')
+       hint.textContent=t('منتظر بررسی در گفتگو. در ChatGPT اتصال موردنظر را انتخاب و نشانی و مسیر همین سایت را با connection_status (verify=true) و site_info بررسی کنید.','Awaiting verification in chat. Choose your connector and check this exact site and path with connection_status (verify=true) and site_info.')
+       desc.append(chat,hint)
      }
      if(verification&&verification.site===entry.site){
        const live=document.createElement('small')

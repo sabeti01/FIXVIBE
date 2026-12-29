@@ -1,4 +1,4 @@
-# Public v4 · 5.0.0-beta.1
+# Public v4 · 6.0.0-rc.3
 
 Availability is local to this build. A test ID identifies a required check, not a pass. Provider operations stay off until independent recovery is configured. The old profiles retain their original routes.
 
@@ -146,3 +146,6 @@ Availability is local to this build. A test ID identifies a required check, not 
 | plugin_install | new | plugin_install | requires_service | R3 | reauth | manage_options, install_plugins | independent_provider_required | نصب غیرفعال افزونه | T19, T20 |
 | plugin_uninstall | new | plugin_uninstall | requires_service | R3 | reauth | manage_options, delete_plugins | independent_provider_required | حذف افزونهٔ غیرفعال | T19, T20 |
 | theme_delete | new | theme_delete | requires_service | R3 | reauth | manage_options, delete_themes | independent_provider_required | حذف پوستهٔ غیرفعال | T19, T20 |
+| php_draft_request | new | php_draft_request | supported | R2 | review | manage_options, edit_themes, install_themes, switch_themes, delete_themes | — | درخواست اجازهٔ مستمر خواندن و ویرایش متن فایل‌های مشخص قالب تا لغو مدیر | T60 |
+| php_draft_slice | new | php_draft_slice | supported | R0 | none | manage_options, edit_themes, install_themes, switch_themes, delete_themes | — | خواندن بخش محدودی از پیش‌نویس PHP مجاز | T60 |
+| php_draft_patch | new | php_draft_patch | supported | R2 | explicit_workspace | manage_options, edit_themes, install_themes, switch_themes, delete_themes | — | تغییر یک عبارت یکتا در پیش‌نویس PHP مجاز بدون اجرا یا انتشار | T60 |

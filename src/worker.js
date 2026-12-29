@@ -20,7 +20,7 @@ function validate(spec,args){
 }
 async function call(ctx,name,a){
  const {reg}=ctx
- if(name==='connection_status')return msg({...reg.status(),server:version,tools:tools.length,profile:ctx.profile})
+ if(name==='connection_status')return msg({...reg.status(),server:version,tools:list(ctx.profile).length,profile:ctx.profile})
  if(name==='capabilities')return msg(lookup(a))
  if(name.startsWith('fleet_'))return fleet(ctx,name,a)
  const spec=byName.get(name),write=!spec.annotations.readOnlyHint
@@ -33,13 +33,36 @@ async function call(ctx,name,a){
  if(name.startsWith('host_')||name==='visual_check')return independent(ctx,name,a)
  if(!c)throw new Problem('site','Unknown site')
  if(write&&c.mode!=='review')throw new Problem('readonly','Read-only key')
+ if(name==='php_draft_request'){
+   if(c.mode!=='review')throw new Problem('readonly','Read-only key')
+   const status=await wp(c,'theme_status',{})
+   if(status.isError)return status
+   const draft=unpack(status).php_draft
+   return msg({draft: draft||null,action:draft?'Use this slug for the approved private draft':'Ask the owner to enable PHP draft access in WordPress > FIXVIBE. No permission was granted.'})
+ }
+ if(['php_draft_patch','php_draft_slice'].includes(name)&&(!/^php-[a-f0-9]{24}$/.test(a.slug)||!a.path.endsWith('.php')))throw new Problem('argument','Use the approved PHP draft slug and path')
+ if(name==='php_draft_patch')name='draft_edit'
+ if(name==='php_draft_slice'){
+   const response=await wp(c,'draft_read',{slug:a.slug,path:a.path})
+   if(response.isError)return response
+   const row=unpack(response),start=a.offset??0
+   const bytes=new TextEncoder().encode(row.content)
+   if(start<0||start>bytes.length||(start&&!a.sha256)||(a.sha256!==undefined&&row.sha256!==a.sha256)||(bytes[start]&192)===128)throw new Problem('argument','Invalid offset or stale hash')
+   let end=Math.min(start+4096,bytes.length)
+   while((bytes[end]&192)===128)end--
+   return msg({...row,slug:a.slug,content:new TextDecoder('utf-8',{ignoreBOM:true}).decode(bytes.slice(start,end)),next_offset:end<bytes.length?end:null})
+ }
  if(name==='result_page')return page(ctx,a)
  if(name==='recent_activity')return msg(await history(ctx))
  if(name==='locate_source'){
    if(!a.query.trim()||a.query.length>160)throw new Problem('argument','Supply a short literal')
-   const search=await wp(c,'search_files',{query:a.query})
+   const search=await wp(c,'search_files',{query:a.query},undefined,undefined,{kind:'first_slice'})
    if(search.isError)return compact(ctx,search)
    const rows=unpack(search)
+   if(rows?.fxv_observation==='first_slice'&&Number.isInteger(rows.matches)){
+     const {fxv_observation,...data}=rows
+     return compact(ctx,msg(data))
+   }
    if(!Array.isArray(rows))throw new Problem('protocol','Invalid search result')
    if(!rows.length)return msg({matches:0})
    const [path,line]=rows[0]
@@ -49,9 +72,12 @@ async function call(ctx,name,a){
  }
  if(name==='approval_readback'){
    if(!/^[a-f0-9]{24}$/.test(a.ticket)||[a.path,a.id,a.route].filter(v=>v!==undefined).length!==1)throw new Problem('argument','Supply the approval ticket and one target')
-   const status=await wp(c,'check_approval_status',{ticket:a.ticket})
+   const observe={kind:'approved',path:a.path,id:a.id,route:a.route,query:a.query}
+   const status=await wp(c,'check_approval_status',{ticket:a.ticket},undefined,undefined,observe)
    const receipt=unpack(status)
    if(status.isError||receipt?.status!=='applied')return compact(ctx,status)
+   if(receipt.fxv_observation==='approved'&&Object.hasOwn(receipt,'observed'))
+      return compact(ctx,msg({status:receipt.status,change_id:receipt.change_id,observed:receipt.observed}))
    let result
    if(a.path)result=await wp(c,'read_slice',{path:a.path,input:{query:a.query,limit:3}})
    else if(a.id)result=await wp(c,'document_slice',{id:a.id,input:{kind:'elementor',query:a.query,limit:2}})
@@ -100,7 +126,7 @@ async function call(ctx,name,a){
 }
 async function dispatch(ctx,q){
  const name=q.params?.name,args={...q.params?.arguments},spec=byName.get(name)
- if(!spec)return msg({error:'Unknown tool'},true)
+ if(!spec||!list(ctx.profile).includes(spec))return msg({error:'Unknown tool'},true)
  validate(spec,args)
  const start=Date.now()
  let result
@@ -118,7 +144,7 @@ async function dispatch(ctx,q){
 }
 export default {async fetch(req,env,execution){
  const u=new URL(req.url),path=u.pathname,user=req.headers.get('oai-authenticated-user-id')
- const profile=env.FXV_PROFILE||'workflow'
+ const profile=env.FXV_PROFILE||'full'
  const http=(status)=>new Response(null,{status})
  if(path==='/plugin.zip'&&req.method==='GET'&&user)return new Response(un(zip),{headers:{'Content-Type':'application/zip','Content-Disposition':'attachment; filename=FIXVIBE-'+version+'.zip','Cache-Control':'private, no-store'}})
  if(path==='/'&&req.method==='GET'&&user)return new Response(html.replaceAll('__VERSION__',version).replaceAll('__ACCOUNT__',(await hash(user)).slice(0,12)),{headers:{'Content-Type':'text/html;charset=utf-8','Cache-Control':'no-store','Referrer-Policy':'no-referrer','Content-Security-Policy':"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"}})

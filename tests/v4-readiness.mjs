@@ -2,7 +2,7 @@
 import {createHash} from 'node:crypto'
 import {pathToFileURL} from 'node:url'
 import pkg from '../package.json' with {type:'json'}
-import {registry,revision} from '../src/v4-catalog.js'
+import {registry,revision,previous} from '../src/v4-catalog.js'
 
 const origin='https://fixvibe-connect.fixam01.chatgpt.site'
 const audience=origin+'/api/mcp'
@@ -11,18 +11,23 @@ const protocol='2025-11-25'
 const anonymous=['connection_status','site_info','read_content','change_content','check_approval_status']
 const expectedChallenge='Bearer resource_metadata="'+origin+resourcePath+'", scope="wordpress"'
 const same=(list,values)=>Array.isArray(list)&&list.length===values.length&&values.every(x=>list.includes(x))
-const exactVersion=v=>v===pkg.version?null:'version_mismatch'
+// A deliberately separate diagnostic. It never satisfies the v6 release gate.
+const gateway5=process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url&&process.argv[3]==='--gateway5'
+const targetVersion=gateway5?'5.0.0-rc.3':pkg.version
+const targetRevision=gateway5?previous:revision
+const exactVersion=v=>v===targetVersion?null:'version_mismatch'
 const release=v=>typeof v==='string'&&/^\d{1,5}\.\d{1,5}\.\d{1,5}(?:-(?:alpha|beta|rc)\.\d{1,5})?$/.test(v)?v:undefined
 
 function health(doc,row){
  if(doc?.service!=='FIXVIBE Connect'||doc.mcp!==audience)return 'wrong_gateway'
  row.observedVersion=release(doc.version)
+ if(gateway5&&(![doc.form_handoff,doc.review_rollout,doc.codex_loopback].every(v=>v===true)))return 'unsupported_handoff'
  return exactVersion(doc.version)||(doc.ready!==true?'gateway_not_ready':
-   !same(doc.profiles,['legacy','public_v4'])?'profile_mismatch':doc.revision!==revision?'registry_mismatch':null)
+   !same(doc.profiles,['legacy','public_v4'])?'profile_mismatch':doc.revision!==targetRevision?'registry_mismatch':null)
 }
 function home(html){
  if(!html.includes('FIXVIBE')||!html.includes('/signin-with-chatgpt?return_to=%2F')||!html.includes('id="login"'))return 'unexpected_page'
- return html.includes('GitHub · '+pkg.version+'</a>')?null:'version_mismatch'
+ return html.includes('GitHub · '+targetVersion+'</a>')?null:'version_mismatch'
 }
 function oauth(doc){
  if(doc?.issuer!==origin||doc.authorization_response_iss_parameter_supported!==true)return 'oauth_issuer'
@@ -129,8 +134,8 @@ async function probe(send,spec){
 }
 
 export async function checkReadiness(send){
- const report={checkedAt:new Date().toISOString(),origin,expectedVersion:pkg.version,expectedRevision:revision,
-   scope:'anonymous_public_smoke',passed:false,checks:[]}
+ const report={checkedAt:new Date().toISOString(),origin,expectedVersion:targetVersion,expectedRevision:targetRevision,
+   scope:gateway5?'anonymous_gateway5_compatibility_only':'anonymous_public_smoke',passed:false,checks:[]}
  if(createHash('sha256').update(JSON.stringify(registry)).digest('hex')!==revision){
   report.problems=['local_registry_mismatch']
   return report
@@ -142,8 +147,8 @@ export async function checkReadiness(send){
 }
 
 if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
- if(process.argv.length!==3||process.argv[2]!=='--live'){
-  console.error('Usage: node tests/v4-readiness.mjs --live')
+ if(process.argv.length!==(gateway5?4:3)||process.argv[2]!=='--live'){
+  console.error('Usage: node tests/v4-readiness.mjs --live [--gateway5]')
   process.exitCode=2
  }else{
   const report=await checkReadiness(fetch)

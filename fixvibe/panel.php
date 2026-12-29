@@ -9,8 +9,8 @@ add_action('admin_menu',function(){
     $hook=add_menu_page('FIXVIBE','FIXVIBE','manage_options','fixvibe',__NAMESPACE__.'\panel','dashicons-rest-api',59);
     add_action("load-$hook",function(){
         nocache_headers();
-        wp_enqueue_style('fxv',plugins_url('panel.css',__FILE__),[],'5.0.0-beta.1');
-        wp_enqueue_script('fxv',plugins_url('panel.js',__FILE__),[],'5.0.0-beta.1',true);
+        wp_enqueue_style('fxv',plugins_url('panel.css',__FILE__),[],'6.0.0-rc.3');
+        wp_enqueue_script('fxv',plugins_url('panel.js',__FILE__),[],'6.0.0-rc.3',true);
     });
 });
 require_once __DIR__.'/session-trust.php';
@@ -26,6 +26,7 @@ function decide($id,$action,$trust=false){
         if(!$job||isset($job['result']))throw new \Exception('قبلاً بررسی شده است.');
         $result=['status'=>'rejected'];
         if($action==='approve'){
+            v5_require_writes();
             try{
                 $key=raw_option('fxv_keys')[$job['key']]??null;
                 if(($job['site']??null)!==site_identity()||!isset($job['request'],$job['scope']))throw new \Exception('این درخواست مربوط به نسخه یا نصب دیگری است. درخواست تازه‌ای ثبت کنید.');
@@ -82,7 +83,10 @@ function panel(){
                 $key_lock=lock_mutation();
                 $keys=raw_option('fxv_keys')??[];
             }
-            if($op==='end_session'){v5_stop($id);$notice='نشست مدیریتی پایان یافت.';}
+            if(in_array($op,['pause_writes','resume_writes'],true))v5_set_pause($op==='pause_writes');
+            elseif($op==='end_session'){v5_stop($id);$notice='نشست مدیریتی پایان یافت.';}
+            elseif($op==='end_drafts'){v5_draft_stop($id);$notice='مجوز پیش‌نویس لغو شد.';}
+            elseif(in_array($op,['php_open','php_drop','php_release','php_restore'],true))$notice=php_draft_action($op,$id,wp_unslash($_POST));
             elseif($op==='start_php')$notice=trust_start_php($id,wp_unslash($_POST));
             elseif($op==='end_trust'){trust_stop($id);$notice='اعتماد موقت پایان یافت.';}
             elseif($op==='webdraft')$draft=web_draft(wp_unslash($_POST)); elseif($op==='create'&&is_ssl()){
@@ -114,6 +118,7 @@ function panel(){
                 $keys[$id]['quick']=false;
                 $keys[$id]['epoch']=bin2hex(random_bytes(10));
                 if(!update_option('fxv_keys',$keys,false))throw new \Exception('ذخیره نشد.');
+                php_draft_forget($id);
                 log_event($entry['name'],'تغییر فهرست مجوزها');
                 $notice='مجوزها ذخیره شدند. درخواست‌های قبلی و ساخت مستقیم پیش‌نویس از اعتبار افتادند.';
             }elseif(in_array($op,['fast','slow'],true)){
@@ -129,9 +134,11 @@ function panel(){
                 $keys[$id]['epoch']=bin2hex(random_bytes(10));
                 $keys[$id]['quick']=false;
                 if(!update_option('fxv_keys',$keys,false))throw new \Exception('ذخیره نشد.');
+                php_draft_forget($id);
                 $notice=$op==='expand'?'مدیریت سایت با تأیید شما فعال شد.':'دسترسی به محتوا محدود شد.';
                 log_event($entry['name'],$notice);
             }elseif($op==='revoke'&&isset($keys[$id])){
+                php_draft_forget($id);
                 log_event($keys[$id]['name'],'لغو کلید');
                 unset($keys[$id]);update_option('fxv_keys',$keys,false);$notice='کلید لغو شد.';
             }elseif($op==='reverse'&&is_ssl()&&preg_match('/^[a-f0-9]{24}$/D',$id)){
@@ -156,7 +163,7 @@ function panel(){
     <div id="fxv" dir="<?=onboarding_fa()?'rtl':'ltr'?>" lang="<?=onboarding_fa()?'fa':'en'?>">
     <header><b dir="ltr"><i></i> FIXVIBE</b><span dir="ltr"><?=esc_html(wp_parse_url(home_url(),PHP_URL_HOST))?></span></header>
     <?php if($notice):?><p class="note" role="status"><?=esc_html($notice)?></p><?php endif;?>
-    <?php v5_banner(); trust_panel($keys); onboarding_panel($keys); echo $public_v4;?>
+    <?php v5_pause_panel(); v5_banner(); trust_panel($keys); php_draft_panel($keys); onboarding_panel($keys); echo $public_v4;?>
     <?php if(!defined('FIXVIBE_GATEWAY')&&is_ssl()):?>
     <details class="fxv-drawer" <?=gateway()?'':'open'?>><summary><?=onboarding_text('Advanced · private gateway','تنظیمات پیشرفته · درگاه خصوصی')?></summary>
     <?php action_form('gateway');?>

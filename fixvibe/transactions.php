@@ -116,8 +116,15 @@ function central_preview($name,$args){
     return ['id'=>$id,'before'=>$before,'after'=>$after];
 }
 function submit_write($name,$args,$kid,$key,$id,$review){
+    v5_require_writes();
     [$option,$record,$replayed]=start_write($kid,$key,$id,$name,$args);
     if($replayed)return $record['response'];
+    if(in_array($name,['draft_edit','draft_write','draft_delete','draft_batch'],true)&&str_starts_with($args['slug']??'','php-')){
+        $out=php_draft_save($name,$args,$kid,$key);
+        finish_write($option,$record,$out);
+        return $out;
+    }
+    v4_require($name!=='draft_batch','php_draft_required');
     if($review&&$name==='edit_file'&&management($key)){
         $trusted=trust_apply($kid,$key,$args,$id);
         if($trusted!==null){finish_write($option,$record,$trusted);return $trusted;}
@@ -137,7 +144,7 @@ function submit_write($name,$args,$kid,$key,$id,$review){
         $out=['pending_approval'=>$jobid,'message'=>'Review in WordPress > FIXVIBE. No changes applied yet.'];
     }else{
         $lock=lock_mutation();
-        try{$out=execute($name,$args,$kid);}finally{unlock_mutation($lock);}
+        try{v5_require_writes();$out=execute($name,$args,$kid);}finally{unlock_mutation($lock);}
     }
     finish_write($option,$record,$out);
     return $out;

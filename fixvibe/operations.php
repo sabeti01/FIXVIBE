@@ -6,12 +6,13 @@ require_once __DIR__.'/workspace.php';
 function extra_catalog($add){
     $add('clone_theme','Copy active stylesheet directory and theme settings to an isolated installed theme. Single site only.','',true);
     $add('create_classic_theme','Create a minimal classic theme as an inactive draft.','title',true);
-    $add('theme_status','Read live and draft version hashes, Customizer URL and rollback target.');
+    $add('theme_status','Live and draft versions, rollback target and optional php_draft.slug for inert PHP editing. Publish PHP only in the WordPress FIXVIBE panel.');
     $add('draft_list','List text files for the exact draft slug.','slug ?query');
     $add('draft_read','Read an isolated draft file with hash.','slug path');
-    $add('draft_write','Create or replace non-PHP draft text. Use new or current hash.','slug path sha256 content',true);
-    $add('draft_edit','Replace one exact match in a non-PHP draft text file.','slug path sha256 before after',true);
-    $add('draft_delete','Delete a non-PHP draft text file.','slug path sha256',true);
+    $add('draft_write','Create (sha256 new) or fully replace draft text. PHP requires the private php_draft.slug and administrator consent.','slug path sha256 content',true);
+    $add('draft_edit','Replace one exact match in draft text. For existing PHP use only php_draft.slug from theme_status. Never executes PHP.','slug path sha256 before after',true);
+    $add('draft_batch','Save up to 32 private PHP changes atomically.','slug input',true);
+    $add('draft_delete','Delete draft text by hash. PHP requires the private php_draft.slug and administrator consent.','slug path sha256',true);
     $add('publish_theme','Switch to the reviewed draft slug and version. Retains previous theme.','slug version',true);
     $add('restore_theme','Switch back to previous slug using current live version.','slug version',true);
     $add('discard_theme','Remove an unpublished FIXVIBE draft by slug and version.','slug version',true);

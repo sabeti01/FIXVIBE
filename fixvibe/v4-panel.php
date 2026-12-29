@@ -29,12 +29,14 @@ function v4_panel(){
             $warning=true;
             $notice=!onboarding_fa()?match($e->getMessage()){
                 'status_required'=>'Enable operation status when enabling changes.',
+                'incomplete_php_permissions'=>'Select all three PHP draft tools together, or disable all three.',
                 'direct_expiry_required'=>'Choose a duration for direct drafts.',
                 'confirm_required'=>'Select at least one permission and confirm your choice.',
                 'stale_policy'=>'Reload to review the latest permissions.',
                 default=>'Save failed. Check administrator permissions and site requirements.'
             }:match($e->getMessage()){
                 'status_required'=>'برای هر تغییر، «پیگیری با شناسهٔ درخواست» را هم فعال کنید.',
+                'incomplete_php_permissions'=>'هر سه ابزار پیش‌نویس PHP را با هم فعال یا غیرفعال کنید.',
                 'direct_expiry_required'=>'برای اجرای مستقیم مدت انتخاب کنید.',
                 'confirm_required'=>'گزینهٔ تأیید را انتخاب کنید.',
                 'stale_policy'=>'فرم قدیمی است. صفحه را تازه‌سازی کنید.',

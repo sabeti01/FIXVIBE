@@ -72,11 +72,11 @@ export async function probeStatus(c){
    return wp(c,'connector_status')
  }
 }
-export async function wp(c,name,args={},request_id,v4){
+export async function wp(c,name,args={},request_id,v4,observe){
  if(c.expires&&Date.parse(c.expires)<=Date.now())throw new Problem('expired','مجوز منقضی شده است. از وردپرس دوباره وصل شوید.')
  // Only receipt-aware plugins register /intent. A downgrade must fail closed even after pairing.
  const url=request_id?c.url.replace(/mcp$/,'intent'):c.url
- const data=await remote(url,{jsonrpc:'2.0',id:1,method:'tools/call',params:{name,arguments:args,site_id:id(c),request_id,v4}},{Authorization:'Bearer '+c.key})
+ const data=await remote(url,{jsonrpc:'2.0',id:1,method:'tools/call',params:{name,arguments:args,site_id:id(c),request_id,v4,observe}},{Authorization:'Bearer '+c.key})
  if(data.error?.code===-32602)return msg({code:'unsupported',error:'نسخه، سطح دسترسی کلید و پارامترهای ابزار را بررسی کنید.'},true)
  const result=data.result
  if(typeof result?.content?.[0]?.text!=='string')throw new Problem('protocol','Invalid WordPress response')

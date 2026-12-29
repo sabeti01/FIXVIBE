@@ -30,7 +30,7 @@ async function pair(owner,site=one,extra={}){
  const route=rest_url.replace(/mcp$/,'pair')
  const ticket=['FX2',Buffer.from(route).toString('base64url'),hex(16),hex(24)].join('.')
  globalThis.fetch=async (url,opts)=>{
-   if(url===route)return Response.json({...link,key,expires:new Date(Date.now()+86400000).toISOString()})
+   if(url===route)return Response.json({...link,key,expires:new Date(Date.now()+(extra.days||1)*86400000).toISOString()})
    assert.equal(opts.headers.Authorization,'Bearer '+key)
    if(url.endsWith('/disconnect'))return Response.json({revoked:true})
    assert.equal(url,rest_url)
@@ -73,6 +73,30 @@ async function operation(ctx,tool='draft_create',request_id=randomUUID(),args={t
  return {...result,request_id,tool,installation_id:c.v4.installation_id,epoch:c.v4.epoch}
 }
 
+test('Review grant survives standard refresh but cannot outlive OAuth consent',async t=>{
+ const start=Date.now(),owner=hex(32)
+ let offset=0
+ try{
+   t.mock.timers.enable({apis:['Date'],now:start})
+   await pair(owner,one,{days:60})
+   const session=await (await consent(owner)).issue(draft)
+   const first=await operation(await session.context())
+   for(offset of [900,960,86400,30*86400-1]){
+     t.mock.timers.setTime(start+offset*1000)
+     if(offset!==960)assert.equal(await session.context(),null)
+     await session.refresh()
+     const next=await operation(await session.context())
+     assert.equal(next.grant,first.grant)
+     assert.equal(next.actor,first.actor)
+     assert.equal(next.direct,false)
+     assert.equal((await check(next)).valid,true)
+   }
+   offset=30*86400
+   t.mock.timers.setTime(start+offset*1000)
+   assert.equal(await session.context(),null)
+   await assert.rejects(session.refresh(),error('invalid_grant'))
+ }finally{t.mock.timers.reset()}
+})
 test('T04/T08 exact v4 handshake rejects stale schema, mismatched installation, path and elevated modes',async()=>{
  const owner=hex(32)
  const install=randomUUID()
@@ -263,7 +287,7 @@ test('T09/T17 direct expiry restores review and dependent grants shrink on revoc
  assert.deepEqual((await session.context()).sites[0].v4.tools,{site_info:'read'})
  await assert.rejects(check(pending),error('invalid_grant'))
 })
-test('T12/T32 CAS coalesces retries, rejects a changed intent and enforces a durable shared quota',async t=>{
+test('T12/T32 CAS coalesces retries, rejects a changed intent and accepts sequential work beyond the former quota',async t=>{
  const owner=hex(32)
  await pair(owner)
  const ctx=await (await (await consent(owner)).issue(direct)).context()
@@ -275,9 +299,32 @@ test('T12/T32 CAS coalesces retries, rejects a changed intent and enforces a dur
  for(const q of copies)assert.ok((await check(q)).valid)
  await operation(ctx,'draft_create',req,{title:'Private text',type:'post'})
  await assert.rejects(operation(ctx,'draft_create',req,{title:'Different'}),error('request_id_reused'))
- for(let i=0;i<11;i++)await operation(ctx)
- await assert.rejects(operation(ctx),error('rate_limited'))
+ for(let i=0;i<20;i++)await operation(ctx)
  const list=await env.BUCKET.list({prefix:'central-v4/intents/'})
- assert.equal(list.objects.length-before,12)
+ assert.equal(list.objects.length-before,21)
  for(const obj of list.objects)assert.doesNotMatch(await (await env.BUCKET.get(obj.key)).text(),/Private text|fxv_|example[.]org/)
+})
+test('Independent gateway modules share one intent winner and reject mismatched replay after a lost PUT reply',async()=>{
+ const owner=hex(32)
+ await pair(owner)
+ const ctx=await (await (await consent(owner)).issue(draft)).context()
+ const other=await import('../src/central-grant.js?independent')
+ const id=randomUUID()
+ const reserve=(fn,args,cfg=env)=>fn(cfg,ctx,ctx.sites[0],'draft_create',id,args)
+ const args=[{type:'post',title:'A'},{type:'post',title:'B'}]
+ const race=await Promise.allSettled([reserve(v4Context,args[0]),reserve(other.v4Context,args[1])])
+ assert.equal(race.filter(x=>x.status==='fulfilled').length,1)
+ const winner=race.findIndex(x=>x.status==='fulfilled')
+ assert.equal(race[1-winner].reason.data.code,'request_id_reused')
+ const lost={...env,BUCKET:{
+   get:key=>env.BUCKET.get(key),
+   async put(...input){await env.BUCKET.put(...input);throw Error('lost reply')}
+ }}
+ await reserve(other.v4Context,args[winner],lost)
+ await assert.rejects(reserve(v4Context,args[1-winner],lost),error('request_id_reused'))
+ const fresh=randomUUID()
+ await v4Context(lost,ctx,ctx.sites[0],'draft_create',fresh,args[0])
+ await assert.rejects(other.v4Context(env,ctx,ctx.sites[0],'draft_create',fresh,args[1]),error('request_id_reused'))
+ const unavailable={...env,BUCKET:{get:async()=>null,put:async()=>{throw Error('offline')}}}
+ await assert.rejects(reserve(v4Context,args[winner],unavailable),error('reservation_unavailable'))
 })

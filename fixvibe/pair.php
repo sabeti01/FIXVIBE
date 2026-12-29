@@ -95,6 +95,7 @@ function disconnect_central($r){
         $label=$keys[$kid]['name'];
         unset($keys[$kid]);
         if(!update_option('fxv_keys',$keys,false))return new \WP_Error('failed','Revocation failed.',['status'=>500]);
+        php_draft_forget($kid);
     }finally{unlock_mutation($lock);}
     log_event($label,'لغو دسترسی از درگاه مرکزی');
     return new \WP_REST_Response(['revoked'=>true],200,['Cache-Control'=>'private, no-store']);
@@ -132,7 +133,14 @@ add_action('admin_post_fxv_start',function(){
     $private_review=$profile==='private_review';
     $preset=[];
     $expected=null;
-    if($profile==='v4_review'||$private_review){
+    $launch=$profile==='v6_launch';
+    $revision=V4_REVISION;
+    if($launch){
+        $preset=v6_launch_policy();
+        if(!$preset)wp_die('Reload to verify current permissions.','',['response'=>403,'back_link'=>true]);
+        check_admin_referer('v6:'.onboarding_consent_action($preset),'fxv_launch_nonce');
+        $profile='public_v4';
+    }elseif($profile==='v4_review'||$private_review){
         if(!$private_review)$preset=onboarding_preset();
         if(($_POST['fxv_management']??'')!=='1'||($private_review?!onboarding_private_review():!$preset))
             wp_die(onboarding_text('Review and confirm access first.','ابتدا مجوزها را بررسی و تأیید کنید.'),'',['response'=>403,'back_link'=>true]);
@@ -147,7 +155,12 @@ add_action('admin_post_fxv_start',function(){
         }
     }
     if($origin===CENTRAL_GATEWAY){
-        $check=v4_gateway_check($detail,$profile==='public_v4');
+        $allow_previous=$launch||($expected['revision']??null)===V6_PREVIOUS;
+        $check=v4_gateway_check($detail,$profile==='public_v4',$allow_previous);
+        if($launch&&!empty($detail['previous'])){
+            $preset=v6_common_launch($preset);
+            $revision=V6_PREVIOUS;
+        }
         // Keep legacy ChatGPT pairing usable with older gateways. Codex requires
         // explicit server support before creating a ticket or saving any policy.
         if($client==='codex'&&$check==='ready'&&($detail['codex_loopback']??false)!==true)$check='codex_disabled';
@@ -155,7 +168,7 @@ add_action('admin_post_fxv_start',function(){
             wp_die(esc_html(v4_gateway_notice($check,$detail)),'FIXVIBE',['response'=>503,'back_link'=>true]);
     }
     try{
-        if($preset)$expected=v4_set_policy($preset,0,0)+v4_location();
+        if($preset)$expected=v4_set_policy($preset,0,0,$revision)+v4_location();
         $ticket=make_pair($profile,$private_review,$expected);
         if($origin===CENTRAL_GATEWAY&&!empty($detail['form_handoff']))v4_post_handoff($ticket,$client,$profile);
         $fragment='#pair='.rawurlencode($ticket);

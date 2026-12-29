@@ -77,6 +77,11 @@
 #fxv .band ul{padding-inline-start:20px;list-style:disc}
 #fxv #fxv-consent ul{max-height:240px;overflow:auto}
 #fxv .fxv-actions{display:flex;flex-wrap:wrap;gap:12px;margin:12px 0}
+#fxv #fxv-web-setup summary{cursor:pointer;font-weight:600}
+#fxv #fxv-web-setup .fxv-resume-setup{display:inline-flex;min-height:44px;align-items:center;justify-content:center;box-sizing:border-box;padding:8px 16px;border:1px solid #d5e0ed;border-radius:9px;color:#143785;background:white;text-align:center;text-decoration:none}
+#fxv #fxv-web-setup .fxv-resume-setup:hover{text-decoration:underline}
+#fxv #fxv-endpoint{max-width:36rem;text-align:left;background:white;color:#182842;margin:0 0 8px}
+#fxv #fxv-copy-result{display:block;margin-block:6px}
 #fxv .fxv-actions .fxv-resume{border-radius:9px;min-height:44px;background:#a8f3d9;color:#132d46;font-weight:700;text-decoration:none;padding:8px 18px}
 #fxv .fxv-actions :nth-child(2){background:white;color:#1247b7}
 #fxv .fxv-drawer{padding:14px 3%;background:white;border:1px solid var(--line);border-radius:12px;margin-block:8px}

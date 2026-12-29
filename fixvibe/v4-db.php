@@ -145,7 +145,7 @@ function v4_capacity($record){
     global $wpdb;
     $row=$wpdb->get_row($wpdb->prepare("SELECT COUNT(*) AS n, SUM(LENGTH(sealed)) AS bytes FROM {$wpdb->prefix}fxv_operations WHERE purge_at>%d",time()),ARRAY_A);
     $limit=max(8,min(512,(int)apply_filters('fixvibe_v4_ledger_mb',64)))*1024*1024;
-    v4_require($row&&(!$wpdb->last_error)&&(int)$row['n']<5000&&(int)$row['bytes']+strlen(v4_seal_record($record))+262144<=$limit,'snapshot_capacity');
+    v4_require($row&&(!$wpdb->last_error)&&(int)$row['bytes']+strlen(v4_seal_record($record))+262144<=$limit,'snapshot_capacity');
 }
 function v4_check_resource($r){
     global $wpdb;

@@ -1,8 +1,29 @@
-# FIXVIBE 4.5.0-rc.1 operator guide
+# FIXVIBE 6.0.0-rc.3 operator guide
+
+Use [the RC6 checklist](v6.md) first. Validate a compatible gateway on isolated storage before pairing the new plugin. Three new public tools support owner-scoped PHP text drafts. Legacy authorizations cannot acquire them. Private PHP text drafts retain [separate scope, review and recovery](php-drafts-51.md).
 
 ## Release status
 
-The public review rollout is active. Stable distribution remains on hold. Compare the deployed gateway digest with the local candidate before testing. A staging origin must use a separate registered issuer, client and audience, isolated accounts and storage, and a matching test plugin build. The standard ZIP pins the public origin. Never route a test identity into production. See the [client matrix](client-compatibility.md), [publisher dossier](client-submission.md) and [private gateway](PUBLISHER.md).
+This guide covers a staging candidate. Verify the deployed gateway version, digest and actual rollout settings independently before testing. A staging origin must use a separate registered issuer, client and audience, isolated accounts and storage, and a matching test plugin build. The standard ZIP pins the public origin. Never route a test identity into production. See the [client matrix](client-compatibility.md), [publisher dossier](client-submission.md) and [private gateway](PUBLISHER.md).
+
+## Throughput and recovery
+
+The RC2 central gateway removes the proposal and read counters previously enforced at 12 and 90 requests per minute. Historical `quota` fields in the frozen `public_v4` registry remain for contract compatibility. They do not determine admission in this build. WordPress approval rules, token validity, pairing and OAuth abuse controls, hosting limits and rollback storage still apply. Updating only the WordPress ZIP leaves the deployed gateway unchanged.
+
+Each running Worker isolate checks concurrent work before dispatch. MCP and verified WordPress callbacks have separate capacity so pending requests can complete their authorization checks.
+
+| Scope | Concurrent requests in one isolate |
+|---|---|
+| MCP or callback processing | 128 per lane |
+| Authenticated account | 8 per lane |
+| Installation | 4 per lane |
+| Public v4 catalog and fleet requests | 2 per account for each category, within the MCP limits |
+
+These are local controls. Multiple isolates can accept more work in aggregate. Monitor load at the hosting boundary, including the origin, storage errors, callback failures and database contention. Keep provider protections in place. Cross-isolate duplicate handling depends on encrypted conditional intent creation in shared storage and WordPress's own mutation lock and receipts. Capacity is released on completion or error.
+
+- A busy tool call returns an MCP tool error with `gateway_busy`, `dispatched: false`, and `retry_after_ms`. A busy catalog returns JSON-RPC error `-32002`. Both can use HTTP 200. Inspect the protocol response and honor the delay. Reduce concurrency before resuming.
+- A busy grant callback returns HTTP 503. WordPress must fail closed if live validation is unavailable. Reconcile the original receipt before any further action. A lost response or `unknown` outcome must never trigger automatic write replay or a replacement request ID.
+- After building, run `node --test tests/public-pressure.test.mjs tests/v4-grant.test.mjs` locally. The first suite exercises 125 sequential proposals, callbacks and reads through the compiled Worker with a synthetic WordPress peer. The second covers lost storage replies, conflicting intents and live authorization. Use a disposable WordPress fixture for independent readback and rollback. Never run load tests against public or customer installations.
 
 ## Public review controls
 
@@ -17,7 +38,7 @@ The public review rollout is active. Stable distribution remains on hold. Compar
 * WordPress policy, profile revision, installation ID and path, effective OAuth scope, capabilities, plugin availability, server gates and approval determine actual execution. Check status again after changes. Direct low-risk draft creation requires separate timed opt-in. Do not bind a new client by silently reusing another account's authorization.
 * Connection verification is an authenticated read. It never approves work. The server retries one short 502/503/504 response to the read-only status check after randomized delay. A failed private preflight returns not_submitted. A lost intent response needs a receipt lookup with the same request ID. Never restart a mutation under a new ID to work around an unknown outcome.
 * A second private pairing for the same installation checks the saved grant before making a new key. Replacement requires separate consent, valid for five minutes and bound to the account, invitation and stored registry version. Select Keep to leave the existing key unchanged. If a replacement did succeed, check the old key in WordPress and revoke it there. The gateway cannot prove an unused key has been erased from the site.
-* Review-key writes require WordPress approval. Some sensitive operations also require reauthentication. Use targeted changes, record the before/after state and inspect the rendered result. Preserve independent backups for unsupported rollback paths. Package changes remain gated on a separately authorized recovery adapter. A host test cannot certify a customer backup.
+* WordPress enforces the review policy on every write. Eligible changes may use an explicit [temporary session or saved draft permission](v5-sessions.md) for the same grant. Some sensitive operations also require reauthentication. Use targeted changes, record the before/after state and inspect the rendered result. Preserve independent backups for unsupported rollback paths. Package changes remain gated on a separately authorized recovery adapter. A host test cannot certify a customer backup.
 
 ## Reproducible verification
 

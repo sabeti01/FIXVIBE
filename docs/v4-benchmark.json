@@ -6,70 +6,70 @@
       "sha256": "8d4780da365ba35685954ed8aad896bfc4ebbfef6c7c7b4cb145d0f5dd072473",
       "list": {
         "samples": 4,
-        "p50_ms": 8.29,
-        "p95_ms": 13.11,
-        "p99_ms": 13.11,
+        "p50_ms": 14.87,
+        "p95_ms": 25.48,
+        "p99_ms": 25.48,
         "max_bytes": 5116
       },
       "site_info": {
         "samples": 20,
-        "p50_ms": 9.71,
-        "p95_ms": 12.15,
-        "p99_ms": 12.54,
+        "p50_ms": 15.5,
+        "p95_ms": 19.51,
+        "p99_ms": 22.3,
         "max_bytes": 249
       },
       "read_content": {
         "samples": 20,
-        "p50_ms": 10.33,
-        "p95_ms": 13.38,
-        "p99_ms": 13.49,
+        "p50_ms": 14.09,
+        "p95_ms": 17.85,
+        "p99_ms": 18.04,
         "max_bytes": 172
       },
       "proposal": {
         "samples": 10,
-        "p50_ms": 8.93,
-        "p95_ms": 14.51,
-        "p99_ms": 14.51,
+        "p50_ms": 15.04,
+        "p95_ms": 18.95,
+        "p99_ms": 18.95,
         "max_bytes": 196
       }
     },
     {
-      "fixvibe": "5.0.0-beta.1",
-      "sha256": "b781035743d0dba8786cb54c472ae3392d7d3cb6a22a783f21c4d1b91f35a0bc",
+      "fixvibe": "6.0.0-rc.2",
+      "sha256": "01cdac6c1f6a5c2115fecd9153e6584571b7f636e047c8c34347de67b8733802",
       "list": {
         "samples": 4,
-        "p50_ms": 9.84,
-        "p95_ms": 10.99,
-        "p99_ms": 10.99,
+        "p50_ms": 14.36,
+        "p95_ms": 22.86,
+        "p99_ms": 22.86,
         "max_bytes": 4127
       },
       "site_info": {
         "samples": 20,
-        "p50_ms": 23.89,
-        "p95_ms": 30.28,
-        "p99_ms": 40.72,
-        "max_bytes": 249
+        "p50_ms": 14.45,
+        "p95_ms": 17.73,
+        "p99_ms": 24.79,
+        "max_bytes": 247
       },
       "read_content": {
         "samples": 20,
-        "p50_ms": 26.88,
-        "p95_ms": 33.63,
-        "p99_ms": 34.81,
+        "p50_ms": 14.07,
+        "p95_ms": 18.59,
+        "p99_ms": 27.28,
         "max_bytes": 172
       },
       "proposal": {
         "samples": 10,
-        "p50_ms": 36.18,
-        "p95_ms": 48.28,
-        "p99_ms": 48.28,
+        "p50_ms": 26.17,
+        "p95_ms": 34.42,
+        "p99_ms": 34.42,
         "max_bytes": 265
       },
       "connection_status": {
         "samples": 30,
-        "p50_ms": 10.07,
-        "p95_ms": 13.8,
-        "p99_ms": 14.33,
-        "max_bytes": 512
+        "p50_ms": 13.58,
+        "p95_ms": 21.13,
+        "p99_ms": 22.16,
+        "max_bytes": 510
       }
     }
   ]

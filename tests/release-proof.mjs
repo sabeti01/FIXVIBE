@@ -28,6 +28,10 @@ for(const [digest,name] of lines){
      assert.ok(existsSync(relative)&&read(relative).equals(data),relative)
    }
    if(name===root+'.zip'){
+     if(path==='fixvibe/fixvibe-chatgpt.zip'){
+       assert.ok(read('dist/FIXVIBE-ChatGPT-'+pkg.version+'.zip').equals(data))
+       continue
+     }
      assert.match(path,/^fixvibe\/[a-z\d._-]+\.(php|css|js|txt|woff2)$/)
      assert.ok(read(path).equals(data),path)
    }

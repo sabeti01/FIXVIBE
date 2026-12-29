@@ -2,7 +2,7 @@ import {Miniflare} from 'miniflare'
 import fs from 'node:fs'
 import {randomBytes,randomUUID,createHash} from 'node:crypto'
 import assert from 'node:assert/strict'
-import {revision} from '../src/v4-catalog.js'
+import {revision as currentRevision,previous as v5Revision} from '../src/v4-catalog.js'
 import pkg from '../package.json' with {type:'json'}
 const gateway='https://fixvibe-connect.fixam01.chatgpt.site'
 const site='sample.example.org',root='https://'+site+'/wp-json/fixvibe/v1/'
@@ -10,11 +10,13 @@ const callback='https://chatgpt.com/connector_platform_oauth_redirect'
 const resource=gateway+'/api/mcp'
 const hex=n=>randomBytes(n).toString('hex')
 const sha=value=>createHash('sha256').update(value).digest('hex')
-async function run(baseline,previous=false){
- const script=fs.readFileSync(baseline?process.env.FXV_CENTRAL_BASELINE:previous?process.env.FXV_CENTRAL_RC1:'dist/central/index.js','utf8')
+export async function run(baseline,previous=false,rcComparison=null){
+ const script=rcComparison?.script??fs.readFileSync(baseline?process.env.FXV_CENTRAL_BASELINE:previous?process.env.FXV_CENTRAL_RC1:'dist/central/index.js','utf8')
  if(previous)assert.equal(sha(script),'f910c59d8a0353d96c1cd1b4861db56b37619f99634e2070501caeb251a07aec')
  if(baseline)assert.equal(sha(script),'8d4780da365ba35685954ed8aad896bfc4ebbfef6c7c7b4cb145d0f5dd072473')
- const profile=baseline?'content':'public_v4',fixvibe=baseline?'3.3.0':pkg.version
+ const profile=baseline?'content':'public_v4',fixvibe=baseline?'3.3.0':rcComparison?.version??pkg.version
+ // Each known historical binary needs its own matching WordPress contract.
+ const revision=previous||fixvibe==='5.0.0-beta.1'?v5Revision:currentRevision
  const details={central:true,read:true,management:false,draft_direct:false,review:true,profile,site,fixvibe,
   expires:new Date(Date.now()+86400000).toISOString(),rest_url:root+'mcp',installation_id:randomUUID(),epoch:1,direct_until:0,revision,
   tools:{site_info:'read',read_content:'read',operation_status:'read',draft_create:'review'}}
@@ -58,7 +60,7 @@ async function run(baseline,previous=false){
     return {ms,bytes:Buffer.byteLength(data)}
   }
   const metrics={fixvibe,sha256:sha(script)}
-  for(const [name,n] of [['list',4],['site_info',20],['read_content',20],['proposal',10],...baseline?[]:[['connection_status',30]]]){
+  for(const [name,n] of rcComparison?['list','site_info','read_content','proposal','connection_status'].map(k=>[k,9]):[['list',4],['site_info',20],['read_content',20],['proposal',10],...baseline?[]:[['connection_status',30]]]){
    const times=[]
    for(let i=0;i<n;i++){
      const request_id=randomUUID()
@@ -68,11 +70,13 @@ async function run(baseline,previous=false){
        {name:name==='proposal'?(baseline?'change_content':'draft_create'):name,arguments:args}))
    }
    const sorted=times.map(x=>x.ms).sort((a,b)=>a-b)
+   if(rcComparison){metrics[name]=sorted;continue}
    metrics[name]={samples:n,p50_ms:+sorted[Math.ceil(n*.5)-1].toFixed(2),p95_ms:+sorted[Math.ceil(n*.95)-1].toFixed(2),p99_ms:+sorted[Math.ceil(n*.99)-1].toFixed(2),max_bytes:Math.max(...times.map(x=>x.bytes))}
   }
   return metrics
  }finally{await mf.dispose()}
 }
+if(!process.env.FXV_COMPARE_LOCAL){
 const report={method:'Local Miniflare R2 and synthetic WordPress transport. OAuth PKCE. Sequential, no network or PHP. Includes cold calls.',runs:[]}
 if(process.env.FXV_CENTRAL_RC1){
  report.method+=' Three ABBA blocks, previous pilot vs public approval, fresh storage for each run.'
@@ -83,3 +87,4 @@ if(process.env.FXV_CENTRAL_RC1){
 }
 console.log(JSON.stringify(report,null,2))
 fs.writeFileSync(process.env.FXV_CENTRAL_RC1?'docs/rollout-benchmark.json':'docs/v4-benchmark.json',JSON.stringify(report,null,2)+'\n')
+}

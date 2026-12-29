@@ -1,0 +1,236 @@
+{
+  "method": "Alternating AB and BA pairs per task, 2 warm-ups then 102 pairs, simulated WordPress and isolated Miniflare instances",
+  "beta_sha256": "efaa423208b685c3c386ea105f2b4e455037dfa64397f90245cd72be509ee767",
+  "candidate_sha256": "d285c933667bb4d5d7fc6cd825c177eed4a3538a2f1fef3c548d54597af01d44",
+  "version": "5.0.0-rc.3",
+  "pairs": {
+    "status": {
+      "beta": {
+        "samples": 102,
+        "p50_ms": 6.217,
+        "p95_ms": 8.96,
+        "wp_calls": [
+          0
+        ]
+      },
+      "candidate": {
+        "samples": 102,
+        "p50_ms": 6.496,
+        "p95_ms": 10.332,
+        "wp_calls": [
+          0
+        ]
+      },
+      "faster_pairs": 45
+    },
+    "source": {
+      "beta": {
+        "samples": 102,
+        "p50_ms": 12.294,
+        "p95_ms": 16.298,
+        "wp_calls": [
+          2
+        ]
+      },
+      "candidate": {
+        "samples": 102,
+        "p50_ms": 9.633,
+        "p95_ms": 12.972,
+        "wp_calls": [
+          1
+        ]
+      },
+      "faster_pairs": 86
+    },
+    "css_request": {
+      "beta": {
+        "samples": 102,
+        "p50_ms": 56.662,
+        "p95_ms": 86.38,
+        "wp_calls": [
+          5
+        ]
+      },
+      "candidate": {
+        "samples": 102,
+        "p50_ms": 52.022,
+        "p95_ms": 84.76,
+        "wp_calls": [
+          4
+        ]
+      },
+      "faster_pairs": 74
+    },
+    "elementor": {
+      "beta": {
+        "samples": 102,
+        "p50_ms": 66.891,
+        "p95_ms": 118.823,
+        "wp_calls": [
+          5
+        ]
+      },
+      "candidate": {
+        "samples": 102,
+        "p50_ms": 60.036,
+        "p95_ms": 97.729,
+        "wp_calls": [
+          4
+        ]
+      },
+      "faster_pairs": 71
+    },
+    "draft": {
+      "beta": {
+        "samples": 102,
+        "p50_ms": 43.39,
+        "p95_ms": 59.334,
+        "wp_calls": [
+          4
+        ]
+      },
+      "candidate": {
+        "samples": 102,
+        "p50_ms": 40.611,
+        "p95_ms": 55.429,
+        "wp_calls": [
+          3
+        ]
+      },
+      "faster_pairs": 73
+    },
+    "media": {
+      "beta": {
+        "samples": 102,
+        "p50_ms": 14.569,
+        "p95_ms": 20.352,
+        "wp_calls": [
+          1
+        ]
+      },
+      "candidate": {
+        "samples": 102,
+        "p50_ms": 14.006,
+        "p95_ms": 18.958,
+        "wp_calls": [
+          1
+        ]
+      },
+      "faster_pairs": 55
+    },
+    "diagnostics": {
+      "beta": {
+        "samples": 102,
+        "p50_ms": 13.434,
+        "p95_ms": 19.693,
+        "wp_calls": [
+          1
+        ]
+      },
+      "candidate": {
+        "samples": 102,
+        "p50_ms": 13.258,
+        "p95_ms": 19.413,
+        "wp_calls": [
+          1
+        ]
+      },
+      "faster_pairs": 59
+    },
+    "fleet": {
+      "beta": {
+        "samples": 102,
+        "p50_ms": 16.205,
+        "p95_ms": 21.959,
+        "wp_calls": [
+          2
+        ]
+      },
+      "candidate": {
+        "samples": 102,
+        "p50_ms": 16.827,
+        "p95_ms": 23.079,
+        "wp_calls": [
+          2
+        ]
+      },
+      "faster_pairs": 49
+    },
+    "selective_merge": {
+      "beta": {
+        "samples": 102,
+        "p50_ms": 40.977,
+        "p95_ms": 56.136,
+        "wp_calls": [
+          4
+        ]
+      },
+      "candidate": {
+        "samples": 102,
+        "p50_ms": 36.847,
+        "p95_ms": 51.443,
+        "wp_calls": [
+          3
+        ]
+      },
+      "faster_pairs": 83
+    },
+    "undo_only": {
+      "beta": {
+        "samples": 102,
+        "p50_ms": 44.722,
+        "p95_ms": 56.902,
+        "wp_calls": [
+          4
+        ]
+      },
+      "candidate": {
+        "samples": 102,
+        "p50_ms": 40.946,
+        "p95_ms": 57.916,
+        "wp_calls": [
+          3
+        ]
+      },
+      "faster_pairs": 71
+    },
+    "restore_file": {
+      "beta": {
+        "samples": 102,
+        "p50_ms": 51.826,
+        "p95_ms": 76.485,
+        "wp_calls": [
+          4
+        ]
+      },
+      "candidate": {
+        "samples": 102,
+        "p50_ms": 46.935,
+        "p95_ms": 72.111,
+        "wp_calls": [
+          3
+        ]
+      },
+      "faster_pairs": 69
+    },
+    "read_page": {
+      "beta": {
+        "samples": 102,
+        "p50_ms": 12.665,
+        "p95_ms": 19.861,
+        "wp_calls": [
+          1
+        ]
+      },
+      "candidate": {
+        "samples": 102,
+        "p50_ms": 12.885,
+        "p95_ms": 19.803,
+        "wp_calls": [
+          1
+        ]
+      },
+      "faster_pairs": 55
+    }
+  }
+}

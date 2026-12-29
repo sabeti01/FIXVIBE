@@ -3,7 +3,7 @@ Tags: ai, mcp, wordpress, editor, automation
 Requires at least: 6.4
 Tested up to: 7.2
 Requires PHP: 8.0
-Stable tag: 5.0.0-beta.1
+Stable tag: 6.0.0-rc.3
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/old-licenses/gpl-2.0.html
 
@@ -11,7 +11,9 @@ Connect a WordPress site to an eligible AI client. Choose what it can read and r
 
 == Description ==
 
-Beta for isolated staging. A compatible gateway supporting the public v4 profile is required for public management. Existing permissions are preserved. No public listing or universal account availability is implied.
+Release candidate for isolated staging. A compatible gateway supporting the public v4 profile is required for public management. Existing permissions are preserved. No public listing or universal account availability is implied.
+
+Administrators may separately opt into plain post draft creation and scoped revision until revoked. This selection survives WordPress logout and has no usage quota or idle deadline. Every request needs valid site access, a live OAuth grant, and rollback capacity. Stop all changes in the FIXVIBE panel to pause writes and clear saved selections, temporary sessions and editor trust. Resuming does not recreate them.
 
 On single-site HTTPS installations, the approving administrator can select eligible tools when reviewing the first change. A verified change opens a session for up to 15 minutes and 20 further reversible changes. All conversations sharing the same authorization are covered. End the session in FIXVIBE or log out of the approving WordPress session. High-risk changes still require individual review.
 
@@ -64,7 +66,11 @@ Vazirmatn Arabic subset via Fontsource, SIL OFL. See font-license.txt.
 
 == Changelog ==
 
-= 5.0.0-beta.1 =
+= 5.1.0-rc.1 =
+
+* Private PHP text drafts for existing theme files. One administrator review per release. Staging only.
+
+= 5.0.0-rc.3 =
 
 * Add connection diagnostics and client setup guidance. Review permissions before pairing.
 
@@ -75,7 +81,11 @@ Vazirmatn Arabic subset via Fontsource, SIL OFL. See font-license.txt.
 
 == Upgrade Notice ==
 
-= 5.0.0-beta.1 =
+= 5.1.0-rc.1 =
+
+No automatic grants. Publication switches to a copy of the active theme. Test on a disposable copy first.
+
+= 5.0.0-rc.3 =
 
 Opt-in administrative sessions. Test on a copy and retain a backup.
 

@@ -1,6 +1,19 @@
 (()=>{
  const root=document.querySelector('#fxv');
  if(!root)return;
+ const copyServer=root.querySelector('#fxv-copy-endpoint')
+ if(copyServer)copyServer.onclick=async()=>{
+   const field=root.querySelector('#fxv-endpoint')
+   const output=root.querySelector('#fxv-copy-result')
+   const fa=root.lang==='fa'
+   try{
+     await navigator.clipboard.writeText(field.value)
+     output.textContent=fa?'نشانی کپی شد.':'Server address copied.'
+   }catch{
+     field.focus();field.select()
+     output.textContent=fa?'نشانی انتخاب شد. آن را کپی کنید.':'Address selected. Copy it manually.'
+   }
+ }
  const probe=root.querySelector('#fxv-probe')
  if(probe)probe.onclick=async()=>{
    const output=root.querySelector('#fxv-probe-result')
@@ -21,6 +34,16 @@
        :t('Check REST routing, firewall and cache. HTTP ','مسیر REST، فایروال و کش را بررسی کنید. کد ')+r.status
    }catch{output.textContent=t('Check network, redirects and HTTPS.','شبکه، تغییر مسیر و HTTPS را بررسی کنید.')}
    finally{clearTimeout(timer);probe.disabled=false}
+ }
+ const launch=root.querySelector('#fxv-launch')
+ if(launch){
+   const state=launch.querySelector('[role=status]')
+   launch.addEventListener('submit',event=>{
+     if(launch.getAttribute('aria-busy')==='true'){event.preventDefault();return}
+     launch.setAttribute('aria-busy','true')
+     state.textContent=root.lang==='fa'?'در حال بررسی درگاه…':'Checking gateway…'
+   })
+   window.addEventListener('pageshow',()=>{launch.removeAttribute('aria-busy');state.textContent=''})
  }
  const form=root.querySelector('#fxv-connect')
  if(form){

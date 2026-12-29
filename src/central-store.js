@@ -1,7 +1,7 @@
 // Public deployment only. The Sites edge authenticates the visitor, not the browser.
 import {hash,un,vault,wp,remote,unpack,id,Problem,problem} from './core.js'
 import {EncryptJWT,jwtDecrypt} from 'jose'
-import {registry,revision} from './v4-catalog.js'
+import {registry,compatible} from './v4-catalog.js'
 
 export const origin='https://fixvibe-connect.fixam01.chatgpt.site'
 export const audience=origin+'/api/mcp'
@@ -59,7 +59,30 @@ export function fields(search){
  if(new Set(entries.map(([k])=>k)).size!==entries.length)fail()
  return Object.fromEntries(entries)
 }
-// Per-isolate burst control. Permanent state is bounded separately in the account object.
+// Bound work in progress, not the number of edits completed. Keys are
+// authenticated account and registered installation identities only. Local
+// load shedding cannot coordinate Workers. Intent CAS and the WordPress
+// mutation lock remain authoritative across isolates.
+const inflight=new Map()
+export function admit(sub,sites,kind='call'){
+ const lane=kind==='callback'?'callback':'mcp'
+ const keys=[[lane,128],[lane+'/account/'+sub,8]]
+ if(kind==='fleet'||kind==='list')keys.push([kind+'/'+sub,2])
+ for(const site of new Set(sites))keys.push([lane+'/site/'+site,4])
+ if(keys.some(([key,max])=>(inflight.get(key)||0)>=max))return null
+ for(const [key] of keys)inflight.set(key,(inflight.get(key)||0)+1)
+ let released=false
+ return ()=>{
+   if(released)return
+   released=true
+   for(const [key] of keys){
+     const count=inflight.get(key)-1
+     if(count)inflight.set(key,count)
+     else inflight.delete(key)
+   }
+ }
+}
+// Per-isolate burst control for pairing, OAuth and other control-plane traffic.
 const buckets=new Map()
 export function throttle(key,limit){
  const m=Math.floor(now()/60)
@@ -99,11 +122,13 @@ export function dependentScopes(modes){
  const result={...modes}
  if(result.operation_status!=='read')for(const [k,v] of Object.entries(result))if(v!=='read')delete result[k]
  if(result.seo_read!=='read')delete result.seo_batch
+ const php=['php_draft_request','php_draft_slice','php_draft_patch']
+ if(!php.every(k=>result[k]))for(const k of php)delete result[k]
  return result
 }
 function pairingV4(p,live,url,others){
  const {installation_id,epoch,rest_url,tools,direct_until}=live
- if(live.revision!==revision||p.revision!==undefined&&p.revision!==revision)fail(409,'contract_changed')
+ if(!compatible(live)||p.revision!==undefined&&p.revision!==live.revision)fail(409,'contract_changed')
  if(typeof installation_id!=='string'||!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(installation_id)||
     !Number.isSafeInteger(epoch)||epoch<1||rest_url!==url||
     p.installation_id!==installation_id||p.epoch!==epoch||p.rest_url!==url||
@@ -113,7 +138,7 @@ function pairingV4(p,live,url,others){
  if(others.some(other=>other.v4?.installation_id===installation_id&&other.url!==url))fail(409,'installation_conflict')
  const permitted=dependentScopes(tools)
  if(!Object.keys(permitted).length||live.site.length>512)fail(403,'invalid_scope')
- return {installation_id,epoch,rest_url,tools:permitted,direct_until,revision}
+ return {installation_id,epoch,rest_url,tools:permitted,direct_until,revision:live.revision}
 }
 export function visible(sites,grants=[]){
  return {connected:sites.length>0,sites:sites.map(c=>{

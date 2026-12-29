@@ -2,15 +2,23 @@
 
 # FIXVIBE
 
-**FIXVIBE 5.0.0-beta.1** · [Administrator sessions](docs/v5-sessions.md) · [Setup](docs/quick-start.md) · [Coverage and limitations](docs/v4-coverage.md)
+[6.0 staging guide and release criteria](docs/v6.md) · Start pairing from WordPress, explicitly authorize selected theme files and review the exact batch before publication. Requires a matching gateway. No remote PHP execution endpoint.
 
-[Windows x64 launcher and WordPress beta](https://github.com/sabeti01/FIXVIBE/releases/tag/v5.0.0-beta.1) · [Test scope](docs/v5-validation.md)
+**FIXVIBE 6.0.0-rc.3 · Staging only** · [Administrator sessions](docs/v5-sessions.md) · [Setup](docs/quick-start.md) · [Coverage and limitations](docs/v4-coverage.md)
 
-On an HTTPS staging site, review the first eligible change in WordPress and select the tools you trust for this session. A verified change permits up to 20 more reversible changes in 15 minutes under the same authorization. All chats sharing it are covered. The administrator can stop the session immediately. Sensitive changes retain individual review.
+[Previous beta download](https://github.com/sabeti01/FIXVIBE/releases/tag/v5.0.0-beta.1) · [5.1 staging checks](docs/validation-51.md) · [Earlier 5.0 validation](docs/v5-validation.md)
+
+[Private PHP drafts and one review per release](docs/php-drafts-51.md) · [Offline PHP review](docs/php-review.md) · [Tested upgrade procedure](docs/quick-start.md)
+
+The RC3 public gateway uses bounded concurrency for authenticated site calls. Pairing and OAuth controls remain in effect. If a WordPress admin-only save hook raises a submitted draft from R1 to R2, the panel shows the higher risk before a fresh approval. The previous approval cannot be reused. Only a single approval or a temporary draft-only session is available for that review.
+
+In the candidate, an administrator can opt in to plain post draft creation and scoped revision on a single authorized connection until revoked. No product time or count quota applies to this preference. Every change needs live authorization. Other tools keep their own rules. A new stop button pauses FIXVIBE writes and clears saved permissions and sessions.
+
+For the optional temporary session on an HTTPS staging site, review the first eligible change in WordPress and select the tools you trust for this session. A verified change permits up to 20 more reversible changes in 15 minutes under the same authorization. All chats sharing it are covered. The administrator can stop the session immediately. Sensitive changes retain individual review.
 
 The public profile retains the v4 wire protocol. Initial ChatGPT setup requires a compatible account, custom connector creation and OAuth. Run the WordPress preflight before pairing. See [network diagnostics](docs/v4-readiness.md), [optional recovery](host/README.fa.md) and [previous 4.5 results](docs/rc45.md).
 
-نسخهٔ ۴.۵ آزمایشی است. دسترسی نوشتن عمومی نشده است. پیش از اتصال در پیشخوان «آزمایش درگاه پیش از اتصال» را بزنید.
+نسخهٔ ۶ نامزد انتشار است. در نصب تازه شروع اتصال با انتخاب ChatGPT یا Codex انجام می‌شود. درگاه ۵ برای ابزارهای مشترک پشتیبانی می‌شود. ابزارهای پیش‌نویس PHP درگاه ۶ را لازم دارند.
 
 **Free, open-source WordPress MCP connector for AI assistants**
 

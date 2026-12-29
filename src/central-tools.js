@@ -1,6 +1,6 @@
 import {wp,id,msg,unpack,hash,problem} from './core.js'
 import {extended,eligible,diagnostic} from './central-catalog.js'
-import {visible,throttle,body,json,audience} from './central-store.js'
+import {visible,admit,body,json,audience} from './central-store.js'
 import {nativeContext,writesEnabled} from './central-grant.js'
 import {discovery,publicCall,checkSite} from './v4-public.js'
 import {isFleet,fleetCall} from './v4-fleet.js'
@@ -37,7 +37,6 @@ async function connections(env,ctx,a){
  if(a.verify===true){
    const c=a.site===undefined?(ctx.sites.length===1?ctx.sites[0]:null):ctx.sites.find(v=>id(v)===a.site)
    if(!c)return msg({verified:false,code:ctx.sites.length?'select_site':'authorize_site',sites:ctx.sites.map(id)},true)
-   throttle('wp/'+ctx.sub,90)
    try{
      const live=await checkSite(env,c)
      const modes=Object.values(live.permissions||{})
@@ -69,11 +68,9 @@ async function call(env,ctx,spec,a){
  if(name==='connection_status')return connections(env,ctx,a)
  const c=ctx.sites.find(s=>id(s)===a.site)
  if(!c)return msg(ctx.oauth_required?{error:'Unknown site or OAuth required for public v4.',endpoint:audience}:{error:'Unknown, expired or unapproved site.'},true)
- throttle('wp/'+ctx.sub,90)
  const extra=extended.includes(spec)
  if((extra||name==='change_content')&&!eligible(c,name))return msg({error:'This tool is unavailable under this site profile or grant. Check capabilities and WordPress permissions.'},true)
  const write=!spec.annotations.readOnlyHint
- if(write)throttle('propose/'+ctx.sub,12)
  let args={},action=name
  if(extra){
    if(name==='capabilities')action='connector_status'
@@ -150,9 +147,12 @@ export async function mcp(req,env,owner,external){
    const legacyAllows=(c,t)=>tools.includes(t)&&t.annotations.readOnlyHint||eligible(c,t.name)
    const available=legacy.length?[...tools,...extended].filter(t=>legacy.some(c=>legacyAllows(c,t))):ctx?.sites.length||ctx?.oauth_required?[tools[0]]:tools
    if(ctx?.sites.some(c=>c.v4)){
-     throttle('list/'+ctx.sub,30)
-     const page=await discovery(env,ctx,available,q.params?.cursor,legacyAllows)
-     return page?rpc(page):json({...base,error:{code:-32602,message:'Invalid or expired cursor'}})
+     const release=admit(ctx.sub,ctx.sites.filter(c=>c.v4).map(id),'list')
+     if(!release)return json({...base,error:{code:-32002,message:'Gateway busy',data:{retry_after_ms:1000}}},200,{'Retry-After':'1'})
+     try{
+       const page=await discovery(env,ctx,available,q.params?.cursor,legacyAllows)
+       return page?rpc(page):json({...base,error:{code:-32602,message:'Invalid or expired cursor'}})
+     }finally{release()}
    }
    if(q.params?.cursor!==undefined)return json({...base,error:{code:-32602,message:'Invalid cursor'}})
    return rpc({tools:external?available:available.map(({securitySchemes,_meta,...t})=>t)})
@@ -164,9 +164,17 @@ export async function mcp(req,env,owner,external){
    return json({...base,result:failure},401,headers)
  }
  const args=q.params?.arguments??{}
- if(isFleet(q.params?.name))return rpc(await fleetCall(env,ctx,q.params.name,args))
+ const name=q.params?.name,fleet=isFleet(name)
  const dest=ctx.sites.find(c=>id(c)===args.site)
- if(dest?.v4&&q.params?.name!=='connection_status')return rpc(await publicCall(env,ctx,dest,q.params?.name,args))
- const spec=[...tools,...extended].find(t=>t.name===q.params?.name)
- return rpc(spec?await call(env,ctx,spec,q.params.arguments??{}):invalid())
+ const sites=fleet?ctx.sites.filter(c=>c.v4):dest?[dest]:
+   name==='connection_status'&&args.verify===true&&ctx.sites.length===1?ctx.sites:[]
+ const release=admit(ctx.sub,sites.map(id),fleet?'fleet':'call')
+ if(!release)return json({...base,result:msg({error:'gateway_busy',dispatched:false,retry_after_ms:1000,
+   detail:'Wait before retrying. Keep the same request ID for this intent. Check operation_status for earlier attempts.'},true)},200,{'Retry-After':'1'})
+ try{
+   if(fleet)return rpc(await fleetCall(env,ctx,name,args))
+   if(dest?.v4&&name!=='connection_status')return rpc(await publicCall(env,ctx,dest,name,args))
+   const spec=[...tools,...extended].find(t=>t.name===name)
+   return rpc(spec?await call(env,ctx,spec,args):invalid())
+ }finally{release()}
 }

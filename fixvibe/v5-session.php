@@ -1,6 +1,7 @@
 <?php
 namespace Fixvibe;
 defined('ABSPATH')||exit;
+require_once __DIR__.'/v5-drafts.php';
 
 // Session decisions live in WordPress. An assistant cannot mint or renew one.
 const V5_SESSION_TOOLS=[
@@ -26,6 +27,7 @@ function v5_choices($r){
     if(!$key||!owner($key)||!isset($key['v4'])||$r['scope']!==v4_ledger_scope($r['kid'],$key,$r['ctx']))return [];
     $items=[];
     foreach(V5_SESSION_TOOLS as $name){
+        if(isset($r['original_plan_hash'])&&!in_array($name,V5_DRAFT_TOOLS,true))continue;
         if(in_array($key['v4']['tools'][$name]??null,['review','direct_low_risk'],true)&&v4_available($name,$r['owner_id']))
             $items[$name]=v4_registry()[$name]['example_fa'];
     }
@@ -57,6 +59,7 @@ function v5_active($grant){
 }
 function v5_match($r){
     if(!v5_eligible($r))return null;
+    if($rule=v5_draft_match($r))return $rule;
     $grant=raw_option(v5_option($r['owner_id']));
     if(!$grant||$grant['scope']!==$r['scope']||$grant['kid']!==$r['kid']
         ||!in_array($r['name'],$grant['tools'],true)||!v5_active($grant))return null;
@@ -66,6 +69,10 @@ function v5_match($r){
 function v5_consume($r){
     $grant=v5_match($r);
     v4_require($grant&&$grant['id']===$r['decision']['session'],'session_ended');
+    if(($grant['kind']??'')==='drafts'){
+        log_event('FIXVIBE','draft rule • '.$r['name'].' • '.$r['operation_id']);
+        return;
+    }
     $grant['remaining']--;
     v4_require(update_option(v5_option($r['owner_id']),$grant,false),'session_unavailable');
     log_event('FIXVIBE','session • '.$r['name'].' • '.$r['operation_id']);
@@ -81,6 +88,7 @@ function v5_stop($id){
     }finally{v4_unlock($lock);}
 }
 function v5_banner(){
+    v5_draft_banner();
     $g=raw_option(v5_option(get_current_user_id()));
     if(!v5_active($g))return;
     echo '<section role="status" dir="rtl"><h3>نشست مدیریتی فعال</h3><p><bdi>',esc_html(site_identity()),
@@ -102,10 +110,11 @@ function v5_session_form($r){
         '<input type="hidden" name="action" value="fxv_v4_decide">',
         '<input type="hidden" name="fxv_operation" value="',esc_attr($op),'">',
         '<input type="hidden" name="fxv_decision" value="session">',
-        '<input type="hidden" name="fxv_review_nonce" value="',esc_attr(v4_review_nonce($op,'session')),'">';
+        '<input type="hidden" name="fxv_review_nonce" value="',esc_attr(wp_create_nonce(v4_approval_binding($r,'session'))),'">';
     foreach($items as $name=>$label){
         echo '<label style="display:block"><input type="checkbox" name="fxv_tools[]" value="',esc_attr($name),'"',
             $r['name']===$name?' required':'','> ',esc_html($label),' <code>',esc_html($name),'</code></label>';
     }
     echo '<button type="submit">تأیید این تغییر و شروع نشست</button></form></details>';
+    if(!isset($r['original_plan_hash']))v5_draft_form($r,$items);
 }

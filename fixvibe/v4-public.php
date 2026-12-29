@@ -7,6 +7,7 @@ require_once __DIR__.'/v4-actions.php';
 require_once __DIR__.'/v4-packages.php';
 require_once __DIR__.'/v4-projections.php';
 require_once __DIR__.'/v4-panel.php';
+require_once __DIR__.'/v6-drafts.php';
 
 // This is a distinct, opt-in protocol. No v3 product key becomes a v4 key.
 function v4_location(){
@@ -19,7 +20,7 @@ function v4_enabled(){
 }
 // Only an explicit admin check or central pairing triggers this outbound probe.
 // No ticket, site URL, cookie, policy, account or access token is sent.
-function v4_gateway_check(&$detail=null,$require_v4=true){
+function v4_gateway_check(&$detail=null,$require_v4=true,$allow_previous=false){
     $detail=[];
     v4_require(is_ssl()&&current_user_can('manage_options')&&gateway()===CENTRAL_GATEWAY,'policy_denied');
     $r=wp_safe_remote_get(CENTRAL_GATEWAY.'/health',['timeout'=>7,'redirection'=>0,'sslverify'=>true,
@@ -38,7 +39,15 @@ function v4_gateway_check(&$detail=null,$require_v4=true){
     $data=json_decode($body,true,8);
     if(!is_array($data)||($data['service']??null)!=='FIXVIBE Connect'||($data['mcp']??null)!==CENTRAL_GATEWAY.'/api/mcp')return 'invalid';
     if(($data['ready']??null)!==true)return 'unavailable';
-    if($require_v4&&(!is_array($data['profiles']??null)||!in_array('public_v4',$data['profiles'],true)||($data['revision']??null)!==V4_REVISION))return 'incompatible';
+    if($require_v4){
+        if(!is_array($data['profiles']??null)||!in_array('public_v4',$data['profiles'],true))return 'incompatible';
+        $revision=$data['revision']??null;
+        if($revision!==V4_REVISION){
+            if(!$allow_previous||$revision!==V6_PREVIOUS||($data['version']??null)!=='5.0.0-rc.3'
+                ||($data['form_handoff']??false)!==true||($data['review_rollout']??false)!==true)return 'incompatible';
+            $detail['previous']=true;
+        }
+    }
     if(($data['form_handoff']??false)===true)$detail['form_handoff']=true;
     if(($data['codex_loopback']??false)===true)$detail['codex_loopback']=true;
     return 'ready';
@@ -50,7 +59,7 @@ function v4_gateway_notice($code,$detail=[]){
         'blocked'=>'The gateway returned HTTP 403. Check outbound access and gateway restrictions.',
         'network'=>'Could not reach the gateway securely. Check DNS, TLS and WordPress outbound access.',
         'unavailable'=>'The gateway is temporarily unavailable. Try again later.',
-        'incompatible'=>'Version 4 requires a matching gateway. Existing connections are unchanged.',
+        'incompatible'=>'This gateway does not support the selected tools. Your saved permissions have not changed.',
         'codex_disabled'=>'Codex sign-in is unavailable on this gateway. No new site access was issued. Contact the gateway operator or choose ChatGPT.',
         'ready'=>'The gateway is reachable and compatible. Sign-in and live permissions still need verification.',
         default=>'Invalid gateway response. Check service status and HTTPS access.'
@@ -60,7 +69,7 @@ function v4_gateway_notice($code,$detail=[]){
         'blocked'=>'درگاه به درخواست این میزبان پاسخ ۴۰۳ داد. دسترسی خروجی میزبان و محدودیت‌های درگاه را بررسی کنید.',
         'network'=>'ارتباط امن با درگاه برقرار نشد. DNS، گواهی TLS و دسترسی خروجی وردپرس را بررسی کنید.',
         'unavailable'=>'درگاه در حال حاضر آمادهٔ پذیرش اتصال نیست. کمی بعد دوباره امتحان کنید.',
-        'incompatible'=>'نسخهٔ درگاه با ابزارهای این بسته همخوان نیست. برای نسخهٔ ۴ باید افزونه و درگاه سازگار باشند. اتصال‌های قبلی تغییری نکرده‌اند.',
+        'incompatible'=>'درگاه از ابزارهای انتخابی پشتیبانی نمی‌کند. مجوزهای ذخیره‌شده تغییر نکرده‌اند.',
         'codex_disabled'=>'ورود به Codex روی این درگاه فعال نیست. مجوز جدیدی صادر نشد. با مدیر درگاه تماس بگیرید یا ChatGPT را انتخاب کنید.',
         'ready'=>'درگاه از این میزبان در دسترس است و فهرست ابزارها سازگار است. هنوز ورود به حساب و مجوز اجرای ابزارها بررسی نشده است.',
         default=>'پاسخ معتبر از درگاه دریافت نشد. وضعیت سرویس و مسیر HTTPS را بررسی کنید.'
@@ -74,13 +83,14 @@ function v4_current_policy($uid){
     $local=raw_option('fxv_v4_installation');
     $policy=raw_option('fxv_v4_policies')[$uid]??null;
     v4_require(is_ssl()&&gateway()===CENTRAL_GATEWAY&&!(defined('FIXVIBE_DISABLE_PUBLIC_V4')&&FIXVIBE_DISABLE_PUBLIC_V4)
-      &&!empty($policy['tools'])&&$policy['revision']===V4_REVISION&&$local&&$local['location']===v4_location()
+      &&!empty($policy['tools'])&&v6_policy_compatible($policy)&&$local&&$local['location']===v4_location()
       &&$policy['installation_id']===$local['id']&&user_can($uid,'manage_options'),'reconnect_required');
     return $policy+v4_location();
 }
 function v4_available($name,$uid){
     $item=v4_registry()[$name]??null;
     if(!$item||$item['disabled_reason'])return false;
+    if(in_array($name,V6_PHP_TOOLS,true)&&(is_multisite()||!wp_is_file_mod_allowed('fixvibe')||!function_exists('token_get_all')))return false;
     foreach($item['required_wp_caps'] as $cap){
         if($cap==='edit_post')continue; // checked against the exact object
         if(!user_can($uid,$cap))return false;
@@ -103,7 +113,7 @@ function v4_available($name,$uid){
     }
     return true;
 }
-function v4_set_policy($selected,$minutes=0,$expected=null){
+function v4_set_policy($selected,$minutes=0,$expected=null,$revision=V4_REVISION){
     $uid=get_current_user_id();
     v4_require(is_ssl()&&current_user_can('manage_options')&&gateway()===CENTRAL_GATEWAY&&is_array($selected),'policy_denied');
     $tools=[];
@@ -115,6 +125,11 @@ function v4_set_policy($selected,$minutes=0,$expected=null){
         $tools[$name]=$mode;
     }
     $direct=in_array('direct_low_risk',$tools,true);
+    if($revision!==V4_REVISION){
+        v4_require($revision===V6_PREVIOUS&&$expected===0&&!$direct&&!$minutes&&$tools
+            &&$tools===v6_common_launch(v6_launch_policy()),'policy_denied');
+    }
+    if(array_intersect(V6_PHP_TOOLS,array_keys($tools)))v4_require(!array_diff(V6_PHP_TOOLS,array_keys($tools)),'incomplete_php_permissions');
     v4_require(!$direct||in_array($minutes,[15,60,240],true),'direct_expiry_required');
     if($tools&&array_diff($tools,['read']))v4_require(isset($tools['operation_status']),'status_required');
     $token=v4_lock();
@@ -129,11 +144,11 @@ function v4_set_policy($selected,$minutes=0,$expected=null){
             $policies=[];
         }
         ksort($tools);
-        $policies[$uid]=['epoch'=>$epoch+1,'tools'=>$tools,'installation_id'=>$local['id'],'revision'=>V4_REVISION,
+        $policies[$uid]=['epoch'=>$epoch+1,'tools'=>$tools,'installation_id'=>$local['id'],'revision'=>$revision,
             'direct_until'=>$direct?time()+$minutes*60:0];
         v4_fence($token);
         v4_require(update_option('fxv_v4_policies',$policies,false),'save_failed');
-        delete_option(v5_option($uid));
+        v5_forget_rules($uid);
         return $policies[$uid];
     }finally{v4_unlock($token);}
 }
@@ -151,6 +166,7 @@ function v4_guard($kid,$key,$name,$ctx,$request_id,$effect=false){
         &&is_bool($ctx['direct']??null)&&is_string($ctx['proof']??null)&&strlen($ctx['proof'])<=6000,'invalid_grant');
     if($mode==='direct_low_risk'&&$v['direct_until']<=time())$mode='review';
     if($effect){
+        v5_require_writes();
         v4_require($mode!=='read'&&v4_uuid_ok($request_id)&&$ctx['proof']!==''&&(!$ctx['direct']||$mode==='direct_low_risk'),'grant_denied');
         $expected=['tool'=>$name,'request_id'=>$request_id,'installation_id'=>$v['installation_id'],'epoch'=>$v['epoch'],
             'actor'=>$ctx['actor'],'grant'=>$ctx['grant'],'direct'=>$ctx['direct']];
@@ -193,11 +209,12 @@ function v4_status_live($kid,$key){
         $tools[$name]=$mode==='direct_low_risk'&&$v['direct_until']<=time()?'review':$mode;
     }
     return ['profile'=>'public_v4','central'=>true,'review'=>true,'read'=>true,'management'=>false,'draft_direct'=>false,
-        'tools'=>(object)$tools,'fixvibe'=>'5.0.0-beta.1','expires'=>gmdate('c',$key['until'])]+$v;
+        'tools'=>(object)$tools,'fixvibe'=>'6.0.0-rc.3','expires'=>gmdate('c',$key['until'])]+$v;
 }
 function v4_read($name,$args,$kid,$key,$ctx){
     switch($name){
-        case 'site_info':return ['site'=>site_identity(),'url'=>home_url(),'title'=>wp_strip_all_tags(get_bloginfo('name')),'wordpress'=>get_bloginfo('version'),'fixvibe'=>'5.0.0-beta.1','profile'=>'public_v4'];
+        case 'php_draft_slice':return v6_php_slice($args,$kid,$key,$ctx);
+        case 'site_info':return ['site'=>site_identity(),'url'=>home_url(),'title'=>wp_strip_all_tags(get_bloginfo('name')),'wordpress'=>get_bloginfo('version'),'fixvibe'=>'6.0.0-rc.3','profile'=>'public_v4'];
         case 'capabilities':return v4_status_live($kid,$key);
         case 'diagnose':return ['site'=>site_identity(),'https'=>is_ssl(),'permalinks'=>(bool)get_option('permalink_structure'),'multisite'=>is_multisite(),
             'recovery'=>v4_recovery_ready('package_update'),'wordpress'=>get_bloginfo('version'),'php'=>PHP_MAJOR_VERSION.'.'.PHP_MINOR_VERSION,'cron_disabled'=>defined('DISABLE_WP_CRON')&&DISABLE_WP_CRON];
@@ -251,7 +268,7 @@ function v4_rpc($r,$kid,$key){
             $item=is_string($name)?(v4_registry()[$name]??null):null;
             v4_require(($item['executor']??null)!=='fleet_coordinator','gateway_only');
             $auth=(array)($p->v4??[]);
-            v4_require($item&&($auth['revision']??null)===V4_REVISION&&($auth['epoch']??null)===$key['v4']['epoch']
+            v4_require($item&&($auth['revision']??null)===$key['v4']['revision']&&($auth['epoch']??null)===$key['v4']['epoch']
                 &&($auth['installation_id']??null)===$key['v4']['installation_id'],'contract_mismatch');
             $ctx=array_intersect_key($auth,array_flip(['actor','grant','proof','direct']));
             v4_require(v4_validate($p->arguments??null,$item['schema_in']),'invalid_arguments');

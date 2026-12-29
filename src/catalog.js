@@ -11,6 +11,10 @@ function spec(name,description,fields='',write=false){
  return {name,description,inputSchema:{type:'object',properties,required,additionalProperties:false},annotations:{readOnlyHint:!write,destructiveHint:write,openWorldHint:true}}
 }
 export const tools=[...legacy,...extra.map(t=>spec(...t)),
+ spec('php_draft_request','Get private PHP draft access instructions or the existing administrator grant. Does not grant access.','site'),
+ spec('php_draft_slice','Read 4096 bytes of approved PHP text. Continue with next_offset and sha256.','site slug path ?offset ?sha256'),
+ spec('php_draft_patch','Replace one unique match in an approved PHP draft.','site slug path sha256 before after',true),
+ spec('draft_batch','Atomic PHP draft. input.changes is an array of up to 32 objects with op write/edit/delete/rename, path, sha256 and content, before+after or to. New files use sha256 new.','site slug input',true),
  spec('capabilities','Find tools and required arguments. Use query for a name or group. Use offset for next page.','?query ?offset'),
  spec('diagnose','Probe WordPress, key, capabilities and optional independent host.','site'),
  spec('locate_source','Search theme files and fetch a slice with hash for the first match.','site query'),
@@ -35,7 +39,8 @@ export const tools=[...legacy,...extra.map(t=>spec(...t)),
 ]
 const general=new Set(['capabilities','connection_status','fleet_status','fleet_request','fleet_progress','fleet_continue','fleet_cancel'])
 const basic='connection_status site_info connector_status diagnose read_content change_content read_slice selective_patch undo_patch check_approval_status approval_status document_slice media_summary capabilities result_page locate_source approval_readback'.split(' ')
-const workflow=new Set([...basic,'search_files','edit_file','elementor_edit','restore_file','fleet_status','visual_check','host_status','site_inventory','recent_activity'])
+const workflow=new Set([...basic,'search_files','edit_file','elementor_edit','restore_file','fleet_status','visual_check','host_status','site_inventory','recent_activity',
+ 'php_draft_request','php_draft_slice','php_draft_patch','draft_batch','clone_theme','draft_delete','publish_theme','restore_theme','theme_status','draft_list','draft_read','draft_edit','draft_write'])
 const topics={content:/text_edit|link_edit|content|elementor|block|member|seo|translation|page|media|image|shop|document|rest_api|extension|snippet|upload|redirect|site_inventory/,design:/file|theme|draft|patch|backup|slice|visual|snippet|elementor|site_inventory/,operations:/host_|fleet_|maintenance|package_|cache|plugin_|cli|ability|abilities|recent_|diagnos|visual|memory|skill|rest_route|site_inventory/}
 for(const t of tools){
  const s=t.inputSchema
@@ -50,6 +55,8 @@ for(const t of tools){
  if(t.name==='read_content')t.description='Read an allowed REST route. Prefer params._fields.'
  if(t.name==='change_content')t.description='POST posts or pages only. New defaults to draft. Ticket means pending.'
 }
+const batch=tools.find(t=>t.name==='draft_batch')
+batch.inputSchema.properties.input={type:'object',description:'{ "changes": [{ "op": "rename", "path": "old.php", "sha256": "<current>", "to": "new.php" }] }'}
 export const byName=new Map(tools.map(t=>[t.name,t]))
 const hostFields={
  host_snapshot:'target version',host_deploy:'target version artifact',host_restore:'target version snapshot',

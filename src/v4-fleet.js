@@ -1,7 +1,7 @@
 // Public v4 only. A job changes exactly one typed setting. Every site gets
 // its own dry run, immutable plan, local approval, receipt and guarded undo.
 import {id,msg,vault,wp,unpack} from './core.js'
-import {account,fail,now,throttle,validMode} from './central-store.js'
+import {account,fail,now,validMode} from './central-store.js'
 import {fleetKey,fleetScopes,fleetSites,v4Context,writesEnabled} from './central-grant.js'
 import {registry,revision} from './v4-catalog.js'
 import {publicCall,validate} from './v4-public.js'
@@ -26,7 +26,7 @@ async function live(c,scopes){
  const r=await wp(c,'connector_status')
  const v=unpack(r)
  if(r.isError||v?.central!==true||v.profile!=='public_v4'||v.site!==id(c)||v.rest_url!==c.url||
-   v.installation_id!==c.v4.installation_id||v.epoch!==c.v4.epoch||v.revision!==revision||
+   v.installation_id!==c.v4.installation_id||v.epoch!==c.v4.epoch||v.revision!==c.v4.revision||
    !scopes.every(k=>validMode(k,v.tools?.[k])))refuse()
 }
 async function authorize(env,ctx,targets,scopes=fleetScopes){
@@ -154,7 +154,6 @@ async function process(env,ctx,name,a){
 export async function fleetCall(env,ctx,name,a){
  try{
    if(!ctx?.grant||!ctx.client||ctx.until<=now()||!isFleet(name)||registry[name]?.executor!=='fleet_coordinator'||!validate(a,registry[name].schema_in))refuse()
-   throttle('fleet/'+ctx.sub,40)
    return name==='fleet_status'?await status(env,ctx,a.sites):await process(env,ctx,name,a)
  }catch(e){
    const code=e?.data?.code

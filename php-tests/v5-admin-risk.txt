@@ -1,0 +1,79 @@
+function expectRisk($ok,$label){
+    if(!$ok)throw new \RuntimeException('Failed '.$label);
+    echo "PASS $label\n";
+}
+function refuseRisk($callback,$message,$label){
+    try{$callback();}catch(\RuntimeException $error){
+        expectRisk($error->getMessage()===$message,$label);
+        return;
+    }
+    expectRisk(false,$label);
+}
+add_filter('pre_http_request',function($prev,$args,$url){
+    if($url!==CENTRAL_GATEWAY.'/api/grant/check')return new \WP_Error('fixture_blocked');
+    $body=json_decode($args['body'],true);
+    if($body['proof']!=='test-proof')return new \WP_Error('invalid_proof');
+    unset($body['proof']);
+    return ['response'=>['code'=>200],'body'=>wp_json_encode(['valid'=>true]+$body),'headers'=>[]];
+},10,3);
+// REST_SETUP
+expectRisk(!is_admin()&&REST_REQUEST&&v4_draft_risk('post')==='R1','REST R1 without callback');
+v4_ledger_install();
+$kid='abcdef0123456789';
+v4_set_policy(['draft_create'=>'direct_low_risk','draft_revise'=>'review','operation_rollback'=>'review','operation_status'=>'read','settings_patch'=>'review'],60);
+$key=['name'=>'fixture','user'=>1,'until'=>time()+DAY_IN_SECONDS,'mode'=>'review','central'=>true,
+    'product'=>true,'hash'=>hash('sha256','example'),'profile'=>'public_v4','v4'=>v4_current_policy(1)];
+update_option('fxv_keys',[$kid=>$key],false);
+$ctx=['actor'=>hash('sha256','person'),'grant'=>wp_generate_uuid4(),'proof'=>'test-proof','direct'=>false];
+$draft=['type'=>'post','title'=>'Review fixture','content'=>'Private draft text'];
+$cookie=$_COOKIE[LOGGED_IN_COOKIE]=wp_generate_auth_cookie(1,time()+600,'logged_in');
+$send=fn()=>v4_submit('draft_create',$draft,$kid,$key,wp_generate_uuid4(),$ctx);
+$one=$send();$session=$send();$drift=$send();
+$dry=v4_submit('draft_create',$draft,$kid,$key,wp_generate_uuid4(),$ctx,'dry_run');
+$commit=v4_submit('draft_create',$draft,$kid,$key,wp_generate_uuid4(),$ctx,'commit',$dry['plan_id'],$dry['plan_hash']);
+$stale=v4_review_nonce($one['operation_id'],'approve');
+$staleSession=v4_review_nonce($session['operation_id'],'session');
+update_option('risk_fixture',compact('kid','key','ctx','draft','cookie','one','session','drift','commit','stale','staleSession'),false);
+expectRisk($one['risk']==='R1'&&$one['status']==='awaiting_approval'&&$commit['risk']==='R1'&&(int)wp_count_posts()->draft===0,'REST setup');
+// ADMIN_CHECKPOINT
+extract(get_option('risk_fixture'),EXTR_SKIP);
+$_COOKIE[LOGGED_IN_COOKIE]=$cookie;
+$writes=0;
+add_action('save_post',function()use(&$writes){$writes++;});
+expectRisk(is_admin()&&v4_draft_risk('post')==='R2','admin-only save hook raises risk');
+$op=$one['operation_id'];
+$fresh=v4_review_nonce($op,'approve');
+expectRisk($fresh!==$stale,'R2 requires a new signed approval');
+refuseRisk(fn()=>v4_decide($op,'approve',$stale),'invalid_review','R1 approval rejected');
+$old=v4_record($op,true);
+$plan=$old['plan'];
+$plan['risk']='R2';
+$expected=v4_plan_digest($old['scope'],$old['name'],$old['args'],$old['correlation'],$plan);
+expectRisk($expected!==$one['plan_hash'],'effective plan signed separately');
+refuseRisk(fn()=>v4_decide($op,'drafts',v4_review_nonce($op,'drafts'),['draft_create']),'invalid_review','no persistent grant on escalation');
+expectRisk(!raw_option(v5_draft_option(1))&&!raw_option(v5_option(1))&&$writes===0,'no automatic permission or write');
+$direct=v4_submit('draft_create',$draft,$kid,$key,wp_generate_uuid4(),array_replace($ctx,['direct'=>true]));
+expectRisk($direct['status']==='awaiting_approval'&&$direct['risk']==='R2'&&$writes===0,'R2 cannot use direct draft access');
+$corrupt=v4_record($drift['operation_id'],true);
+$corrupt['plan']['preview']['status']='publish';
+$corrupt['plan_hash']=v4_plan_digest($corrupt['scope'],$corrupt['name'],$corrupt['args'],$corrupt['correlation'],$corrupt['plan']);
+v4_save_record($corrupt);
+refuseRisk(fn()=>v4_review_nonce($drift['operation_id'],'approve'),'plan_changed','other field drift blocks nonce creation');
+$target=$commit['operation_id'];
+$blocked=v4_decide($target,'approve',v4_review_nonce($target,'approve'));
+expectRisk($blocked['status']==='denied'&&$blocked['reason_code']==='plan_changed'&&$writes===0,'commit drift remains denied');
+$applied=v4_decide($op,'approve',$fresh);
+expectRisk($applied['status']==='verified'&&$applied['risk']==='R2'&&$applied['plan_hash']===$expected
+    &&$applied['original_plan_hash']===$one['plan_hash']&&$writes===1,'effective R2 and original R1 hashes in receipt');
+expectRisk(get_post_status($applied['verification']['id'])==='draft'
+    &&get_the_title($applied['verification']['id'])===$draft['title'],'fresh approval writes only the intended draft');
+refuseRisk(fn()=>v4_decide($op,'approve',$fresh),'review_unavailable','approval single use');
+$target=$session['operation_id'];
+refuseRisk(fn()=>v4_decide($target,'session',$staleSession,['draft_create']),'invalid_review','stale session nonce');
+$nonce=v4_review_nonce($target,'session');
+refuseRisk(fn()=>v4_decide($target,'session',$nonce,['draft_create','settings_patch']),'invalid_session','elevated session cannot select settings');
+$result=v4_decide($target,'session',$nonce,['draft_create','draft_revise']);
+expectRisk($result['status']==='verified'&&$result['risk']==='R2'&&!empty($result['session_started'])
+    &&raw_option(v5_option(1))['tools']===['draft_create','draft_revise']&&!raw_option(v5_draft_option(1))&&$writes===2,
+    'explicit temporary draft-only session after fresh review');
+echo "PASS ledger complete\n";
