@@ -27,7 +27,7 @@ if(args.join(' ')==='mcp get fixvibe --json'){
    let data
    if(p.server!=='fixvibe')process.exit(4)
    if(p.tool==='connection_status'&&p.arguments.verify===true)data={verified:true,site,profile:'public_v4',permissions:{site_info:'read',draft_create:'review'}}
-   else if(p.tool==='site_info'&&p.arguments.site===site)data={site:process.env.MISMATCH?'wrong.example':site,fixvibe:'4.5.0-rc.1'}
+   else if(p.tool==='site_info'&&p.arguments.site===site)data={site:process.env.MISMATCH?'wrong.example':site,fixvibe:'5.0.0-beta.1'}
    else process.exit(4)
    result={content:[{type:'text',text:JSON.stringify(data)}]}
   }else if(q.method!=='initialize')process.exit(4)
@@ -40,7 +40,7 @@ if(args.join(' ')==='mcp get fixvibe --json'){
  const env={PATH:dir+delimiter+process.env.PATH,HOME:dir}
  if(win)Object.assign(env,{USERPROFILE:dir,SystemRoot:process.env.SystemRoot,TEMP:dir,TMP:dir})
  const run={env,encoding:'utf8',timeout:30000,cwd:dir}
- assert.match(execFileSync(binary,['--version'],run),/^FIXVIBE 4\./)
+ assert.match(execFileSync(binary,['--version'],run),/^FIXVIBE 5\.0\.0-beta\.1\b/)
  assert.match(execFileSync(binary,['--check'],run),/Verified fixture\.example\/shop.*\nRead 1 · Review 1/)
  const mismatch=spawnSync(binary,['--check'],{...run,env:{...env,MISMATCH:'1'}})
  assert.equal(mismatch.status,1)

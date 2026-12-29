@@ -5,7 +5,12 @@ import {setup,endpoint} from '../codex/setup.mjs'
 
 const site='sample.example/shop'
 const live={verified:true,profile:'public_v4',site,permissions:{site_info:'read',draft_create:'review'}}
-const info={site,fixvibe:'4.5.0-rc.1'}
+const info={site,fixvibe:'5.0.0-beta.1'}
+test('v5 client supports authorized v4 sites and rejects unsupported future versions',async()=>{
+ const probe=fixvibe=>inspectAccess(async name=>name==='site_info'?{site,fixvibe}:live)
+ assert.equal((await probe('4.0.0-beta.4')).site,site)
+ await assert.rejects(probe('6.0.0'))
+})
 test('only verify exact site through two reads and report effective scopes',async()=>{
  const calls=[]
  const result=await inspectAccess(async(name,args)=>{

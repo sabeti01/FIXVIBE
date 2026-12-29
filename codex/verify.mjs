@@ -18,7 +18,7 @@ export async function inspectAccess(call,preferred){
  const site=JSON.parse(projectReference(result.site)).site
  if(preferred&&preferred!==site)throw Error('Project site mismatch.')
  const info=await call('site_info',{site})
- if(info.site!==site||typeof info.fixvibe!=='string'||!/^4\.\d+\.\d+(?:-(?:alpha|beta|rc)\.\d+)?$/.test(info.fixvibe))throw Error('WordPress identity or version mismatch.')
+ if(info.site!==site||typeof info.fixvibe!=='string'||!/^[45]\.\d+\.\d+(?:-(?:alpha|beta|rc)\.\d+)?$/.test(info.fixvibe))throw Error('WordPress identity or version mismatch.')
  const counts={read:0,review:0,direct_low_risk:0}
  for(const mode of Object.values(result.permissions)){
   if(!Object.hasOwn(counts,mode))throw Error('Unsupported grant.')
