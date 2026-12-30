@@ -35,6 +35,11 @@ for(const name of files.concat(clients)){
  }
  if(name==='FIXVIBE-'+version+'-source.zip'){
    assert.ok(Buffer.from(contents['FIXVIBE-'+version+'/codex/sign.mjs']).equals(read('codex/sign.mjs')))
+   for(const path of ['host/studio.py','host/test_studio.py','tests/v6-studio.mjs','tests/zoom-reflow.mjs',
+     'tests/v4-panel.mjs','tests/v4-handoff-browser.mjs','tests/v4-grant-browser.mjs','fixvibe/panel.css',
+     'src/connect.html','src/central.js','docs/project-6.md','docs/v6.md']){
+     assert.ok(Buffer.from(contents['FIXVIBE-'+version+'/'+path]).equals(read(path)),path)
+   }
    for(const path of ['version.mjs','fixvibe/updates.php','fixvibe/v6-project.php','tests/verify-stable.mjs','tests/v6-release.test.mjs','tests/v6-setup.mjs','tests/v6-load.mjs','tests/v6-stability.mjs','tests/v6-public-drafts.mjs','tests/v6-update.php','docs/project-6.md','docs/recovery-6.md','docs/fixtures-6.md']){
      assert.ok(Buffer.from(contents['FIXVIBE-'+version+'/'+path]).equals(read(path)),path)
    }

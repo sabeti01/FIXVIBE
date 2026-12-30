@@ -114,3 +114,8 @@
 #fxv .band .fxv-diag{border-top:1px solid #ffffff36;padding-top:5px;margin-top:12px}
 #fxv .band .fxv-diag summary{font-weight:400}
 #fxv form:has(>[value="pause_writes"]) button{background:#fff;color:#952c30;border:1px solid #e3bdbd}
+/* At 200% page zoom on small phones WordPress's 240px toolbar floor
+   pushes the entire panel sideways. Limit the override to this screen. */
+@media screen and (max-width:239px){
+ html:has(#fxv),body.wp-admin:has(#fxv),body:has(#fxv) #wpadminbar{min-width:0!important}
+}

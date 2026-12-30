@@ -4,6 +4,7 @@ import {createRequire} from 'node:module'
 import {randomBytes} from 'node:crypto'
 import assert from 'node:assert/strict'
 import {Miniflare} from 'miniflare'
+import {inspectReflow} from './zoom-reflow.mjs'
 const engines=createRequire(new URL('../qa/package.json',import.meta.url))('playwright')
 const origin='https://fixvibe-connect.fixam01.chatgpt.site',wp='https://store.example.org'
 const ticket=['FX2',Buffer.from(wp+'/shop/wp-json/fixvibe/v1/pair').toString('base64url'),randomBytes(16).toString('hex'),randomBytes(24).toString('hex')].join('.')
@@ -21,7 +22,8 @@ try{
  assert.equal((await post(wp,{...fields,ticket:'malformed'})).status,400)
  for(const name of (process.env.BROWSERS||'chromium').split(',')){
   const browser=await engines[name].launch({executablePath:name==='chromium'?process.env.CHROME:undefined})
-  try{
+  try{for(const lang of process.env.FXV_REFLOW==='1'?['en','fa']:['en']){
+   fields.lang=lang
    const page=await browser.newPage({serviceWorkers:'block',viewport:{width:390,height:844}})
    const failures=[],navigation=[]
    let submitted=false
@@ -54,11 +56,13 @@ try{
    await page.goto(wp+'/start',{waitUntil:'commit'})
    await page.locator('#domain').waitFor({timeout:12000})
    assert.equal(await page.locator('#domain').textContent(),'store.example.org/shop')
-   assert.equal(await page.evaluate(()=>document.documentElement.lang),'en')
+   assert.equal(await page.evaluate(()=>document.documentElement.lang),lang)
+   if(process.env.FXV_REFLOW==='1')await inspectReflow(page,'handoff',lang,'#accept')
    assert.equal(await page.evaluate(()=>sessionStorage.getItem('fxv_pending')),null)
    assert.ok(submitted&&navigation.every(u=>!u.includes(ticket)))
    assert.deepEqual(failures,[])
    console.log('PASS',name,browser.version(),'form handoff, domain, language, ephemeral state, consent required')
-  }finally{await browser.close()}
+   await page.close()
+  }}finally{await browser.close()}
  }
 }finally{await mf.dispose()}

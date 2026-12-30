@@ -62,7 +62,7 @@ function dashboard(owner,env){
  <h2 data-en="Confirm your website">تأیید دامنه</h2><code id="domain"></code><strong id="profile"></strong>
  <p data-en="Authorize this account for up to 90 days. You can narrow access in the assistant. Direct actions require separate permission in WordPress and in the assistant.">دسترسی این حساب حداکثر ۹۰ روز اعتبار دارد. در دستیار می‌توانید مجوزها را محدودتر کنید. اجرای مستقیم به اجازهٔ جداگانه در وردپرس و دستیار نیاز دارد.</p>
  <p data-en="Only connect sites you can administer. Keep confidential, health and payment data out of this service.">فقط سایتی را وصل کنید که مجوز مدیریت آن را دارید. اطلاعات محرمانه، درمانی یا پرداخت را ارسال نکنید.</p>
- <button id="accept" data-en="Confirm website">تأیید اتصال سایت</button> <a class="minor" href="/" data-en="Cancel">لغو</a></section>
+ <button id="accept" data-en="Confirm website">تأیید اتصال سایت</button> <a class="minor" href="/" tabindex="0" data-en="Cancel">لغو</a></section>
  <p id="status" role="status" data-en="Checking your account…">در حال بررسی حساب…</p>
  <section id="replacement" hidden><p id="replace-description"></p>
  <button id="keep" class="minor" data-en="Keep existing key">حفظ کلید فعلی</button>

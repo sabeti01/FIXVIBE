@@ -6,6 +6,7 @@ import {readFileSync} from 'node:fs'
 import {createRequire} from 'node:module'
 import {Miniflare} from 'miniflare'
 import {registry,revision} from '../src/v4-catalog.js'
+import {inspectReflow} from './zoom-reflow.mjs'
 
 const playwright=createRequire(new URL('../qa/package.json',import.meta.url))('playwright')
 const origin='https://fixvibe-connect.fixam01.chatgpt.site'
@@ -81,7 +82,11 @@ async function run(browser){
      await widthCheck()
      const checkbox=input('tool_0_draft_create'),direct=input('direct_0_draft_create'),status=input('tool_0_operation_status')
      assert.ok((await status.isChecked())&&!(await checkbox.isChecked())&&await direct.isDisabled())
-     if(width>400)await page.locator('#language').click()
+     if(width>400){
+       if(process.env.FXV_REFLOW==='1')await inspectReflow(page,'consent','fa','#language')
+       await page.locator('#language').press('Enter')
+       if(process.env.FXV_REFLOW==='1')await inspectReflow(page,'consent','en','#language')
+     }
      assert.equal(await page.locator('html').getAttribute('dir'),'ltr')
      assert.match(await page.locator('h1').innerText(),/Authorize ChatGPT/)
      assert.match(await page.locator('#consent').innerText(),/Create a private draft/)

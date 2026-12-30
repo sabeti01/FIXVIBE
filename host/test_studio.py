@@ -3,8 +3,10 @@ import tempfile
 import unittest
 from zipfile import ZipFile
 import os
+import json
 import shutil
 import studio
+from unittest.mock import patch
 
 class Studio(unittest.TestCase):
     def setUp(self):
@@ -34,6 +36,88 @@ class Studio(unittest.TestCase):
         (self.root/'wp-config.php').touch()
         with self.assertRaises(ValueError):
             studio.create(self.root,'example')
+
+    def test_import_needs_owner_and_makes_an_independent_review_copy(self):
+        self.assertTrue(self.php)
+        workspace = self.root / 'workspace'
+        workspace.mkdir()
+        for name, template in [('my-child', 'parent'), ('my-module', None)]:
+            src = studio.create(self.root, name, template)
+            extra = src / 'inc' / 'feature.php'
+            extra.write_text("<?php throw new Exception('must not run');",encoding='utf-8')
+            before = extra.read_bytes()
+            with self.assertRaises(ValueError):
+                studio.import_owned(src, workspace, self.php)
+            self.assertFalse((workspace / name).exists())
+            dest = studio.import_owned(src, workspace, self.php, confirmed=True)
+            record = json.loads(studio.owner_file(dest).read_text(encoding='utf-8'))
+            self.assertEqual(record['origin'], 'imported')
+            self.assertEqual(record['template'], template)
+            (dest/'inc/feature.php').write_bytes(b'<?php // owner review')
+            self.assertEqual(extra.read_bytes(), before)
+            first = self.root / (name+'-copy.zip')
+            second = self.root / (name+'-again.zip')
+            self.assertEqual(studio.bundle(dest,self.php,first),studio.bundle(dest,self.php,second))
+            with ZipFile(first) as z:
+                self.assertEqual(z.read(name+'/inc/feature.php'), b'<?php // owner review')
+                self.assertFalse(any('.fixvibe-studio' in f for f in z.namelist()))
+            with self.assertRaises(FileExistsError):
+                studio.import_owned(src, workspace, self.php, confirmed=True)
+
+    def test_unregistered_copy_folder_replacement_and_parent_change_stop_review(self):
+        self.assertTrue(self.php)
+        src = studio.create(self.root, 'my-child', 'parent')
+        output = self.root/'bad.zip'
+        copy = self.root/'other'/'my-child'
+        shutil.copytree(src,copy)
+        with self.assertRaises(ValueError):
+            studio.bundle(copy,self.php,output)
+        css = src/'style.css'
+        original = css.read_bytes()
+        css.write_bytes(original.replace(b'parent',b'new-parent'))
+        with self.assertRaises(ValueError):
+            studio.bundle(src,self.php,output)
+        css.write_bytes(original)
+        moved = self.root/'original'
+        src.rename(moved)
+        shutil.copytree(moved,src)
+        with self.assertRaises(ValueError):
+            studio.bundle(src,self.php,output)
+        self.assertFalse(output.exists())
+
+    def test_import_rejects_reserved_targets_space_shortage_and_source_mutation(self):
+        self.assertTrue(self.php)
+        for name in ['wp-config','fixvibe','wp-admin','wp-includes','mu-plugins']:
+            with self.assertRaises(ValueError):
+                studio.create(self.root,name)
+        src = studio.create(self.root,'custom')
+        dest = self.root/'review'
+        dest.mkdir()
+        with self.assertRaises(ValueError):
+            studio.import_owned(src,src,self.php,confirmed=True)
+        with patch.object(studio.shutil,'disk_usage') as space:
+            space.return_value.free = 0
+            with self.assertRaises(ValueError):
+                studio.import_owned(src,dest,self.php,confirmed=True)
+        (src/'wp-config.php').write_bytes(b'<?php // reserved')
+        with self.assertRaises(ValueError):
+            studio.import_owned(src,dest,self.php,confirmed=True)
+        self.assertEqual(list(dest.iterdir()),[])
+        self.assertEqual((src/'wp-config.php').read_bytes(),b'<?php // reserved')
+
+    def test_corrupted_owner_record_or_missing_plugin_header(self):
+        self.assertTrue(self.php)
+        src = studio.create(self.root,'own')
+        record = studio.owner_file(src)
+        saved = record.read_bytes()
+        record.write_text('{}')
+        with self.assertRaises(ValueError):
+            studio.bundle(src,self.php,self.root/'bad.zip')
+        record.write_bytes(saved)
+        (src/'own.php').write_text('<?php // header removed')
+        with self.assertRaises(ValueError):
+            studio.bundle(src,self.php,self.root/'bad.zip')
+        self.assertFalse((self.root/'bad.zip').exists())
 
     def test_invalid_project_does_not_produce_zip(self):
         if not self.php:

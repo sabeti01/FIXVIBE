@@ -7,6 +7,7 @@ import assert from 'node:assert/strict'
 import {PHP} from '@php-wasm/universal'
 import {loadNodeRuntime} from '@php-wasm/node'
 import {registry} from '../src/v4-catalog.js'
+import {inspectReflow} from './zoom-reflow.mjs'
 
 const engines=createRequire(new URL('../qa/package.json',import.meta.url))('playwright')
 const {chromium}=engines
@@ -223,6 +224,7 @@ async function run(browser,cookie,width,layoutLanguage){
      await page.locator('#fxv-probe').waitFor({state:'visible'})
      await policy.locator(':scope > summary').press('Enter')
      await rows.first().waitFor({state:'visible'})
+     if(process.env.FXV_REFLOW==='1')await inspectReflow(page,'panel',lang,'#fxv-launch button')
      for(const viewport of [1340,768,390]){
        await page.setViewportSize({width:viewport,height:860})
        await geometry()

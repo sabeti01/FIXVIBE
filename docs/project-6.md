@@ -1,5 +1,9 @@
 # Named PHP text projects
 
+The optional offline studio handles two additional project types, child themes and custom plugins. A local owner creates a project or explicitly imports a private source copy with `studio.py import-owned`. The workspace parent and its sibling `.fixvibe-studio` registry must be writable only by that account. The registry identifies the project directory and parent theme. It does not authenticate a remote person. An unregistered directory, changed project type or swapped folder cannot be packaged through the normal workflow. An unchanged reviewed source produces the same ZIP bytes in the same environment. No studio command uploads or activates the package. See [the owner workflow](v6.md) for examples.
+
+The table below covers WordPress text drafts. The offline studio does not add plugin access to an existing OAuth grant.
+
 Use full reviewed access in WordPress only when needed. In the assistant's OAuth form enable request tracking, the three PHP draft tools and the two project tools. The basic connection never adds project tools. The owner reviews the exact names separately in WordPress. A project belongs to a single installation, user, key, permission epoch and OAuth grant. A project is text in a non-autoloaded WordPress option. Its contents are sensitive, including copies in database backups.
 
 | Operation | Private reviewed workspace | Central project | Effect and check |
