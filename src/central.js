@@ -108,9 +108,20 @@ function dashboard(owner,env){
  <p class="fine" data-en="In a new chat, ask FIXVIBE to check the live connection with connection_status and confirm the exact website and permissions.">در گفتگوی جدید از FIXVIBE بخواهید با connection_status اتصال زنده، نشانی دقیق و مجوزها را بررسی کند.</p></section>
  <button hidden class="minor" id="revoke" data-en="Revoke all assistant grants">لغو مجوز دستیارها</button>${addSite()}`
 }
+// HEAD checks must never run a sign-in, pairing, token or consent flow.
+const publicPages=['/','/support','/privacy','/terms']
+const headPaths=new Set([...publicPages,'/health','/plugin.zip','/robots.txt','/sitemap.xml','/favicon.ico',
+ '/.well-known/oauth-authorization-server','/.well-known/oauth-protected-resource','/.well-known/oauth-protected-resource/api/mcp'])
+const sitemap='<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'+
+ publicPages.map(path=>'  <url><loc>'+origin+path+'</loc></url>').join('\n')+'\n</urlset>\n'
 async function handle(req,env){
- const url=new URL(req.url),p=url.pathname,get=req.method==='GET',post=req.method==='POST'
+ const url=new URL(req.url),p=url.pathname,head=req.method==='HEAD',post=req.method==='POST'
+ const get=req.method==='GET'||(head&&headPaths.has(p))
  if(url.origin!==origin)fail(400,'invalid_origin')
+ if(head&&!get){
+   if(p==='/api/mcp'||p==='/mcp')return json({error:'method_not_allowed'},405,{Allow:'POST'})
+   return json({error:'not_found'},404)
+ }
  if(get&&p==='/health')return json({service:'FIXVIBE Connect',version,ready:Boolean(env.BUCKET&&env.FXV_SECRET),mcp:audience,profiles:['legacy','public_v4'],revision,form_handoff:true,codex_loopback:env.FXV_CODEX_LOOPBACK==='1',review_rollout:reviewRollout(env)})
  if(post&&p==='/handoff')return handoff(req)
  if(post&&p==='/api/grant/check')return checkGrant(req,env)
@@ -119,17 +130,20 @@ async function handle(req,env){
  if(get&&p==='/.well-known/openai-apps-challenge'&&env.FXV_DOMAIN_CHALLENGE)return new Response(env.FXV_DOMAIN_CHALLENGE,{headers:{'Content-Type':'text/plain','Cache-Control':'no-store'}})
  // Ship exactly the WordPress package matching this Worker, including pilots
  // whose beta hasn't been published to GitHub. Never serve a moving branch.
- if(get&&p==='/plugin.zip')return new Response(un(pluginZip),{headers:{
+ if(get&&p==='/plugin.zip')return new Response(head?null:un(pluginZip),{headers:{
    'Content-Type':'application/zip','Content-Disposition':'attachment; filename="FIXVIBE-'+version+'.zip"',
    'X-Content-Type-Options':'nosniff','Cache-Control':'no-store'
  }})
  if(get&&p==='/favicon.ico')return new Response(null,{status:204})
- if(get&&p==='/robots.txt')return new Response('User-agent: *\nDisallow: /oauth/\nDisallow: /setup\n')
- const owner=await principal(req)
+ if(get&&p==='/robots.txt')return new Response('User-agent: *\nDisallow: /oauth/\nDisallow: /setup\nDisallow: /handoff\nDisallow: /api/\nDisallow: /mcp\nSitemap: '+origin+'/sitemap.xml\n')
+ if(get&&p==='/sitemap.xml')return new Response(sitemap,{headers:{
+   'Content-Type':'application/xml;charset=UTF-8','Cache-Control':'public, max-age=300','X-Content-Type-Options':'nosniff'
+ }})
+ const owner=head?null:await principal(req)
  function render(title,content,status=200,localRedirect){
    const nonce=crypto.randomUUID().replaceAll('-','')
    const account=owner&&status===200?'<div id="account"><bdi>'+esc(req.headers.get('oai-authenticated-user-email')||owner.slice(0,12))+'</bdi> · <a href="/signout-with-chatgpt?return_to=%2F" target="_top">خروج</a></div>':''
-   const html=shell.replace(/__(TITLE|CONTENT|ACCOUNT|REGULAR|BOLD|NONCE|VERSION)__/g,(_,k)=>({TITLE:title,CONTENT:content,ACCOUNT:account,REGULAR:regular,BOLD:bold,NONCE:nonce,VERSION:version})[k])
+   const html=head?null:shell.replace(/__(TITLE|CONTENT|ACCOUNT|REGULAR|BOLD|NONCE|VERSION)__/g,(_,k)=>({TITLE:title,CONTENT:content,ACCOUNT:account,REGULAR:regular,BOLD:bold,NONCE:nonce,VERSION:version})[k])
    // Consent form POST needs Origin. Keep OAuth query parameters out of Referer.
    const policy=p==='/oauth/authorize'?'strict-origin':'no-referrer'
    // OAuth validates and binds the exact callback to the client before consent.
@@ -185,7 +199,7 @@ async function handle(req,env){
  if(post&&p==='/oauth/revoke')return revoke(req,env)
  return json({error:'not_found'},404)
 }
-export default {async fetch(req,env){
+async function respond(req,env){
  try{return await handle(req,env)}
  catch(e){
    const status=e?.data?.status
@@ -193,4 +207,8 @@ export default {async fetch(req,env){
    console.warn('FIXVIBE request',error,ref)
    return json({error,reference:ref},Number.isInteger(status)&&status>=400&&status<=599?status:503)
  }
+}
+export default {async fetch(req,env){
+ const response=await respond(req,env)
+ return req.method==='HEAD'?new Response(null,{status:response.status,headers:response.headers}):response
 }}

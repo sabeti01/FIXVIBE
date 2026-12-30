@@ -8,6 +8,46 @@ import pkg from '../package.json' with {type:'json'}
 
 const origin='https://fixvibe-connect.fixam01.chatgpt.site'
 const state=new Map()
+
+test('Public HEAD matches GET metadata without a body, a private lookup or a consent flow',async()=>{
+ let accesses=0
+ const env={BUCKET:{get(){accesses++;throw Error('unexpected account lookup')}},FXV_SECRET:randomBytes(32).toString('base64')}
+ const head=path=>worker.fetch(new Request(origin+path,{method:'HEAD',headers:{'oai-authenticated-user-id':'test-owner'}}),env)
+ for(const path of ['/','/support','/privacy','/terms','/plugin.zip','/health','/favicon.ico','/robots.txt','/sitemap.xml',
+    '/.well-known/oauth-authorization-server','/.well-known/oauth-protected-resource','/.well-known/oauth-protected-resource/api/mcp']){
+   const response=await head(path),get=await worker.fetch(new Request(origin+path),env)
+   assert.equal(response.status,path==='/favicon.ico'?204:200,path)
+   assert.equal(response.status,get.status)
+   assert.equal(response.body,null,path)
+   for(const name of ['content-type','content-disposition','cache-control','referrer-policy','x-content-type-options']){
+     assert.equal(response.headers.get(name),get.headers.get(name),path+' '+name)
+   }
+   assert.equal(response.headers.get('set-cookie'),null)
+   await get.arrayBuffer()
+ }
+ for(const path of ['/oauth/authorize','/oauth/register','/oauth/token','/oauth/revoke','/api/grant/check','/setup','/handoff','/unknown']){
+   const result=await head(path)
+   assert.equal(result.status,404,path)
+   assert.equal(result.body,null)
+   assert.equal(result.headers.get('location'),null)
+ }
+ for(const path of ['/api/mcp','/mcp']){
+   const result=await head(path)
+   assert.equal(result.status,405)
+   assert.equal(result.headers.get('allow'),'POST')
+   assert.equal(result.body,null)
+ }
+ assert.equal(accesses,0)
+})
+test('Public sitemap advertises only static navigation and never reflects the account or query',async()=>{
+ const robots=await worker.fetch(new Request(origin+'/robots.txt'),{})
+ assert.ok((await robots.text()).includes('Sitemap: '+origin+'/sitemap.xml'))
+ const result=await worker.fetch(new Request(origin+'/sitemap.xml?site=example.invalid',{headers:{'oai-authenticated-user-id':'example.invalid'}}),{})
+ assert.match(result.headers.get('content-type'),/^application\/xml/)
+ const xml=await result.text()
+ assert.deepEqual([...xml.matchAll(/<loc>(.*?)<\/loc>/g)].map(m=>m[1]),['/','/support','/privacy','/terms'].map(p=>origin+p))
+ assert.doesNotMatch(xml,/example\.invalid|oauth|setup|mcp|plugin\.zip/)
+})
 test('health reports review rollout only with both gates and an explicit pilot boundary',async()=>{
  const settings={FXV_PUBLIC_V4_WRITES:'1',FXV_V4_PILOT:'private-pilot',FXV_REVIEW_ROLLOUT:'review'}
  for(const missing of [null,...Object.keys(settings)]){
