@@ -23,9 +23,9 @@ function onboarding_profiles(){
         'seo'=>'SEO, redirects and translations',
         'shop'=>'Products and order summaries',
         'operations'=>'Diagnostics, cache and content recovery',
-        'full'=>'All supported standard tools (v3)',
+        'full'=>'Legacy v3 · standard tools only',
     ];
-    if(onboarding_fa())$names=array_replace($names,central_profiles(),['full'=>'همهٔ امکانات استاندارد نسخهٔ ۳']);
+    if(onboarding_fa())$names=array_replace($names,central_profiles(),['full'=>'اتصال قدیمی نسخهٔ ۳ · فقط ابزارهای استاندارد']);
     return $names;
 }
 function onboarding_preset(){
@@ -60,16 +60,19 @@ function v6_launch_policy(){
     return $common+array_intersect_key($available,array_flip(V6_PHP_TOOLS));
 }
 function development_review_form($origin,$tools){
-    if(!$tools||array_diff(V6_PHP_TOOLS,array_keys($tools)))return;
+    if(!$tools)return;
     ?>
     <details class="fxv-full">
-      <summary><?=onboarding_text('Full management with approval','مدیریت کامل با تأیید شما')?></summary>
+      <summary><?=onboarding_text('Review all available tools','بررسی همهٔ ابزارهای قابل انتخاب')?> (<?=count($tools)?>)</summary>
       <form method="post" action="<?=esc_url(admin_url('admin-post.php'))?>">
         <?php wp_nonce_field('fxv_start:'.$origin,'fxv_start_nonce',false);
         wp_nonce_field(onboarding_consent_action($tools),'fxv_consent_nonce',false);?>
         <input type="hidden" name="action" value="fxv_start">
         <input type="hidden" name="fxv_profile" value="v4_review">
-        <p><?=onboarding_text('Requires Gateway 6. Includes sensitive site data. PHP access is limited to files you approve.','نیازمند درگاه ۶ است. دستیار به داده‌های حساس سایت دسترسی دارد. فقط فایل‌های PHP تأییدشدهٔ شما قابل ویرایش‌اند.')?></p>
+        <p><?=onboarding_text('Requires Gateway 6. Includes sensitive site data.','نیازمند درگاه ۶ است. دستیار به داده‌های حساس سایت دسترسی دارد.')?>
+        <?=!array_diff(V6_PHP_TOOLS,array_keys($tools))
+            ?onboarding_text('PHP edits are drafts for files you approve.','ویرایش PHP به پیش‌نویس فایل‌های مورد تأیید شما محدود است.')
+            :onboarding_text('PHP drafts are unavailable on this installation.','پیش‌نویس PHP در این نصب در دسترس نیست.')?></p>
         <details><summary><?=onboarding_text('Tools and permissions','ابزارها و مجوزها')?> (<?=count($tools)?>)</summary><ul>
         <?php foreach($tools as $name=>$mode):?>
         <li><?=esc_html(onboarding_fa()?v4_registry()[$name]['example_fa']:ucfirst(str_replace('_',' ',$name)))?> · <?=$mode==='read'?onboarding_text('Read','خواندن'):onboarding_text('Review','با تأیید')?></li>
@@ -179,6 +182,41 @@ function v6_chatgpt_setup(){
     </details>
     <?php
 }
+// A local policy, an issued site key and the assistant's live OAuth grant
+// are separate. A stale policy cannot be replaced by a fresh-install preset.
+function onboarding_policy_state(){
+    if(defined('FIXVIBE_DISABLE_PUBLIC_V4')&&FIXVIBE_DISABLE_PUBLIC_V4)return 'blocked';
+    $uid=get_current_user_id();
+    $policy=get_option('fxv_v4_policies',[])[$uid]??null;
+    if($policy===null)return 'fresh';
+    if(empty($policy['tools']))return 'disabled';
+    try{
+        $saved=v4_current_policy($uid);
+        return $saved['revision']===V4_REVISION?'saved':'previous';
+    }catch(\Throwable $e){
+        $local=raw_option('fxv_v4_installation');
+        return isset($local['location'])&&$local['location']!==v4_location()?'moved':'stale';
+    }
+}
+function onboarding_policy_hint($state){
+    $note=match($state){
+        'moved'=>onboarding_text('The site address or installation changed. Review permissions for this site, save them and reconnect each assistant.','نشانی یا شناسهٔ نصب تغییر کرده است. مجوزهای این سایت را بررسی و ذخیره کنید و هر دستیار را دوباره وصل کنید.'),
+        'stale'=>onboarding_text('The saved policy is invalid. Review and save the tools again before connecting.','مجوزهای قبلی معتبر نیستند. پیش از اتصال، ابزارها را دوباره بررسی و ذخیره کنید.'),
+        'previous'=>onboarding_text('Your earlier selection still applies. To add new tools, review and save your selection, then reconnect each assistant.','انتخاب قبلی شما حفظ شده است. برای افزودن ابزارهای جدید، مجوزها را بررسی و ذخیره کنید و هر دستیار را دوباره وصل کنید.'),
+        'saved'=>onboarding_text('WordPress settings saved. Verify the site and allowed tools in each assistant.','تنظیمات در وردپرس ذخیره شده است. نشانی سایت و ابزارهای مجاز را در هر دستیار بررسی کنید.'),
+        'disabled'=>onboarding_text('You turned off per-tool access. You can review your selection here.','دسترسی ابزارها را خاموش کرده‌اید. می‌توانید انتخاب خود را اینجا بررسی کنید.'),
+        'blocked'=>onboarding_text('The host has disabled per-tool access.','میزبان، انتخاب مجوز ابزارها را غیرفعال کرده است.'),
+        default=>''
+    };
+    if(!$note)return;
+    ?>
+    <p id="fxv-access-state" data-state="<?=esc_attr($state)?>">
+    <bdi dir="ltr"><?=esc_html(site_identity())?></bdi> · <?=esc_html($note)?>
+    <?php if($state!=='blocked'):?>
+    <a href="#fxv-permissions"><?=onboarding_text('Review tool permissions','بررسی مجوز ابزارها')?></a>
+    <?php endif;?></p>
+    <?php
+}
 function onboarding_panel($keys){
     $fa=onboarding_fa();
     $origin=gateway();
@@ -192,7 +230,10 @@ function onboarding_panel($keys){
     <?php elseif(!$origin):?>
     <p role="alert"><?=onboarding_text('Cloud pairing is disabled. Check your gateway settings.','اتصال ابری غیرفعال است. تنظیمات درگاه را بررسی کنید.')?></p>
     <?php else:?>
-    <?php if(!$central)development_panel($keys);?>
+    <?php $state=$central?onboarding_policy_state():'private';
+    $recover=in_array($state,['moved','stale'],true);
+    if($central)onboarding_policy_hint($state);
+    else development_panel($keys);?>
     <?php if($current):?>
     <details class="fxv-issued"><summary><?=onboarding_text('Access and expiry','مجوزها و تاریخ انقضا')?></summary>
     <p><?=onboarding_text('WordPress issued access. Verify the AI account and live permissions in the gateway.','وردپرس مجوز صادر کرده است. حساب دستیار و دسترسی زنده را در درگاه بررسی کنید.')?></p>
@@ -222,15 +263,17 @@ function onboarding_panel($keys){
     <?php endif;?>
     <details><summary><?=onboarding_text('Authorize a new connection','صدور مجوز اتصال جدید')?></summary>
     <p><?=onboarding_text('This may replace the connection for this site in your gateway account. Review older keys after verifying the new one.','این کار ممکن است اتصال قبلی سایت در حساب درگاه شما را جایگزین کند. پس از تأیید اتصال تازه، کلیدهای قدیمی را بررسی کنید.')?></p>
-    <?php elseif($inactive):?>
+    <?php elseif($inactive&&!$recover):?>
     <p role="status"><?=onboarding_text('A previous key expired or its permissions changed. Authorize a new connection.','اعتبار کلید قبلی تمام شده یا مجوزها تغییر کرده‌اند. اتصال جدید را تأیید کنید.')?></p>
     <?php elseif($unknown&&!$central):?>
     <p><?=onboarding_text('A legacy key has no saved gateway. Check before pairing again.','درگاه کلید قدیمی ثبت نشده است. پیش از اتصال مجدد آن را بررسی کنید.')?> <a href="<?=esc_url($origin.'/')?>" rel="noreferrer noopener">FIXVIBE</a></p>
     <?php endif;?>
+    <?php if($recover):?><details><summary><?=onboarding_text('Use a legacy v3 connection instead','استفاده از اتصال قدیمی نسخهٔ ۳')?></summary><?php endif;?>
     <p class="fxv-origin"><?=onboarding_text('This sends the site address and a single-use code to','نشانی سایت و کد یک‌بارمصرف به این درگاه ارسال می‌شود')?> <bdi dir="ltr"><?=esc_html(wp_parse_url($origin,PHP_URL_HOST))?></bdi>.
     <?=onboarding_text('Confirm access there for 90 days.','اعتبار اتصال ۹۰ روز است.')?>
     <?php if($central):?><a href="<?=esc_url(CENTRAL_GATEWAY.'/privacy')?>" target="_blank" rel="noopener noreferrer"><?=onboarding_text('Privacy','حریم خصوصی')?></a><?php endif;?></p>
     <?php connect_button();?>
+    <?php if($recover):?></details><?php endif;?>
     <?php if($current):?></details><?php endif;?>
     <?php if($central)v6_chatgpt_setup();?>
     <details class="fxv-diag">
@@ -255,7 +298,7 @@ function connect_button(){
         $saved=v4_current_policy(get_current_user_id());
         $profiles=['public_v4'=>onboarding_text('FIXVIBE · saved permissions','مجوزهای ذخیره‌شدهٔ فیکس‌وایب')]+$profiles;
     }
-    if($preset)$profiles=['read'=>$profiles['read'],'v4_review'=>onboarding_text('Manage all supported tools with review (v4)','مدیریت همهٔ ابزارهای پشتیبانی‌شده با تأیید (نسخهٔ ۴)')]+$profiles;
+    if($preset)$profiles=['read'=>$profiles['read'],'v4_review'=>onboarding_text('All available tools with review','همهٔ ابزارهای قابل انتخاب با تأیید')]+$profiles;
     if(!$central)$profiles=['content'=>onboarding_text('Content with review','محتوا با تأیید')];
     if($private)$profiles['private_review']=onboarding_text('Private management with review','مدیریت خصوصی با تأیید');
     ?>

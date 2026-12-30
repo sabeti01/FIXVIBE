@@ -117,6 +117,15 @@
  }
  const policy=root.querySelector('#fxv-permissions')
  if(policy){
+   root.querySelector('#fxv-access-state a[href="#fxv-permissions"]')?.addEventListener('click',()=>{
+     policy.open=true
+     policy.querySelector('summary').focus()
+   })
+   policy.querySelector('a[href="#fxv-connect"]')?.addEventListener('click',()=>{
+     if(!form)return
+     for(let p=form.parentElement;p&&p!==root;p=p.parentElement)if(p.tagName==='DETAILS')p.open=true
+     form.querySelector('[name=fxv_profile]').focus()
+   })
    const rows=[...policy.querySelectorAll('[data-topic]')]
    const search=policy.querySelector('[type=search]'),domain=policy.querySelector('[data-domain]')
    const filter=()=>rows.forEach(row=>row.hidden=(domain.value&&row.dataset.topic!==domain.value)||!row.textContent.toLowerCase().includes(search.value.trim().toLowerCase()))

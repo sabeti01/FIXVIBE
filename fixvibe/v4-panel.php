@@ -24,12 +24,15 @@ function v4_panel(){
             if($_POST['fxv_permissions']==='disable')$selected=[];
             else v4_require(($_POST['fxv_confirm']??'')==='1'&&!empty($selected),'confirm_required');
             v4_set_policy($selected,(int)($_POST['fxv_minutes']??0),$epoch);
-            $notice=$selected?onboarding_text('Permissions saved. Authorize the selected v4 tools at the top of this page.','سطح دسترسی ذخیره شد. از بالای صفحه نسخهٔ ۴ را انتخاب و حساب را دوباره متصل کنید.'):onboarding_text('Your version 4 permissions on this site are disabled.','همهٔ مجوزهای نسخهٔ ۴ شما روی این سایت متوقف شد.');
+            $notice=$selected?onboarding_text('Saved in WordPress. Select saved permissions and authorize each assistant separately.','در وردپرس ذخیره شد. «مجوزهای ذخیره‌شدهٔ فیکس‌وایب» را انتخاب کنید و هر دستیار را جداگانه وصل کنید.'):onboarding_text('Per-tool access is disabled.','دسترسی ابزارهای انتخابی غیرفعال شد.');
         }catch(\Throwable $e){
             $warning=true;
             $notice=!onboarding_fa()?match($e->getMessage()){
                 'status_required'=>'Enable operation status when enabling changes.',
                 'incomplete_php_permissions'=>'Select all three PHP draft tools together, or disable all three.',
+                'incomplete_project_permissions'=>'PHP projects need both project tools and all three PHP draft tools.',
+                'read_file_required'=>'Enable file reading to continue a paged result.',
+                'asset_edit_required'=>'Enable a file editing tool to allow file recovery.',
                 'direct_expiry_required'=>'Choose a duration for direct drafts.',
                 'confirm_required'=>'Select at least one permission and confirm your choice.',
                 'stale_policy'=>'Reload to review the latest permissions.',
@@ -37,6 +40,9 @@ function v4_panel(){
             }:match($e->getMessage()){
                 'status_required'=>'برای هر تغییر، «پیگیری با شناسهٔ درخواست» را هم فعال کنید.',
                 'incomplete_php_permissions'=>'هر سه ابزار پیش‌نویس PHP را با هم فعال یا غیرفعال کنید.',
+                'incomplete_project_permissions'=>'برای پروژهٔ PHP هر دو ابزار پروژه و هر سه ابزار پیش‌نویس را انتخاب کنید.',
+                'read_file_required'=>'برای ادامهٔ خواندن صفحه‌ای، ابزار خواندن فایل را فعال کنید.',
+                'asset_edit_required'=>'برای بازیابی فایل، یکی از ابزارهای تغییر فایل را هم انتخاب کنید.',
                 'direct_expiry_required'=>'برای اجرای مستقیم مدت انتخاب کنید.',
                 'confirm_required'=>'گزینهٔ تأیید را انتخاب کنید.',
                 'stale_policy'=>'فرم قدیمی است. صفحه را تازه‌سازی کنید.',
@@ -45,7 +51,8 @@ function v4_panel(){
         }
     }
     $policy=get_option('fxv_v4_policies',[])[$uid]??[];
-    if(!$notice&&!empty($policy['tools'])&&!v4_enabled()){
+    $valid=!empty($policy['tools'])&&v4_enabled();
+    if(!$notice&&!empty($policy['tools'])&&!$valid){
         $warning=true;
         $notice=onboarding_text('Your site or plugin version changed. Review and save the permissions again.','تنظیمات ذخیره‌شده مربوط به نسخه یا نشانی قبلی سایت است. برای اتصال دوباره، مجوزها را بررسی و ذخیره کنید.');
     }
@@ -58,9 +65,26 @@ function v4_panel(){
         $labels=['users'=>'Users and roles','plugins'=>'Plugins','design'=>'Design','seo'=>'SEO and links','media'=>'Media','shop'=>'Store','content'=>'Content','system'=>'Site and status'];
         $reasons=['woocommerce'=>'Requires WooCommerce','elementor'=>'Requires Elementor','one_seo_provider'=>'Enable either Yoast or Rank Math','independent_recovery'=>'Requires verified independent recovery and host authorization','polylang'=>'Requires a supported version of Polylang','abilities'=>'Requires WordPress abilities','custom_logo'=>'Requires theme logo support','image_decode'=>'Requires compatible GD support'];
     }
+    $reasons+=[
+        'single_site'=>onboarding_text('Requires a single-site installation','فقط برای وردپرس تک‌سایت'),
+        'file_mods'=>onboarding_text('File changes disabled by WordPress','تغییر فایل در وردپرس غیرفعال است'),
+        'tokenizer'=>onboarding_text('Requires the PHP tokenizer','نیازمند افزونهٔ tokenizer در PHP'),
+        'capability'=>onboarding_text('Your WordPress role lacks a required permission','نقش وردپرس شما مجوز لازم را ندارد'),
+        'openssl'=>onboarding_text('Requires OpenSSL in PHP','نیازمند OpenSSL در PHP'),
+        'html_processor'=>onboarding_text('Requires a compatible WordPress HTML processor','نیازمند پردازشگر سازگار HTML وردپرس'),
+        'theme_assets'=>onboarding_text('Requires permission to edit theme assets on a single site','نیازمند مجوز تغییر فایل پوسته در وردپرس تک‌سایت'),
+        'theme_workspace'=>onboarding_text('Requires permission to create a theme copy on a single site','نیازمند مجوز ساخت کپی پوسته در وردپرس تک‌سایت'),
+        'approved_plugin_assets'=>onboarding_text('Requires file access and an installed plugin in FIXVIBE_PLUGIN_ALLOWLIST','نیازمند مجوز فایل و افزونهٔ نصب‌شده در فهرست FIXVIBE_PLUGIN_ALLOWLIST'),
+        'bound_host'=>onboarding_text('Requires a hosting service configured for this site, administrator and tool','نیازمند اتصال سرویس هاست برای این سایت، مدیر و ابزار'),
+        'bound_qa'=>onboarding_text('Requires a visual testing service configured for this site and administrator','نیازمند اتصال سرویس آزمون تصویری برای این سایت و مدیر'),
+        'bound_extension'=>onboarding_text('Requires a configured extension with matching permissions','نیازمند اتصال افزونه با مجوز متناظر'),
+        'bound_ability'=>onboarding_text('Requires a configured WordPress ability','نیازمند اتصال قابلیت وردپرس'),
+        'staged_image'=>onboarding_text('Requires a configured media source','نیازمند منبع رسانهٔ تنظیم‌شده'),
+        'webp'=>onboarding_text('Requires WebP support on this server','نیازمند پشتیبانی سرور از WebP')
+    ];
     ?>
     <details class="v4 fxv-drawer" id="fxv-permissions" <?=$notice?'open':''?>>
-    <summary><?=onboarding_text('Customize tool permissions · v4 beta','انتخاب مجوز هر ابزار · نسخهٔ ۴ آزمایشی')?></summary>
+    <summary><?=onboarding_text('WordPress tool permissions','مجوز ابزارها در وردپرس')?></summary>
     <?php if($notice):?><p class="note<?=$warning?' fxv-warning':''?>" role="status"><?=esc_html($notice)?></p><?php endif;?>
     <form method="post" action="#fxv-permissions">
     <?php wp_nonce_field('fxv_v4_check','fxv_v4_test_nonce',false);?>
@@ -68,33 +92,34 @@ function v4_panel(){
     <small><?=onboarding_text('Check before editing. This reloads the page without saving.','این بررسی مجوزها را ذخیره نمی‌کند. پیش از ویرایش مجوزها انجام دهید.')?></small>
     </form>
     <?php if(onboarding_fa()):?>
-    <p>۱. ابزارها را انتخاب و ذخیره کنید. ۲. بالای صفحه «نسخهٔ ۴» را انتخاب کنید. ۳. در درگاه، حساب، سایت و مجوزها را بررسی کنید. فعال‌سازی این بخش به درگاه سازگار نسخهٔ ۴ نیاز دارد.</p>
+    <p>ابزارها را انتخاب و ذخیره کنید. سپس مجوزهای ذخیره‌شده را برای هر دستیار تأیید کنید. مجوز نهایی به حساب و ابزارهای انتخابی در درگاه بستگی دارد.</p>
     <p><bdi><?=esc_html(site_identity())?></bdi> · وردپرس <?=esc_html(get_bloginfo('version'))?> · <?=is_multisite()?'شبکه با دسترسی محدود':'تک‌سایت'?> · <?=get_option('permalink_structure')?'پیوند یکتا':'مسیر سادهٔ REST'?> · <?=function_exists('openssl_encrypt')?'رمزگذاری محلی فعال':'رمزگذاری در دسترس نیست'?></p>
     <?php else:?>
-    <p>Save your tools, then select version 4 above. Verify the account, site and permissions in a compatible gateway.</p>
+    <p>Save your selection, then authorize saved permissions for each assistant. Effective access depends on the account and tools selected at the gateway.</p>
     <p><bdi><?=esc_html(site_identity())?></bdi> · WordPress <?=esc_html(get_bloginfo('version'))?> · <?=is_multisite()?'Limited multisite':'Single site'?> · <?=get_option('permalink_structure')?'Permalinks':'Plain REST routes'?> · <?=function_exists('openssl_encrypt')?'Local encryption enabled':'Encryption unavailable'?></p>
     <?php endif;?>
+    <?php if($valid):?><p><a href="#fxv-connect"><?=onboarding_text('Connect with saved permissions','اتصال با مجوزهای ذخیره‌شده')?></a></p><?php endif;?>
     <form method="post" action="#fxv-permissions">
     <?php wp_nonce_field('fxv_v4_policy','fxv_v4_nonce',false);?>
     <input type="hidden" name="fxv_epoch" value="<?=(int)($policy['epoch']??0)?>">
     <div class="v4controls"><input type="search" placeholder="<?=onboarding_text('Find tools','جست‌وجوی ابزار')?>" aria-label="<?=onboarding_text('Find tools','جست‌وجوی ابزار')?>">
     <select aria-label="<?=onboarding_text('Tool category','دستهٔ ابزار')?>" data-domain><option value=""><?=onboarding_text('All categories','همهٔ دسته‌ها')?></option><?php foreach($labels as $key=>$label):?><option value="<?=esc_attr($key)?>"><?=esc_html($label)?></option><?php endforeach;?></select>
     <button type="button" data-set="read"><?=onboarding_text('Read only','فقط خواندن')?></button>
-    <button type="button" data-set="review"><?=onboarding_text('Manage all supported tools','مدیریت کامل ابزارهای پشتیبانی‌شده')?></button>
+    <button type="button" data-set="review"><?=onboarding_text('Select visible tools with review','انتخاب ابزارهای نمایان با تأیید')?></button>
     <button type="button" data-set="off"><?=onboarding_text('Disable group','خاموش کردن گروه')?></button></div>
     <p><?=onboarding_text('Group actions affect visible rows and preserve manual choices. Only simple drafts allow temporary direct access. Sensitive changes require signing in again.','انتخاب گروهی روی ردیف‌های قابل مشاهده اعمال می‌شود. استثناهای دستی این فرم باقی می‌ماند. اجرای مستقیم تنها برای یک پیش‌نویس ساده با زمان محدود مجاز است. تغییرات حساس نیازمند ورود دوباره‌اند.')?></p>
     <div class="v4grid">
     <?php foreach(v4_registry() as $name=>$spec):
-        $ok=v4_available($name,$uid);$read=$spec['min_risk']==='R0';$mode=$rules[$name]??'off';
-        if($mode==='direct_low_risk'&&($policy['direct_until']??0)<=time())$mode='review';
+        $blocked=v4_blocker($name,$uid);$ok=$blocked===null;$read=$spec['min_risk']==='R0';$mode=$rules[$name]??'off';
+        if($mode==='direct_low_risk'&&(!$valid||($policy['direct_until']??0)<=time()))$mode='review';
         $opts=['off'=>'خاموش']+($read?['read'=>'خواندن']:['review'=>'با تأیید من']);
         if($spec['direct_allowed'])$opts['direct_low_risk']='اجرای مستقیم محدود';
         if(!onboarding_fa())$opts=array_intersect_key(['off'=>'Off','read'=>'Read','review'=>'With approval','direct_low_risk'=>'Limited direct access'],$opts);
-        $reason=$reasons[$spec['prerequisites'][0]??'']??onboarding_text('Missing capability or technical prerequisite','مجوز کاربر یا پیش‌نیاز فنی کافی نیست');
+        $reason=$reasons[$blocked]??onboarding_text('Unavailable on this installation','در این نصب در دسترس نیست');
         ?>
         <label data-topic="<?=esc_attr($spec['domain'])?>"><span><?=esc_html(onboarding_fa()?$spec['example_fa']:ucfirst(str_replace('_',' ',$name)))?><small dir="ltr"><?=esc_html($spec['min_risk'].' · '.$name)?></small>
         <?php if(!$ok):?><small><?=esc_html($reason)?></small><?php endif;?></span>
-        <select name="fxv_tool[<?=esc_attr($name)?>]" data-mode="<?=$read?'read':'review'?>" <?=disabled(!$ok,true,false)?>>
+        <select name="fxv_tool[<?=esc_attr($name)?>]" data-mode="<?=$read?'read':'review'?>" data-blocked-by="<?=esc_attr($blocked??'')?>" <?=disabled(!$ok,true,false)?>>
         <?php foreach($opts as $v=>$label):?><option value="<?=esc_attr($v)?>" <?=selected($ok?$mode:'off',$v,false)?>><?=esc_html($label)?></option><?php endforeach;?>
         </select></label>
     <?php endforeach;?>

@@ -36,7 +36,20 @@ function valid(x,s){
 async function connections(env,ctx,a){
  if(a.verify===true){
    const c=a.site===undefined?(ctx.sites.length===1?ctx.sites[0]:null):ctx.sites.find(v=>id(v)===a.site)
-   if(!c)return msg({verified:false,code:ctx.sites.length?'select_site':'authorize_site',sites:ctx.sites.map(id)},true)
+   if(!c){
+     // Keep the existing code for older launchers. Never try a different
+     // site or echo an unregistered identifier supplied by a caller.
+     const result={verified:false,code:ctx.sites.length?'select_site':'authorize_site',sites:ctx.sites.map(id)}
+     if(ctx.oauth_required&&(a.site!==undefined||!ctx.sites.length)){
+       result.reason='oauth_required'
+       result.guidance='To use per-tool access, authorize the installation through the OAuth endpoint.'
+       result.endpoint=audience
+     }else if(a.site!==undefined){
+       result.reason='site_not_in_grant'
+       result.guidance='Check the exact domain and installation path. If the site moved, review and save permissions in WordPress at the new address, then reconnect this assistant.'
+     }
+     return msg(result,true)
+   }
    try{
      const live=await checkSite(env,c)
      const modes=Object.values(live.permissions||{})

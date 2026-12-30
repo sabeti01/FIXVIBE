@@ -11,7 +11,7 @@ export async function inspectAccess(call,preferred){
  let result=await check(preferred)
  if(!result.verified&&result.code==='select_site'&&Array.isArray(result.sites)){
   const sites=result.sites.map(s=>JSON.parse(projectReference(s)).site)
-  if(preferred)throw Error('Project site not authorized. Check this project mapping and grant.')
+  if(preferred)throw Error('Project site not authorized. Check the exact domain and installation path. If the site moved, review and save permissions in WordPress at its new address, then reconnect Codex.')
   return {sites}
  }
  if(result.verified!==true||result.profile!=='public_v4'||!result.permissions||result.permissions.site_info!=='read')throw Error('No verified v4 access. Check the site key, permissions and login.')

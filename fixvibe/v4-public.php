@@ -104,16 +104,25 @@ function v4_current_policy($uid){
     return $policy+v4_location();
 }
 function v4_available($name,$uid){
+    return v4_blocker($name,$uid)===null;
+}
+// Report the same failed condition used for authorization. Never infer the
+// cause from the first prerequisite in the registry.
+function v4_blocker($name,$uid){
     $item=v4_registry()[$name]??null;
-    if(!$item||$item['disabled_reason'])return false;
-    if(in_array($name,V6_ALL_PHP,true)&&(is_multisite()||!wp_is_file_mod_allowed('fixvibe')||!function_exists('token_get_all')))return false;
+    if(!$item||$item['disabled_reason'])return 'unsupported';
+    if(in_array($name,V6_ALL_PHP,true)){
+        if(is_multisite())return 'single_site';
+        if(!wp_is_file_mod_allowed('fixvibe'))return 'file_mods';
+        if(!function_exists('token_get_all'))return 'tokenizer';
+    }
     foreach($item['required_wp_caps'] as $cap){
         if($cap==='edit_post')continue; // checked against the exact object
-        if(!user_can($uid,$cap))return false;
+        if(!user_can($uid,$cap))return 'capability';
     }
-    if($item['min_risk']!=='R0'&&(!function_exists('openssl_encrypt')||!function_exists('openssl_decrypt')))return false;
-    if(is_multisite()&&($item['min_risk']==='R3'||$item['domain']==='users'))return false;
-    if(in_array($name,['text_edit','link_edit','block_edit'],true)&&(!method_exists('WP_HTML_Tag_Processor','next_token')||!method_exists('WP_HTML_Tag_Processor','get_modifiable_text')))return false;
+    if($item['min_risk']!=='R0'&&(!function_exists('openssl_encrypt')||!function_exists('openssl_decrypt')))return 'openssl';
+    if(is_multisite()&&($item['min_risk']==='R3'||$item['domain']==='users'))return 'single_site';
+    if(in_array($name,['text_edit','link_edit','block_edit'],true)&&(!method_exists('WP_HTML_Tag_Processor','next_token')||!method_exists('WP_HTML_Tag_Processor','get_modifiable_text')))return 'html_processor';
     foreach($item['prerequisites'] as $dep){
         if(!match($dep){
             'one_seo_provider'=>defined('WPSEO_VERSION')!==defined('RANK_MATH_VERSION'),
@@ -125,9 +134,9 @@ function v4_available($name,$uid){
             'image_decode'=>function_exists(__NAMESPACE__.'\v4_upload_ready')&&v4_upload_ready(),
             'independent_recovery'=>v4_recovery_ready($name),
             default=>v6_extra($name)&&v6_dependency($dep,$name)
-        })return false;
+        })return $dep;
     }
-    return true;
+    return null;
 }
 function v4_set_policy($selected,$minutes=0,$expected=null,$revision=V4_REVISION){
     $uid=get_current_user_id();

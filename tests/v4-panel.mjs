@@ -375,6 +375,59 @@ async function run(browser,cookie,width,layoutLanguage){
    await page.goto(pageURL)
    assert.equal(await page.locator('.fxv-resume').count(),0,'stale permission must not show resume')
    assert.equal(await page.locator('#fxv-connect').isVisible(),true)
+   // A previous installation with the same admin must neither silently
+   // inherit new tools nor get stranded in the legacy profile selector.
+   const prior=await php.run({code:start+load+`
+     $p=get_option('fxv_v4_policies');
+     $p[1]['revision']=Fixvibe\\V6_PREVIOUS;
+     update_option('fxv_v4_policies',$p);
+     echo 'previous';`})
+   assert.equal(prior.text,'previous')
+   await page.goto(pageURL)
+   const notice=page.locator('#fxv-access-state')
+   assert.equal(await notice.getAttribute('data-state'),'previous')
+   assert.equal(await profile.inputValue(),'public_v4')
+   assert.deepEqual((await state()).tools,{site_info:'read'})
+   const move=await php.run({code:start+load+`
+     $local=get_option('fxv_v4_installation');
+     $local['location']['site']='previous.example.invalid';
+     update_option('fxv_v4_installation',$local);
+     echo 'moved';`})
+   assert.equal(move.text,'moved')
+   const before=await state()
+   assert.equal((await connect('codex','post')).httpStatusCode,403,'old form after site move')
+   await page.goto(pageURL)
+   assert.equal(await notice.getAttribute('data-state'),'moved')
+   assert.ok((await notice.textContent()).includes(host))
+   assert.equal(await page.locator('.fxv-resume,#fxv-launch').count(),0)
+   assert.equal(await profile.locator('[value=public_v4]').count(),0)
+   assert.equal(await profile.isVisible(),false,'legacy profiles need a separate choice during recovery')
+   assert.equal(await policy.locator('a[href="#fxv-connect"]').count(),0)
+   await notice.locator('a[href="#fxv-permissions"]').click()
+   assert.equal(await rows.first().isVisible(),true)
+   assert.deepEqual(await state(),before,'reviewing does not save')
+   assert.equal(await field('php_project_request').inputValue(),'off')
+   assert.equal(await policy.locator('[name=fxv_confirm]').isChecked(),false)
+   await geometry()
+   await apply('review')
+   assert.equal(await field('php_project_batch').inputValue(),'review')
+   await save('save')
+   assert.deepEqual(await state(),before,'no consent after site move')
+   await apply('review')
+   await policy.locator('[name=fxv_confirm]').check()
+   await save('save')
+   assert.equal(await notice.getAttribute('data-state'),'saved')
+   await policy.locator('a[href="#fxv-connect"]').click()
+   assert.equal(await profile.isVisible(),true)
+   assert.equal(await page.locator('.fxv-resume').count(),0,'a new policy is not a new account grant')
+   assert.equal(await profile.inputValue(),'public_v4')
+   const after=await state()
+   assert.equal(after.epoch,before.epoch+1)
+   assert.equal(after.tools.php_project_batch,'review')
+   assert.equal(after.ttl,0)
+   assert.ok(!Object.values(after.tools).includes('direct_low_risk'))
+   for(const client of ['chatgpt','codex'])await checkHandoff(await connect(client,'post'),client,'public_v4')
+   console.log('PASS moved site and older policy recovery, explicit review, separate handoff for both clients at '+width+'px')
    await php.run({code:start+load+"delete_option('fxv_keys');"})
    await state(true)
    await page.goto(pageURL)
@@ -397,6 +450,10 @@ async function run(browser,cookie,width,layoutLanguage){
    assert.deepEqual(Object.keys(initial).sort(),Object.keys(registry).sort())
    assert.deepEqual(Object.keys(initial).filter(k=>initial[k].value!=='off').sort(),['capabilities','operation_status','read_content','site_info'])
    assert.ok(initial.plugin_activate.disabled&&initial.shop_edit.disabled)
+   for(const [name,reason] of [['host_snapshot','bound_host'],['visual_check','bound_qa'],['plugin_patch','approved_plugin_assets'],['plugin_activate','independent_recovery']]){
+     assert.equal(await field(name).isDisabled(),true)
+     assert.equal(await field(name).getAttribute('data-blocked-by'),reason,name)
+   }
    assert.equal(await policy.locator('option[value=direct_low_risk]').count(),1)
    await geometry()
    if(process.env.FXV_PANEL_CAPTURE){
@@ -475,6 +532,8 @@ async function run(browser,cookie,width,layoutLanguage){
    assert.equal(dialogs.length,1,'disable confirmation required')
    assert.deepEqual(await state(),{epoch:2,tools:{},ttl:0})
    assert.equal(await profile.locator('[value=public_v4]').count(),0,'connect selector after disable')
+   assert.equal(await notice.getAttribute('data-state'),'disabled')
+   assert.equal(await page.locator('#fxv-launch').count(),0)
    assert.equal(await profile.inputValue(),'read')
    await geometry()
    console.log('PASS Chromium '+width+'px, real WordPress admin defaults, filter, manual exception, explicit consent, stored policy, disable and no horizontal overflow')

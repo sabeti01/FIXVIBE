@@ -25,7 +25,12 @@ test('only verify exact site through two reads and report effective scopes',asyn
 test('multi-site selection requires an explicit match and cannot fall back to another site',async()=>{
  const selection={verified:false,code:'select_site',sites:[site,'sample.example/other']}
  assert.deepEqual(await inspectAccess(async()=>selection),{sites:selection.sites})
- await assert.rejects(inspectAccess(async()=>selection,'another.example'))
+ const calls=[]
+ await assert.rejects(inspectAccess(async(name,args)=>{
+   calls.push([name,args])
+   return selection
+ },'another.example'),/review and save permissions in WordPress/)
+ assert.deepEqual(calls,[['connection_status',{verify:true,site:'another.example'}]])
  await assert.rejects(inspectAccess(async()=>live,'another.example'))
  await assert.rejects(inspectAccess(async()=>({...selection,sites:['https://bad.example']})))
 })
