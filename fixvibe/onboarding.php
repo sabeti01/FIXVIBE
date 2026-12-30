@@ -204,8 +204,17 @@ function onboarding_panel($keys){
     }?> · <?=onboarding_text('Expires','انقضا')?> <bdi><?=esc_html(wp_date('Y-m-d',$key['until']))?></bdi></li>
     <?php endforeach;?></ul></details>
     <div class="fxv-actions">
-    <?php foreach($central?['chatgpt'=>'ChatGPT','codex'=>'Codex']:['private'=>'FIXVIBE'] as $client=>$title):?>
-    <a class="fxv-resume" rel="noreferrer noopener" href="<?=esc_url($origin.'/'.($central?'#'.onboarding_hints($client):''))?>"><?=esc_html(onboarding_text('Continue with ','ادامه با ').$title)?></a>
+    <?php
+    // Opaque hint only. The gateway must find the signed-in owner's exact
+    // installation and policy epoch before performing even a live read.
+    $resume='';
+    if($central)foreach($current as $key){
+        if(empty($key['v4']['installation_id'])||empty($key['v4']['epoch']))continue;
+        $resume='&resume='.hash('sha256','fixvibe.resume.v1:'.$key['v4']['installation_id'].':'.$key['v4']['epoch']);
+        break;
+    }
+    foreach($central?['chatgpt'=>'ChatGPT','codex'=>'Codex']:['private'=>'FIXVIBE'] as $client=>$title):?>
+    <a class="fxv-resume" rel="noreferrer noopener" href="<?=esc_url($origin.'/'.($central?'#'.onboarding_hints($client).$resume:''))?>"><?=esc_html(onboarding_text('Continue with ','ادامه با ').$title)?></a>
     <?php endforeach;?></div>
     <?php if($central&&array_filter($current,fn($k)=>isset($k['v4']))):?>
     <p><a class="fxv-open-chat" href="https://chatgpt.com/" rel="noopener noreferrer"><?=esc_html(onboarding_text('Open ChatGPT with an existing connector','باز کردن ChatGPT با اتصال قبلی'))?></a>

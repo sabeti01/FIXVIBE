@@ -283,6 +283,12 @@ try {
   await setup(actor,'disconnect')
   assert.equal(await keyCount(),0)
   }
+  if(process.env.FXV_TEST_ADAPTERS==='1'){
+    assert.equal(process.env.V4_ONLY,'1')
+    assert.ok(process.env.ELEMENTOR_FIXTURE)
+    copy(process.env.ELEMENTOR_FIXTURE,'/wp/wp-content/plugins/elementor')
+    await admin("update_option('active_plugins',array_merge(get_option('active_plugins'),['elementor/elementor.php']));update_option('fxv_namespaces','demo/v1');")
+  }
   const {exercise}=await import('./v4-wordpress.mjs')
   await exercise({php,admin,mf,site,gateway,setup,first,ids,zip,compat,switchWorker})
 } finally {

@@ -13,7 +13,7 @@ for(const [file,hash] of Object.entries(meta.hashes))assert.equal(sha(read(dir+f
 assert.equal(JSON.parse(read('reports/candidate.json')).worker_sha256,meta.hashes['server/index.js'])
 const exclude=(process.env.FXV_EXCLUDE||'').split(',').filter(Boolean)
 const approved={
- src:/^(?:catalog\.js|core\.js|dashboard\.html|legacy\.json|resources\.js|worker\.js|central(?:-store|-tools|-oauth|-catalog|-grant)?\.js|v4-[a-z-]+\.(?:js|json|mjs)|connect\.html)$/,
+ src:/^(?:catalog\.js|core\.js|dashboard\.html|legacy\.json|resources\.js|worker\.js|central(?:-store|-tools|-oauth|-catalog|-grant)?\.js|v4-[a-z-]+\.(?:js|json|mjs)|v6-tools\.mjs|connect\.html)$/,
  chatgpt:/^(?:plugin\.json|mcp\.json|build\.mjs|README\.md)$/,
  codex:/^(?:(?:setup|launcher|verify|build|native|sign)\.mjs|Connect\.(?:cmd|command)|config\.example\.toml|AGENTS\.example\.md|LAUNCH\.md|README\.md)$/,
  chrome:/^(?:manifest\.json|worker\.js|connect\.js|README\.md)$/,

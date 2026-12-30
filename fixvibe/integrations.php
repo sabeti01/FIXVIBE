@@ -81,7 +81,7 @@ function elementor_operation($n,$a,$central=false){
     $plugin->files_manager->clear_cache();
     return ['id'=>$id,'sha256'=>hash('sha256',get_post_meta($id,'_elementor_data',true))];
 }
-function commons($n,$a){
+function commons($n,$a,$preview=false,$approved=null){
     $params=['action'=>'query','format'=>'json','formatversion'=>2,'prop'=>'imageinfo','iiprop'=>'url|extmetadata|mime|size','iiurlwidth'=>480];
     if($n==='search_online')$params+=['generator'=>'search','gsrnamespace'=>6,'gsrsearch'=>sanitize_text_field($a['query']),'gsrlimit'=>max(1,min(15,$a['limit']??6))];
     else{
@@ -102,7 +102,9 @@ function commons($n,$a){
     if($n==='search_online')return $out;
     $v=$out[0]??null;
     if(!$v||!$v['license']||$v['bytes']>min(10485760,wp_max_upload_size()))throw new \Exception('Unsupported image size or missing license');
-    $r=checked(wp_safe_remote_get($v['url'],['timeout'=>15,'limit_response_size'=>$v['bytes']+1]));
+    if($preview)return $v;
+    if($approved!==null&&$approved!==$v)throw new \Exception('Reviewed source changed');
+    $r=checked(wp_safe_remote_get($v['url'],['timeout'=>15,'redirection'=>0,'limit_response_size'=>$v['bytes']+1]));
     $bytes=wp_remote_retrieve_body($r);
     if(wp_remote_retrieve_response_code($r)!==200||strlen($bytes)!==$v['bytes'])throw new \Exception('Download failed');
     require_once ABSPATH.'wp-admin/includes/admin.php';
@@ -110,6 +112,8 @@ function commons($n,$a){
     $tmp=wp_tempnam($file);
     try{
         if(!$tmp||file_put_contents($tmp,$bytes)!==strlen($bytes)||!wp_get_image_mime($tmp)||wp_get_image_mime($tmp)!==wp_check_filetype($file)['type'])throw new \Exception('Image mismatch');
+        $size=wp_getimagesize($tmp);
+        if(!$size||$size[0]*$size[1]>36000000)throw new \Exception('Image dimensions rejected');
         $id=checked(media_handle_sideload(['name'=>$file,'tmp_name'=>$tmp,'error'=>0,'size'=>strlen($bytes)],0,null,['post_excerpt'=>sanitize_text_field(implode(' · ',[$v['artist'],$v['license'],$v['source'],$v['license_url']]))]));
         update_post_meta($id,'_fxv_source',$v);
         update_post_meta($id,'_wp_attachment_image_alt',sanitize_text_field($a['alt']??''));

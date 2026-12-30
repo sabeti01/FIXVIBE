@@ -7,13 +7,15 @@ import {handoff} from './v4-handoff.js'
 import pluginZip from 'fxv:zip'
 import {un} from './core.js'
 import {version} from '../package.json'
-import {revision} from './v4-catalog.js'
+import {revision,rc5} from './v4-catalog.js'
 import shell from './connect.html'
 import regular from '../fixvibe/regular.woff2'
 import bold from '../fixvibe/bold.woff2'
 
 const github='https://github.com/sabeti01/FIXVIBE'
-const guide=github+'/blob/v'+version+'/docs/v5-sessions.md'
+// The dashboard can serve a candidate before a matching GitHub release.
+const archiveVersion=version==='6.0.0-rc.6'?'6.0.0-rc.5':version
+const guide=github+'/blob/v'+archiveVersion+'/docs/v5-sessions.md'
 const consentInfo='<p>فقط از سایت‌هایی استفاده کنید که مجوز مدیریت آن‌ها را دارید. هیچ اطلاعات درمانی قابل شناسایی، دادهٔ پرداخت یا اطلاعات محرمانه وارد نکنید.</p>'
 const pages={
  '/privacy':['حریم خصوصی','<p>با تأیید شما، FIXVIBE برای ثبت اتصال، از شناسهٔ مختص این سرویس در ChatGPT استفاده می‌کند. نشانی ایمیل فقط برای نمایش حساب در همین صفحه استفاده می‌شود. درگاه به گذرواژهٔ شما دسترسی ندارد.</p><p>برای عبور از صفحهٔ ورود، مجوز یک‌بارمصرف وردپرس موقتاً در همین زبانه نگهداری می‌شود و حداکثر ده دقیقه اعتبار دارد. شناسهٔ حساب به شکل درهم‌سازی‌شده، نشانی سایت، کلید محدود وردپرس و مجوزهای اتصال در فضای خصوصی سرویس به‌صورت رمزگذاری‌شده نگهداری می‌شوند. اعتبار کلید وردپرس ۹۰ روز و مجوز دستیار حداکثر ۳۰ روز است. پایان اعتبار به‌تنهایی به معنای حذف فوری رکورد ذخیره‌شده نیست.</p><p>درگاه روی زیرساخت ChatGPT Sites کار می‌کند. درخواست‌های مجاز بین دستیار، درگاه و وردپرس شما منتقل می‌شوند. در نسخهٔ ۴، درگاه اثرانگشت درخواست و زمان ثبت را برای جلوگیری از تکرار، در فضای رمزگذاری‌شده نگه می‌دارد. متن مقاله و تغییر پیشنهادی در پایگاه دادهٔ درگاه ذخیره نمی‌شود. سرویس میزبان، ChatGPT و وردپرس سیاست‌های خود را برای نگهداری داده و گزارش‌ها دارند.</p><p>برای حذف داده‌های اتصال درگاه، در صفحهٔ اصلی وارد شوید، دسترسی دستیارها را لغو کنید و سایت را قطع کنید. لغو کلید را در وردپرس نیز بررسی کنید. تغییرات پیشین و سابقهٔ گفتگو به‌صورت جداگانه مدیریت می‌شوند.</p>'+consentInfo],
@@ -41,7 +43,7 @@ function addSite(){
  ${preview?'<p class="preview-note" data-en="Test release. Install on a staging copy first.">نسخهٔ آزمایشی است. ابتدا روی کپی آزمایشی سایت نصب کنید.</p>':''}
  <div class="install-links">
  <a class="action" href="/plugin.zip" download="FIXVIBE-${version}.zip" data-en="Download the WordPress plugin">دانلود افزونهٔ وردپرس</a>
- <a href="${github}/releases/tag/v${version}" rel="noopener noreferrer" target="_blank" data-en="All packages · ${version}">همهٔ بسته‌ها · <bdi>${version}</bdi></a>
+ <a href="${github}/releases/tag/v${archiveVersion}" rel="noopener noreferrer" target="_blank" data-en="GitHub packages · ${archiveVersion}">بسته‌های گیت‌هاب · <bdi>${archiveVersion}</bdi></a>
  </div>
  <p data-en="Upload and activate the ZIP in WordPress. In FIXVIBE, choose ChatGPT or Codex, then confirm the site and permissions.">فایل ZIP را در بخش افزونه‌های وردپرس نصب و فعال کنید. در پنل FIXVIBE گزینهٔ ChatGPT یا Codex را بزنید و سایت و مجوزها را تأیید کنید.</p>
  <details id="open-site"><summary data-en="Already installed? Open your WordPress panel">نصب کرده‌اید؟ ورود به پنل وردپرس</summary>
@@ -52,10 +54,11 @@ function addSite(){
  </details>
  <details><summary data-en="More tools and PHP projects">ابزارهای مدیریتی و پروژه‌های PHP</summary>
  <p data-en="In WordPress, choose full management with review. Check the tools before confirming. Authorize the same site and tools in your assistant. PHP projects require selected files and owner review before publication.">در وردپرس «مدیریت کامل با تأیید شما» را انتخاب و فهرست ابزارها را بررسی کنید. در دستیار هم به همان سایت و ابزارها مجوز دهید. فایل‌های پروژهٔ PHP را مدیر مشخص می‌کند و پیش از انتشار تغییرات را می‌بیند و تأیید می‌کند.</p>
- <a href="${github}/blob/v${version}/docs/v6.md" rel="noopener noreferrer" target="_blank" data-en="Setup guide">راهنمای اتصال</a> · <a href="${github}/blob/v${version}/docs/v4-coverage.md" rel="noopener noreferrer" target="_blank" data-en="Supported tools">فهرست قابلیت‌ها</a>
+ <a href="${github}/blob/v${archiveVersion}/docs/v6.md" rel="noopener noreferrer" target="_blank" data-en="Setup guide · ${archiveVersion}">راهنمای اتصال · ${archiveVersion}</a> · <a href="${github}/blob/v${archiveVersion}/docs/v4-coverage.md" rel="noopener noreferrer" target="_blank" data-en="Supported tools · ${archiveVersion}">فهرست قابلیت‌ها · ${archiveVersion}</a>
  </details></section>`
 }
 function dashboard(owner,env){
+ const guide=github+'/blob/v'+(env.FXV_CLIENT_RELEASE===version?version:archiveVersion)+'/docs/v5-sessions.md'
  const listing=/^https:\/\/chatgpt\.com\/(?:plugins|apps)\/[a-zA-Z0-9._/-]+$/.test(env.FXV_LISTING_URL||'')?env.FXV_LISTING_URL:''
  if(!owner)return `
  <p data-en="Connect WordPress with your own account. No separate gateway is required.">با حساب خودتان سایت‌های وردپرسی را به FIXVIBE متصل کنید. نیازی به سرور جدا نیست.</p>
@@ -122,7 +125,14 @@ async function handle(req,env){
    if(p==='/api/mcp'||p==='/mcp')return json({error:'method_not_allowed'},405,{Allow:'POST'})
    return json({error:'not_found'},404)
  }
- if(get&&p==='/health')return json({service:'FIXVIBE Connect',version,ready:Boolean(env.BUCKET&&env.FXV_SECRET),mcp:audience,profiles:['legacy','public_v4'],revision,form_handoff:true,codex_loopback:env.FXV_CODEX_LOOPBACK==='1',review_rollout:reviewRollout(env)})
+ if(get&&p==='/health'){
+   // Legacy RC5 clients compare their pinned contract before creating a
+   // ticket. This negotiates the advertised catalog only, never a grant.
+   const legacy=req.headers.get('user-agent')==='FIXVIBE/4'&&!req.headers.has('X-Fixvibe-Contract')
+   return json({service:'FIXVIBE Connect',version,ready:Boolean(env.BUCKET&&env.FXV_SECRET),mcp:audience,profiles:['legacy','public_v4'],
+     revision:legacy?rc5:revision,current_revision:revision,form_handoff:true,codex_loopback:env.FXV_CODEX_LOOPBACK==='1',review_rollout:reviewRollout(env)},
+     200,{'Vary':'User-Agent, X-Fixvibe-Contract'})
+ }
  if(post&&p==='/handoff')return handoff(req)
  if(post&&p==='/api/grant/check')return checkGrant(req,env)
  if(get&&['/.well-known/oauth-protected-resource','/.well-known/oauth-protected-resource/api/mcp'].includes(p))return json(resource)

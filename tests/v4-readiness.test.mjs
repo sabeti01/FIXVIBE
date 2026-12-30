@@ -6,13 +6,23 @@ import {fileURLToPath} from 'node:url'
 import worker from '../dist/central/index.js'
 import {checkReadiness} from './v4-readiness.mjs'
 import pkg from '../package.json' with {type:'json'}
-import {revision} from '../src/v4-catalog.js'
+import {revision,rc5} from '../src/v4-catalog.js'
 
 const origin='https://fixvibe-connect.fixam01.chatgpt.site'
 const local=(url,options)=>worker.fetch(new Request(url,options),{BUCKET:{},FXV_SECRET:'synthetic'})
 const script=fileURLToPath(new URL('./v4-readiness.mjs',import.meta.url))
 const row=(report,id)=>report.checks.find(c=>c.id===id)
 const marker='PRIVATE_REPLY_SHOULD_STAY_PRIVATE'
+test('old WordPress RC5 negotiates its frozen catalog and an updated client sees the current contract',async()=>{
+ for(const [headers,expected] of [[{},revision],[{'User-Agent':'FIXVIBE/4'},rc5],[{'User-Agent':'FIXVIBE/4','X-Fixvibe-Contract':revision},revision]]){
+   const r=await local(origin+'/health',{headers})
+   const d=await r.json()
+   assert.equal(d.revision,expected)
+   assert.equal(d.current_revision,revision)
+   assert.match(r.headers.get('cache-control'),/no-store/)
+   assert.match(r.headers.get('vary'),/X-Fixvibe-Contract/i)
+ }
+})
 const redacted=report=>assert.ok(!JSON.stringify(report).includes(marker))
 function modified(update){
  return checkReadiness(async(url,options)=>{
@@ -108,6 +118,14 @@ test('T33 mismatched discovery and a missing OAuth challenge fail without loggin
  assert.equal(row(report,'resource').problem,'oauth_resource')
  assert.equal(row(report,'challenge').problem,'oauth_challenge')
  assert.equal(row(report,'health').problem,null)
+ redacted(report)
+})
+test('T33 a branded 403 can have a Ray ID without a datacenter suffix',async()=>{
+ const report=await modified(path=>{
+  if(path==='/')return new Response('Sorry, you have been blocked '+marker,{status:403,headers:{'content-type':'text/html','cf-ray':'abcdef1234567890'}})
+ })
+ assert.equal(row(report,'home').problem,'edge_block')
+ assert.equal(row(report,'home').ray,'abcdef1234567890')
  redacted(report)
 })
 test('T33 no response bodies, redirect URLs, account data or transport errors in evidence',async()=>{

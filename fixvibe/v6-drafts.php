@@ -8,10 +8,13 @@ const V6_PHP_TOOLS=['php_draft_request','php_draft_slice','php_draft_patch'];
 const V6_CLASSIC='08d1a17a19ddc94230ce373180f3e748455c0c5dce9944720dafcfdcfd07d6d7';
 const V6_PROJECT_TOOLS=['php_project_request','php_project_batch'];
 const V6_ALL_PHP=[...V6_PHP_TOOLS,...V6_PROJECT_TOOLS];
+const V6_RC5='1928e37d38c15f390ce9b52aa30fc6a48b1c16dd2ca529755b23d1c0ea56e836';
 require_once __DIR__.'/v6-project.php';
 function v6_policy_compatible($p){
     $names=array_keys($p['tools']);
+    if($p['revision']!==V4_REVISION)foreach($names as $n)if((v4_registry()[$n]['owner_module']??'')==='v6-tools')return false;
     return !array_diff($names,array_keys(v4_registry()))&&($p['revision']===V4_REVISION
+        ||$p['revision']===V6_RC5
         ||($p['revision']===V6_CLASSIC&&!array_intersect($names,V6_PROJECT_TOOLS))
         ||($p['revision']===V6_PREVIOUS&&!array_intersect($names,V6_ALL_PHP)));
 }
@@ -23,7 +26,7 @@ function v6_php_key($kid,$key){
             $mode=$name==='php_draft_slice'?'read':'review';
             if(($policy['tools'][$name]??null)!==$mode||!v4_available($name,$key['user']))return false;
         }
-        return in_array($policy['revision'],[V4_REVISION,V6_CLASSIC],true)&&v6_policy_compatible($policy);
+        return in_array($policy['revision'],[V4_REVISION,V6_RC5,V6_CLASSIC],true)&&v6_policy_compatible($policy);
     }catch(\Throwable $error){return false;}
 }
 function v6_php_scope($kid,$key,$ctx,$path,$slug=null){

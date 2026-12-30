@@ -1,6 +1,6 @@
 {
-  "version": "6.0.0-rc.5",
-  "revision": "1928e37d38c15f390ce9b52aa30fc6a48b1c16dd2ca529755b23d1c0ea56e836",
+  "version": "6.0.0-rc.6",
+  "revision": "d4a6bedbf0e5dc42de312c1272b02d6ac9923cae10e60fe8b5e9de1dfeaef6b5",
   "baseline": {
     "repo": "sabeti01/FIXVIBE",
     "commit": "eb84d55a7cce2b417fe13a22362d40df93efc16f",
@@ -160,9 +160,9 @@
     {
       "name": "media_webp",
       "route": "central_extend",
-      "status": "blocked",
-      "replacement": null,
-      "reason": "no_reviewed_public_adapter"
+      "status": "partial",
+      "replacement": "media_webp",
+      "reason": null
     },
     {
       "name": "media_attach",
@@ -237,9 +237,9 @@
     {
       "name": "snippet_state",
       "route": "central_extend",
-      "status": "blocked",
-      "replacement": null,
-      "reason": "no_reviewed_public_adapter"
+      "status": "partial",
+      "replacement": "snippet_state",
+      "reason": null
     },
     {
       "name": "run_wp_cli",
@@ -251,9 +251,9 @@
     {
       "name": "flush_cache",
       "route": "central_extend",
-      "status": "blocked",
-      "replacement": null,
-      "reason": "no_reviewed_public_adapter"
+      "status": "partial",
+      "replacement": "flush_cache",
+      "reason": null
     },
     {
       "name": "rest_routes",
@@ -265,9 +265,9 @@
     {
       "name": "maintenance",
       "route": "central_extend",
-      "status": "blocked",
-      "replacement": null,
-      "reason": "no_reviewed_public_adapter"
+      "status": "partial",
+      "replacement": "maintenance",
+      "reason": null
     },
     {
       "name": "site_inventory",
@@ -286,37 +286,37 @@
     {
       "name": "elementor_layout",
       "route": "wordpress_adapter",
-      "status": "blocked",
-      "replacement": null,
-      "reason": "no_reviewed_public_adapter"
+      "status": "partial",
+      "replacement": "elementor_layout",
+      "reason": null
     },
     {
       "name": "search_images",
       "route": "wordpress_adapter",
-      "status": "blocked",
-      "replacement": null,
-      "reason": "no_reviewed_public_adapter"
+      "status": "partial",
+      "replacement": "search_images",
+      "reason": null
     },
     {
       "name": "search_online",
       "route": "wordpress_adapter",
-      "status": "blocked",
-      "replacement": null,
-      "reason": "no_reviewed_public_adapter"
+      "status": "partial",
+      "replacement": "search_online",
+      "reason": null
     },
     {
       "name": "import_image",
       "route": "wordpress_adapter",
-      "status": "blocked",
-      "replacement": null,
-      "reason": "no_reviewed_public_adapter"
+      "status": "partial",
+      "replacement": "import_image",
+      "reason": null
     },
     {
       "name": "media_import",
       "route": "wordpress_adapter",
-      "status": "blocked",
-      "replacement": null,
-      "reason": "no_reviewed_public_adapter"
+      "status": "partial",
+      "replacement": "media_import",
+      "reason": null
     },
     {
       "name": "member_read",
@@ -335,51 +335,51 @@
     {
       "name": "list_files",
       "route": "wordpress_adapter",
-      "status": "blocked",
-      "replacement": null,
-      "reason": "no_reviewed_public_adapter"
+      "status": "partial",
+      "replacement": "list_files",
+      "reason": null
     },
     {
       "name": "read_file",
       "route": "wordpress_adapter",
-      "status": "blocked",
-      "replacement": null,
-      "reason": "no_reviewed_public_adapter"
+      "status": "partial",
+      "replacement": "read_file",
+      "reason": null
     },
     {
       "name": "search_files",
       "route": "wordpress_adapter",
-      "status": "blocked",
-      "replacement": null,
-      "reason": "no_reviewed_public_adapter"
+      "status": "partial",
+      "replacement": "search_files",
+      "reason": null
     },
     {
       "name": "get_file_outline",
       "route": "wordpress_adapter",
-      "status": "blocked",
-      "replacement": null,
-      "reason": "no_reviewed_public_adapter"
+      "status": "partial",
+      "replacement": "get_file_outline",
+      "reason": null
     },
     {
       "name": "write_file",
       "route": "wordpress_adapter",
-      "status": "blocked",
-      "replacement": null,
-      "reason": "no_reviewed_public_adapter"
+      "status": "partial",
+      "replacement": "write_file",
+      "reason": null
     },
     {
       "name": "edit_file",
       "route": "wordpress_adapter",
-      "status": "blocked",
-      "replacement": null,
-      "reason": "no_reviewed_public_adapter"
+      "status": "partial",
+      "replacement": "edit_file",
+      "reason": null
     },
     {
       "name": "delete_file",
       "route": "wordpress_adapter",
-      "status": "blocked",
-      "replacement": null,
-      "reason": "no_reviewed_public_adapter"
+      "status": "partial",
+      "replacement": "delete_file",
+      "reason": null
     },
     {
       "name": "activate_theme",
@@ -391,44 +391,44 @@
     {
       "name": "create_draft_theme",
       "route": "wordpress_adapter",
-      "status": "blocked",
-      "replacement": null,
-      "reason": "no_reviewed_public_adapter"
+      "status": "partial",
+      "replacement": "create_draft_theme",
+      "reason": null
     },
     {
       "name": "get_preview_url",
       "route": "wordpress_adapter",
-      "status": "blocked",
-      "replacement": null,
-      "reason": "no_reviewed_public_adapter"
+      "status": "partial",
+      "replacement": "get_preview_url",
+      "reason": null
     },
     {
       "name": "publish_draft_theme",
       "route": "wordpress_adapter",
-      "status": "blocked",
-      "replacement": null,
-      "reason": "no_reviewed_public_adapter"
+      "status": "partial",
+      "replacement": "publish_draft_theme",
+      "reason": null
     },
     {
       "name": "delete_draft_theme",
       "route": "wordpress_adapter",
-      "status": "blocked",
-      "replacement": null,
-      "reason": "no_reviewed_public_adapter"
+      "status": "partial",
+      "replacement": "delete_draft_theme",
+      "reason": null
     },
     {
       "name": "clone_theme",
       "route": "wordpress_adapter",
-      "status": "blocked",
-      "replacement": null,
-      "reason": "no_reviewed_public_adapter"
+      "status": "partial",
+      "replacement": "clone_theme",
+      "reason": null
     },
     {
       "name": "create_classic_theme",
       "route": "wordpress_adapter",
-      "status": "blocked",
-      "replacement": null,
-      "reason": "no_reviewed_public_adapter"
+      "status": "partial",
+      "replacement": "create_classic_theme",
+      "reason": null
     },
     {
       "name": "theme_status",
@@ -440,9 +440,9 @@
     {
       "name": "draft_list",
       "route": "wordpress_adapter",
-      "status": "blocked",
-      "replacement": null,
-      "reason": "no_reviewed_public_adapter"
+      "status": "partial",
+      "replacement": "draft_list",
+      "reason": null
     },
     {
       "name": "draft_read",
@@ -475,23 +475,23 @@
     {
       "name": "publish_theme",
       "route": "wordpress_adapter",
-      "status": "blocked",
-      "replacement": null,
-      "reason": "no_reviewed_public_adapter"
+      "status": "partial",
+      "replacement": "publish_theme",
+      "reason": null
     },
     {
       "name": "restore_theme",
       "route": "wordpress_adapter",
-      "status": "blocked",
-      "replacement": null,
-      "reason": "no_reviewed_public_adapter"
+      "status": "partial",
+      "replacement": "restore_theme",
+      "reason": null
     },
     {
       "name": "discard_theme",
       "route": "wordpress_adapter",
-      "status": "blocked",
-      "replacement": null,
-      "reason": "no_reviewed_public_adapter"
+      "status": "partial",
+      "replacement": "discard_theme",
+      "reason": null
     },
     {
       "name": "list_backups",
@@ -503,9 +503,9 @@
     {
       "name": "restore_file",
       "route": "wordpress_adapter",
-      "status": "blocked",
-      "replacement": null,
-      "reason": "no_reviewed_public_adapter"
+      "status": "partial",
+      "replacement": "restore_file",
+      "reason": null
     },
     {
       "name": "install_theme",
@@ -517,16 +517,16 @@
     {
       "name": "read_slice",
       "route": "wordpress_adapter",
-      "status": "blocked",
-      "replacement": null,
-      "reason": "no_reviewed_public_adapter"
+      "status": "partial",
+      "replacement": "read_slice",
+      "reason": null
     },
     {
       "name": "selective_patch",
       "route": "wordpress_adapter",
-      "status": "blocked",
-      "replacement": null,
-      "reason": "no_reviewed_public_adapter"
+      "status": "partial",
+      "replacement": "selective_patch",
+      "reason": null
     },
     {
       "name": "undo_patch",
@@ -552,23 +552,23 @@
     {
       "name": "run_ability",
       "route": "wordpress_adapter",
-      "status": "blocked",
-      "replacement": null,
-      "reason": "no_reviewed_public_adapter"
+      "status": "partial",
+      "replacement": "run_ability",
+      "reason": null
     },
     {
       "name": "load_skill",
       "route": "wordpress_adapter",
-      "status": "blocked",
-      "replacement": null,
-      "reason": "no_reviewed_public_adapter"
+      "status": "partial",
+      "replacement": "load_skill",
+      "reason": null
     },
     {
       "name": "save_skill",
       "route": "wordpress_adapter",
-      "status": "blocked",
-      "replacement": null,
-      "reason": "no_reviewed_public_adapter"
+      "status": "partial",
+      "replacement": "save_skill",
+      "reason": null
     },
     {
       "name": "rest_api",
@@ -587,44 +587,44 @@
     {
       "name": "extension_read",
       "route": "wordpress_adapter",
-      "status": "blocked",
-      "replacement": null,
-      "reason": "no_reviewed_public_adapter"
+      "status": "partial",
+      "replacement": "extension_read",
+      "reason": null
     },
     {
       "name": "extension_change",
       "route": "wordpress_adapter",
-      "status": "blocked",
-      "replacement": null,
-      "reason": "no_reviewed_public_adapter"
+      "status": "partial",
+      "replacement": "extension_change",
+      "reason": null
     },
     {
       "name": "memory_read",
       "route": "wordpress_adapter",
-      "status": "blocked",
-      "replacement": null,
-      "reason": "no_reviewed_public_adapter"
+      "status": "partial",
+      "replacement": "memory_read",
+      "reason": null
     },
     {
       "name": "memory_write",
       "route": "wordpress_adapter",
-      "status": "blocked",
-      "replacement": null,
-      "reason": "no_reviewed_public_adapter"
+      "status": "partial",
+      "replacement": "memory_write",
+      "reason": null
     },
     {
       "name": "plugin_slice",
       "route": "wordpress_adapter",
-      "status": "blocked",
-      "replacement": null,
-      "reason": "no_reviewed_public_adapter"
+      "status": "partial",
+      "replacement": "plugin_slice",
+      "reason": null
     },
     {
       "name": "plugin_patch",
       "route": "wordpress_adapter",
-      "status": "blocked",
-      "replacement": null,
-      "reason": "no_reviewed_public_adapter"
+      "status": "partial",
+      "replacement": "plugin_patch",
+      "reason": null
     },
     {
       "name": "diagnose",
@@ -643,9 +643,9 @@
     {
       "name": "result_page",
       "route": "gateway_composite",
-      "status": "blocked",
-      "replacement": null,
-      "reason": "no_reviewed_public_adapter"
+      "status": "partial",
+      "replacement": "result_page",
+      "reason": null
     },
     {
       "name": "recent_activity",
@@ -657,9 +657,9 @@
     {
       "name": "locate_source",
       "route": "gateway_composite",
-      "status": "blocked",
-      "replacement": null,
-      "reason": "no_reviewed_public_adapter"
+      "status": "partial",
+      "replacement": "locate_source",
+      "reason": null
     },
     {
       "name": "fleet_status",
@@ -700,84 +700,84 @@
       "name": "host_status",
       "route": "host_provider",
       "status": "requires_service",
-      "replacement": null,
+      "replacement": "host_status",
       "reason": "independent_provider_required"
     },
     {
       "name": "host_inventory",
       "route": "host_provider",
       "status": "requires_service",
-      "replacement": null,
+      "replacement": "host_inventory",
       "reason": "independent_provider_required"
     },
     {
       "name": "host_history",
       "route": "host_provider",
       "status": "requires_service",
-      "replacement": null,
+      "replacement": "host_history",
       "reason": "independent_provider_required"
     },
     {
       "name": "host_health",
       "route": "host_provider",
       "status": "requires_service",
-      "replacement": null,
+      "replacement": "host_health",
       "reason": "independent_provider_required"
     },
     {
       "name": "host_snapshot",
       "route": "host_provider",
       "status": "requires_service",
-      "replacement": null,
+      "replacement": "host_snapshot",
       "reason": "independent_provider_required"
     },
     {
       "name": "host_restore",
       "route": "host_provider",
       "status": "requires_service",
-      "replacement": null,
+      "replacement": "host_restore",
       "reason": "independent_provider_required"
     },
     {
       "name": "host_deploy",
       "route": "host_provider",
       "status": "requires_service",
-      "replacement": null,
+      "replacement": "host_deploy",
       "reason": "independent_provider_required"
     },
     {
       "name": "host_rollback",
       "route": "host_provider",
       "status": "requires_service",
-      "replacement": null,
+      "replacement": "host_rollback",
       "reason": "independent_provider_required"
     },
     {
       "name": "host_db_snapshot",
       "route": "host_provider",
       "status": "requires_service",
-      "replacement": null,
+      "replacement": "host_db_snapshot",
       "reason": "independent_provider_required"
     },
     {
       "name": "host_db_restore",
       "route": "host_provider",
       "status": "requires_service",
-      "replacement": null,
+      "replacement": "host_db_restore",
       "reason": "independent_provider_required"
     },
     {
       "name": "host_cache_purge",
       "route": "host_provider",
       "status": "requires_service",
-      "replacement": null,
+      "replacement": "host_cache_purge",
       "reason": "independent_provider_required"
     },
     {
       "name": "visual_check",
       "route": "visual_provider",
       "status": "requires_service",
-      "replacement": null,
+      "replacement": "visual_check",
       "reason": "independent_provider_required"
     },
     {

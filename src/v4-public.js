@@ -141,7 +141,10 @@ export async function discovery(env,ctx,legacy,cursor,legacyAllows){
    const spec=ctx.sites.length>1?forSites(inputs.get(name),allowed):inputs.get(name)
    pool.set(name,pool.has(name)?mixed(pool.get(name),spec):spec)
  }
- const all=[...pool.values()]
+ // Keep discovery and verification in page one even when an owner grants
+ // more than one page of read-only tools. Preserve the remaining order.
+ const first=['connection_status','site_info','capabilities','operation_status']
+ const all=[...first.filter(n=>pool.has(n)).map(n=>pool.get(n)),...[...pool.values()].filter(t=>!first.includes(t.name))]
  const binding=await hash(JSON.stringify([ctx.sub,ctx.grant,policy,old.map(c=>[c.link,c.profile,c.allowed]),all.map(t=>t.name),revision]))
  let pos=0
  if(cursor!==undefined){
@@ -169,6 +172,7 @@ export async function publicCall(env,ctx,c,name,a,fleet=undefined){
  if(site!==id(c)||!validate(payload,registry[name].schema_in)||
   (mode==='commit'?!(plan_id&&plan_hash):plan_id!==undefined||plan_hash!==undefined))return deny('invalid_arguments')
  if(name==='seo_batch'&&!c.v4.tools.seo_read)return deny('seo_read_required')
+ if(name==='result_page'&&c.v4.tools.read_file!=='read')return deny('read_file_required')
  if((name==='list_backups'||name==='recent_activity')&&!c.v4.tools.operation_status)return deny('operation_status_required')
  if(name==='list_backups'&&!c.v4.tools.operation_rollback)return deny('operation_rollback_required')
  let dispatched=false
@@ -195,6 +199,12 @@ export async function publicCall(env,ctx,c,name,a,fleet=undefined){
   if(name==='site_info'&&(data?.site!==site||new URL(data.url).origin!==new URL(c.url).origin))return deny('site_mismatch')
   if(write&&(data?.request_id!==request_id||data?.action!==name||typeof data.status!=='string'))throw Error('receipt')
   if(new TextEncoder().encode(result.content[0].text).length>64000)return deny('narrow_the_query')
+  if(name==='theme_status'&&(data.restore_point||data.snippets)){
+    const enabled=writesEnabled(env,c.v4.installation_id)
+    if(!enabled||c.v4.tools.restore_theme!=='review')delete data.restore_point
+    if(!enabled||c.v4.tools.snippet_state!=='review')delete data.snippets
+    return msg(data)
+  }
   if(name==='list_backups'||name==='recent_activity'){
     const items=[]
     for(const {source_action,...row} of data.items){

@@ -41,7 +41,11 @@ export function id(c){
 }
 export async function remote(url,body,headers={},timeout=25000){
  const r=await fetch(url,{method:'POST',redirect:'manual',signal:AbortSignal.timeout(timeout),headers:{Accept:'application/json','Content-Type':'application/json','Cache-Control':'no-store',...headers},body:JSON.stringify(body)})
+ // An interactive challenge is not a transient service failure. Do not retry
+ // it, expose its HTML, or tell the owner to rotate their WordPress key.
+ if(r.headers.get('cf-mitigated')==='challenge')throw new Problem('site_challenge','Cloudflare درخواست سایت را متوقف کرد. رویدادهای امنیتی میزبان را بررسی کنید.',{status:403})
  if(!r.ok){
+ if(r.status===525||r.status===526)throw new Problem('http_'+r.status,r.status===526?'گواهی HTTPS سرور مبدأ را با دامنه و زنجیرهٔ معتبر تطبیق دهید.':'برقراری TLS با سرور مبدأ ناموفق بود. تنظیمات HTTPS میزبان را بررسی کنید.',{status:r.status})
  if([400,409].includes(r.status)&&url.endsWith('/v1/host')&&Number(r.headers.get('Content-Length')||Infinity)<2048){
    const code=(await r.json().catch(()=>({})))?.error
    if(['version_conflict','request_id_reused','invalid_params','invalid_snapshot','invalid_version','invalid_identifier','invalid_site'].includes(code))throw new Problem(code,'ورودی، نسخه و شناسهٔ عملیات را با وضعیت فعلی هاست تطبیق دهید.',{status:r.status})

@@ -31,6 +31,7 @@ function v4_existing($id,$kid,$key,$ctx){
     return $r;
 }
 function v4_plan_for($name,$args,$kid,$key,$ctx,$correlation){
+    if(v6_extra($name))return v6_tool_plan($name,$args,$kid,$key,$ctx,$correlation);
     if(in_array($name,V6_ALL_PHP,true))return v6_php_plan($name,$args,$kid,$key,$ctx);
     if($name==='operation_rollback'){
         $src=v4_existing($args['original_id']??null,$kid,$key,$ctx);
@@ -215,7 +216,8 @@ function v4_finish_restore($r){
     elseif(in_array($r['state'],['denied','failed','expired','manual_recovery'],true))v4_transition($src,'rollback_failed','recovery_required');
 }
 function v4_verified(&$r,$lock){
-    $readback=in_array($r['name'],V6_ALL_PHP,true)?v6_php_verify($r):v4_action_verify($r['name'],$r['args'],$r['plan'],$r['result']??[]);
+    if(v6_extra($r['name']))$readback=v6_tool_verify($r);
+    else $readback=in_array($r['name'],V6_ALL_PHP,true)?v6_php_verify($r):v4_action_verify($r['name'],$r['args'],$r['plan'],$r['result']??[]);
     v4_require(isset($readback['after'])&&is_array($readback['receipt']??null),'verification_failed');
     v4_fence($lock);
     if($r['state']==='reconciling')v4_transition($r,'applied');
@@ -290,7 +292,8 @@ function v4_run(&$r,$lock,$direct){
         v4_require(time()<$r['expires'],'expired');
         v4_transition($r,'executing');
         v4_fence($lock);
-        $r['result']=in_array($r['name'],V6_ALL_PHP,true)?v6_php_apply($r,$lock):v4_action_apply($r['name'],$r['args'],$r['plan']);
+        if(v6_extra($r['name']))$r['result']=v6_tool_apply($r);
+        else $r['result']=in_array($r['name'],V6_ALL_PHP,true)?v6_php_apply($r,$lock):v4_action_apply($r['name'],$r['args'],$r['plan']);
         v4_fence($lock);
         v4_transition($r,'applied');
         v4_verified($r,$lock);

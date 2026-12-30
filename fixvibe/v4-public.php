@@ -8,6 +8,7 @@ require_once __DIR__.'/v4-packages.php';
 require_once __DIR__.'/v4-projections.php';
 require_once __DIR__.'/v4-panel.php';
 require_once __DIR__.'/v6-drafts.php';
+require_once __DIR__.'/v6-tools.php';
 
 // This is a distinct, opt-in protocol. No v3 product key becomes a v4 key.
 function v4_location(){
@@ -24,7 +25,7 @@ function v4_gateway_check(&$detail=null,$require_v4=true,$allow_previous=false){
     $detail=[];
     v4_require(is_ssl()&&current_user_can('manage_options')&&gateway()===CENTRAL_GATEWAY,'policy_denied');
     $r=wp_safe_remote_get(CENTRAL_GATEWAY.'/health',['timeout'=>7,'redirection'=>0,'sslverify'=>true,
-        'user-agent'=>'FIXVIBE/4','limit_response_size'=>4096,'headers'=>['Accept'=>'application/json','Cache-Control'=>'no-cache']]);
+        'user-agent'=>'FIXVIBE/4','limit_response_size'=>4096,'headers'=>['Accept'=>'application/json','Cache-Control'=>'no-cache','X-Fixvibe-Contract'=>V4_REVISION]]);
     if(is_wp_error($r)){
         // Return a category only. Transport messages may include private server details.
         $message=$r->get_error_message();
@@ -37,9 +38,9 @@ function v4_gateway_check(&$detail=null,$require_v4=true,$allow_previous=false){
     $ray=wp_remote_retrieve_header($r,'cf-ray');
     $marker=wp_remote_retrieve_header($r,'cf-mitigated');
     $body=wp_remote_retrieve_body($r);
-    if(is_string($ray)&&preg_match('/^[0-9a-f]{16,24}-[A-Z]{3}$/D',$ray))$detail['ray']=$ray;
+    if(is_string($ray)&&preg_match('/^[0-9a-f]{16,24}(?:-[a-z]{3})?$/iD',$ray))$detail['ray']=$ray;
     if(in_array($status,[403,429,503],true)&&($marker==='challenge'||(isset($detail['ray'])&&
-        preg_match('~Attention Required! \| Cloudflare|cf-error-details|/cdn-cgi/challenge-platform/~i',$body))))return 'edge_block';
+        preg_match('~Attention Required! \| Cloudflare|cf-error-details|/cdn-cgi/challenge-platform/|Sorry, you have been blocked~i',$body))))return 'edge_block';
     if($status===403)return 'blocked';
     if($status===429)return 'rate_limited';
     if($status!==200)return 'http';
@@ -52,6 +53,8 @@ function v4_gateway_check(&$detail=null,$require_v4=true,$allow_previous=false){
         if($allow_previous&&$revision===V6_CLASSIC&&in_array($data['version']??null,['6.0.0-rc.2','6.0.0-rc.3','6.0.0-rc.4'],true)
             &&($data['form_handoff']??false)===true&&($data['review_rollout']??false)===true){
             $detail['classic']=true;
+        }elseif($allow_previous&&$revision===V6_RC5&&($data['form_handoff']??false)===true&&($data['review_rollout']??false)===true){
+            $detail['rc5']=true;
         }elseif($revision!==V4_REVISION){
             if(!$allow_previous||$revision!==V6_PREVIOUS||($data['version']??null)!=='5.0.0-rc.3'
                 ||($data['form_handoff']??false)!==true||($data['review_rollout']??false)!==true)return 'incompatible';
@@ -121,7 +124,7 @@ function v4_available($name,$uid){
             'custom_logo'=>function_exists(__NAMESPACE__.'\v4_logo_ready')&&v4_logo_ready(),
             'image_decode'=>function_exists(__NAMESPACE__.'\v4_upload_ready')&&v4_upload_ready(),
             'independent_recovery'=>v4_recovery_ready($name),
-            default=>false
+            default=>v6_extra($name)&&v6_dependency($dep,$name)
         })return false;
     }
     return true;
@@ -138,7 +141,7 @@ function v4_set_policy($selected,$minutes=0,$expected=null,$revision=V4_REVISION
         $tools[$name]=$mode;
     }
     $direct=in_array('direct_low_risk',$tools,true);
-    if($revision===V6_CLASSIC){
+    if(in_array($revision,[V6_CLASSIC,V6_RC5],true)){
         v4_require($expected===0&&!$direct&&!$minutes&&$tools&&$tools===v6_launch_policy(),'policy_denied');
     }elseif($revision!==V4_REVISION){
         v4_require($revision===V6_PREVIOUS&&$expected===0&&!$direct&&!$minutes&&$tools
@@ -148,6 +151,8 @@ function v4_set_policy($selected,$minutes=0,$expected=null,$revision=V4_REVISION
     if(array_intersect(V6_PROJECT_TOOLS,array_keys($tools)))v4_require(!array_diff(V6_ALL_PHP,array_keys($tools)),'incomplete_project_permissions');
     v4_require(!$direct||in_array($minutes,[15,60,240],true),'direct_expiry_required');
     if($tools&&array_diff($tools,['read']))v4_require(isset($tools['operation_status']),'status_required');
+    if(isset($tools['result_page']))v4_require(isset($tools['read_file']),'read_file_required');
+    if(isset($tools['restore_file']))v4_require((bool)array_intersect(['write_file','edit_file','selective_patch','delete_file'],array_keys($tools)),'asset_edit_required');
     $token=v4_lock();
     try{
         $policies=raw_option('fxv_v4_policies')??[];
@@ -225,12 +230,13 @@ function v4_status_live($kid,$key){
         $tools[$name]=$mode==='direct_low_risk'&&$v['direct_until']<=time()?'review':$mode;
     }
     return ['profile'=>'public_v4','central'=>true,'review'=>true,'read'=>true,'management'=>false,'draft_direct'=>false,
-        'tools'=>(object)$tools,'fixvibe'=>'6.0.0-rc.5','expires'=>gmdate('c',$key['until'])]+$v;
+        'tools'=>(object)$tools,'fixvibe'=>'6.0.0-rc.6','expires'=>gmdate('c',$key['until'])]+$v;
 }
 function v4_read($name,$args,$kid,$key,$ctx){
+    if(v6_extra($name))return v6_tool_read($name,$args,$kid,$key,$ctx);
     switch($name){
         case 'php_draft_slice':return v6_php_slice($args,$kid,$key,$ctx);
-        case 'site_info':return ['site'=>site_identity(),'url'=>home_url(),'title'=>wp_strip_all_tags(get_bloginfo('name')),'wordpress'=>get_bloginfo('version'),'fixvibe'=>'6.0.0-rc.5','profile'=>'public_v4'];
+        case 'site_info':return ['site'=>site_identity(),'url'=>home_url(),'title'=>wp_strip_all_tags(get_bloginfo('name')),'wordpress'=>get_bloginfo('version'),'fixvibe'=>'6.0.0-rc.6','profile'=>'public_v4'];
         case 'capabilities':return v4_status_live($kid,$key);
         case 'diagnose':return ['site'=>site_identity(),'https'=>is_ssl(),'permalinks'=>(bool)get_option('permalink_structure'),'multisite'=>is_multisite(),
             'recovery'=>v4_recovery_ready('package_update'),'wordpress'=>get_bloginfo('version'),'php'=>PHP_MAJOR_VERSION.'.'.PHP_MINOR_VERSION,'cron_disabled'=>defined('DISABLE_WP_CRON')&&DISABLE_WP_CRON];
@@ -246,7 +252,24 @@ function v4_read($name,$args,$kid,$key,$ctx){
         case 'roles_read':return v4_roles_read();
         case 'settings_read':return v4_settings_read();
         case 'custom_css_read':return v4_css_read();
-        case 'plugin_inventory':case 'theme_status':return v4_inventory($name,$args);
+        case 'plugin_inventory':return v4_inventory($name,$args);
+        case 'theme_status':
+            $result=v4_inventory($name,$args);
+            if(isset($key['v4']['tools']['restore_theme'])&&v4_available('restore_theme',$key['user'])){
+                $previous=get_option('fxv_previous');
+                if($previous&&$previous['key']===v4_ledger_scope($kid,$key,$ctx)&&$previous['published']===get_stylesheet()){
+                    // WordPress may finish assigning widgets on the first new request.
+                    // A restore must still pin the exact post-switch state it reviewed.
+                    $result['restore_point']=['slug'=>$previous['source'],'version'=>theme_state(get_stylesheet())];
+                }
+            }
+            if(isset($key['v4']['tools']['snippet_state'])&&current_user_can('edit_css')&&v4_available('snippet_state',$key['user'])){
+                $result['snippets']=[];
+                foreach(array_slice(get_option('fxv_snippets',[]),0,100,true) as $slug=>$item){
+                    $result['snippets'][]=['slug'=>$slug,'enabled'=>(bool)$item['enabled'],'sha256'=>hash('sha256',serialize($item))];
+                }
+            }
+            return $result;
         case 'package_preflight':return v4_preflight($args);
         case 'shop_read':return v4_shop_read($args);
         case 'site_inventory':return inventory($args,$kid,$key);

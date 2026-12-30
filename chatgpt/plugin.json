@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "fixvibe",
-  "version": "6.0.0-rc.5",
+  "version": "6.0.0-rc.6",
   "description": "Connect WordPress with site-scoped permissions, reviewed changes and verified receipts.",
   "author": {
     "name": "FIXAM",
@@ -104,7 +104,7 @@
         "commerce_description": "Optional WooCommerce administration includes product updates and limited order summaries or notes. No shopping, checkout or payment processing."
       },
       "publication": {
-        "release_notes": "6.0.0-rc.5. Guided connection checks, explicit tool permissions and reviewed WordPress changes. Requires a compatible gateway. Existing permissions stay unchanged.",
+        "release_notes": "6.0.0-rc.6. Guided connection checks, explicit tool permissions and reviewed WordPress changes. Requires a compatible gateway. Existing permissions stay unchanged.",
         "translations": {
           "fa-IR": {
             "subtitle": "مدیریت وردپرس با اجازهٔ شما",

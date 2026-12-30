@@ -16,6 +16,7 @@ const sites = ['first.example.org', 'second.example.org']
 const hex = n => randomBytes(n).toString('hex')
 const wordpressKeys = new Map()
 let outboundCalls = 0
+let verificationFailure = null
 
 async function wordpress(req) {
   outboundCalls++
@@ -34,6 +35,8 @@ async function wordpress(req) {
   assert.equal(pathname, '/wp-json/fixvibe/v1/mcp')
   const { params } = await req.json()
   assert.ok(['connector_status', 'site_info'].includes(params.name))
+  if(verificationFailure && params.name==='connector_status')
+    return new Response('PRIVATE_HOST_RESPONSE', verificationFailure)
   const data = { central: true, site, read: true, review: true, mode: 'review', title: site, url: 'https://' + site }
   return Response.json({ result: { content: [{ type: 'text', text: JSON.stringify(data) }] } })
 }
@@ -95,6 +98,10 @@ async function exerciseSlowCheck(page) {
     const body = route.request().postDataJSON()
     actions.push([body.action,body.site])
     if(actions.length===1)return route.fulfill({status:503,json:{error:'unavailable'}})
+    if(actions.length===4)return route.fulfill({status:403,headers:{'content-type':'text/html','cf-ray':'0123456789abcdef'},
+      body:'<html>Sorry, you have been blocked. PRIVATE_EDGE_DETAILS</html>'})
+    if(actions.length===5)return route.fulfill({status:403,headers:{'content-type':'text/html','cf-ray':'0123456789abcdef-FRA'},
+      body:'<html>Forbidden. PRIVATE_EDGE_DETAILS</html>'})
     blocked=route
   })
   try {
@@ -119,6 +126,13 @@ async function exerciseSlowCheck(page) {
       assert.ok(await check.isEnabled())
     }
     assert.deepEqual(actions,Array.from({length:3},()=>['inspect',sites[0]]))
+    await check.click()
+    await status.filter({hasText:/Cloudflare.*403.*\/setup.*Z.*0123456789abcdef/}).waitFor()
+    assert.doesNotMatch(await status.textContent(),/PRIVATE_EDGE_DETAILS/)
+    await check.click()
+    await status.filter({hasText:/Request denied/}).waitFor()
+    assert.doesNotMatch(await status.textContent(),/Cloudflare|PRIVATE_EDGE_DETAILS/)
+    assert.deepEqual(actions,Array.from({length:5},()=>['inspect',sites[0]]))
   } finally {
     await page.unroute(endpoint)
   }
@@ -266,6 +280,24 @@ async function exercise(browser) {
     const inspect = page.waitForResponse(origin+'/setup')
     await page.getByRole('button',{name:'Check WordPress'}).click()
     assert.equal((await (await inspect).json()).verification.verified,true)
+    for (const [status,challenge,reason,description] of [
+      [526,false,'http_526','Site error 526'],[525,false,'http_525','TLS handshake failed'],
+      [403,false,'http_403','WordPress request denied'],[404,false,'http_404','WordPress endpoint missing'],
+      [503,true,'site_challenge','challenge on the WordPress site'],[200,true,'site_challenge','challenge on the WordPress site']
+    ]) {
+      const before=outboundCalls
+      verificationFailure={status,headers:{'content-type':'text/html','cf-ray':'0123456789abcdef-FRA',...(challenge?{'cf-mitigated':'challenge'}:{})}}
+      try {
+        const reply=page.waitForResponse(origin+'/setup')
+        await page.getByRole('button',{name:'Check WordPress',exact:true}).click()
+        const body=await (await reply).json()
+        assert.deepEqual(body.verification,{site:sites[0],verified:false,reason})
+        assert.doesNotMatch(JSON.stringify(body),/PRIVATE_HOST_RESPONSE/)
+        await page.locator('#status').filter({hasText:description}).waitFor()
+        assert.equal(outboundCalls,before+1,'never replay a challenge or refusal')
+      } finally {verificationFailure=null}
+    }
+    await page.getByRole('button',{name:'Check WordPress',exact:true}).click()
     await exerciseSlowCheck(page)
     await page.goto(origin+'/support')
     await page.goto(origin+'/#client=chatgpt&lang=fa')

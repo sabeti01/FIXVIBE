@@ -2,7 +2,7 @@
   "name": "fixvibe-connector",
   "description": "WordPress MCP connector with public OAuth, per-site permissions, local review and verified change receipts",
   "license": "GPL-2.0-or-later",
-  "version": "6.0.0-rc.5",
+  "version": "6.0.0-rc.6",
   "private": true,
   "type": "module",
   "engines": {

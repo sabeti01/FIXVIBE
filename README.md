@@ -2,15 +2,17 @@
 
 # FIXVIBE
 
-**[Hosted Connect dashboard](https://fixvibe-connect.fixam01.chatgpt.site/) · [Download the RC5 WordPress ZIP](https://github.com/sabeti01/FIXVIBE/releases/download/v6.0.0-rc.5/FIXVIBE-6.0.0-rc.5.zip) · [All test packages](https://github.com/sabeti01/FIXVIBE/releases/tag/v6.0.0-rc.5)**
+**[Hosted Connect dashboard](https://fixvibe-connect.fixam01.chatgpt.site/) · [Download the public RC5 WordPress ZIP](https://github.com/sabeti01/FIXVIBE/releases/download/v6.0.0-rc.5/FIXVIBE-6.0.0-rc.5.zip) · [RC5 test packages](https://github.com/sabeti01/FIXVIBE/releases/tag/v6.0.0-rc.5)**
 
-[راهنمای امکانات درگاه عمومی](docs/connect-rc5.md) · [جدول ابزارهای خصوصی و عمومی](docs/connect-tools-rc5.fa.md) · This branch tracks dashboard updates for the public RC5 release. Use a staging installation.
+[راهنمای امکانات درگاه عمومی](docs/connect-rc5.md) · [جدول نسخهٔ قبلی](docs/connect-tools-rc5.fa.md) · [دامنه و آزمون‌های نامزد ششم](docs/connect-rc6.fa.md)
+
+This branch is a staging candidate. The expanded tool set requires a matching gateway, explicit WordPress permissions and an OAuth grant. The public RC5 download does not include it.
 
 [Named text projects](docs/project-6.md) · [Recovery](docs/recovery-6.md) · [Test environment](docs/fixtures-6.md)
 
 [6.0 staging guide and release criteria](docs/v6.md) · Start pairing from WordPress, explicitly authorize selected theme files and review the exact batch before publication. Requires a matching gateway. No remote PHP execution endpoint.
 
-**FIXVIBE 6.0.0-rc.5 · Staging only** · [Administrator sessions](docs/v5-sessions.md) · [Setup](docs/quick-start.md) · [Coverage and limitations](docs/v4-coverage.md)
+**FIXVIBE 6.0.0-rc.6 · Staging only** · [Administrator sessions](docs/v5-sessions.md) · [Setup](docs/quick-start.md) · [Coverage and limitations](docs/v4-coverage.md)
 
 [Previous beta download](https://github.com/sabeti01/FIXVIBE/releases/tag/v5.0.0-beta.1) · [5.1 staging checks](docs/validation-51.md) · [Earlier 5.0 validation](docs/v5-validation.md)
 

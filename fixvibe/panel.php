@@ -9,8 +9,8 @@ add_action('admin_menu',function(){
     $hook=add_menu_page('FIXVIBE','FIXVIBE','manage_options','fixvibe',__NAMESPACE__.'\panel','dashicons-rest-api',59);
     add_action("load-$hook",function(){
         nocache_headers();
-        wp_enqueue_style('fxv',plugins_url('panel.css',__FILE__),[],'6.0.0-rc.5');
-        wp_enqueue_script('fxv',plugins_url('panel.js',__FILE__),[],'6.0.0-rc.5',true);
+        wp_enqueue_style('fxv',plugins_url('panel.css',__FILE__),[],'6.0.0-rc.6');
+        wp_enqueue_script('fxv',plugins_url('panel.js',__FILE__),[],'6.0.0-rc.6',true);
     });
 });
 require_once __DIR__.'/session-trust.php';

@@ -1,4 +1,4 @@
-# FIXVIBE 6.0.0-rc.5 · 114 MCP gateway tools
+# FIXVIBE 6.0.0-rc.6 · 114 MCP gateway tools
 
 [Getting started](../README.md) · [راهنمای فارسی](README.fa.md) · [Operator guide](PUBLISHER.md)
 

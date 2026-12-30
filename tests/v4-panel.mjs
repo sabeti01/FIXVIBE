@@ -362,7 +362,9 @@ async function run(browser,cookie,width,layoutLanguage){
    await page.goto(pageURL)
    assert.equal(await page.locator('#fxv-connect').isVisible(),false,'reuse before pairing')
    const links=await page.locator('.fxv-resume').evaluateAll(all=>all.map(a=>a.href))
-   assert.deepEqual(links,['chatgpt','codex'].map(c=>'https://fixvibe-connect.fixam01.chatgpt.site/#client='+c+'&lang='+lang))
+   const resume=new URLSearchParams(new URL(links[0]).hash.slice(1)).get('resume')
+   assert.match(resume,/^[a-f0-9]{64}$/)
+   assert.deepEqual(links,['chatgpt','codex'].map(c=>'https://fixvibe-connect.fixam01.chatgpt.site/#client='+c+'&lang='+lang+'&resume='+resume))
    await geometry()
    const stale=await php.run({code:start+load+`
      wp_set_current_user(1);

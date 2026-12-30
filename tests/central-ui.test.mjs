@@ -109,7 +109,8 @@ test('Add site is public and links only to a fixed dashboard on a manually enter
  for(const owner of [false,true]){
    const {elements,html,calls}=await screen(owner,'#site=https://fake.example&lang=en')
    assert.ok(html.includes('href="/plugin.zip" download="FIXVIBE-'+pkg.version+'.zip"'))
-   assert.ok(html.includes('https://github.com/sabeti01/FIXVIBE/releases/tag/v'+pkg.version+'"'))
+   const archive=pkg.version==='6.0.0-rc.6'?'6.0.0-rc.5':pkg.version
+   assert.ok(html.includes('https://github.com/sabeti01/FIXVIBE/releases/tag/v'+archive+'"'))
    const input=elements['wp-address'],link=elements['wp-open']
    assert.ok(!elements['start-site'].hidden&&link.hidden&&!link.href)
    input.setAttribute=(key,value)=>{input[key]=value}

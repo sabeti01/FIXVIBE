@@ -165,19 +165,40 @@ async function run(browser){
      assert.equal(form.has('direct_0_draft_create'),width>400)
      const {access_token}=await post('/oauth/token',new URLSearchParams({client_id,resource,code_verifier,
        grant_type:'authorization_code',code:url.searchParams.get('code'),redirect_uri:callback}))
-     const list=async()=> (await post('/api/mcp',{jsonrpc:'2.0',id:1,method:'tools/list'},
-       {Authorization:'Bearer '+access_token})).result.tools.map(t=>t.name)
+     const list=async()=>{
+       const names=[]
+       let cursor,pages=0
+       do{
+         const page=(await post('/api/mcp',{jsonrpc:'2.0',id:1,method:'tools/list',params:cursor?{cursor}:{}},
+           {Authorization:'Bearer '+access_token})).result
+         assert.ok(page.tools.length&&++pages<=10)
+         if(pages===1)assert.ok(page.tools.some(t=>t.name==='site_info'),'verification must be on the first page')
+         names.push(...page.tools.map(t=>t.name))
+         cursor=page.nextCursor
+       }while(cursor)
+       assert.equal(new Set(names).size,names.length)
+       return names
+     }
      const names=await list()
      assert.ok(names.includes('site_info')&&!names.includes('member_role'))
      assert.equal(names.includes('draft_create'),width>400)
      assert.ok(!names.some(n=>n.startsWith('php_draft_')))
-     await page.goto(origin+'/')
-     await page.locator('#sites details summary').click()
+     const hint=createHash('sha256').update('fixvibe.resume.v1:'+details.installation_id+':'+details.epoch).digest('hex')
+     const events=[]
+     const onRequest=req=>{if(req.url()===origin+'/setup')events.push(req.postDataJSON().action)}
+     page.on('request',onRequest)
+     await page.goto(origin+'/#client=chatgpt&lang=en&resume='+hint)
+     await page.locator('#status').filter({hasText:'ChatGPT grant active'}).waitFor({timeout:8000})
+     page.off('request',onRequest)
+     assert.deepEqual(events,['resume'])
+     assert.equal(new URL(page.url()).hash,'')
+     const management=page.locator('#sites details').filter({has:page.getByText('Manage access',{exact:true})})
+     await management.locator('summary').click()
      await widthCheck()
      if(width>400){
        page.once('dialog',d=>d.accept())
        const response=page.waitForResponse(origin+'/setup')
-       await page.locator('#sites details>div').filter({hasText:'draft_create'}).locator('button').click()
+       await management.locator('div').filter({hasText:'draft_create'}).locator('button').click()
        assert.equal((await response).status(),200)
        assert.ok(!(await list()).includes('draft_create'))
      }

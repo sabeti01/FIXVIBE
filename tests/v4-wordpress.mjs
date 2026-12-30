@@ -56,6 +56,15 @@ export async function exercise({php,admin,mf,site,gateway,setup,first,ids,zip,co
    console.log('PASS T04 previous full scope unchanged through upgrade, downgrade and re-upgrade')
  }
  if(!switchWorker)assert.ok(Buffer.from(zip['fixvibe/fixvibe-chatgpt.zip']).equals(fs.readFileSync('dist/FIXVIBE-ChatGPT-'+pkg.version+'.zip')))
+ const adapters=process.env.FXV_TEST_ADAPTERS==='1'
+ if(adapters){
+   assert.ok(!switchWorker&&!compat)
+   php.mkdir('/wp/wp-content/plugins/fxv-example')
+   php.writeFile('/wp/wp-content/plugins/fxv-example/sample.css','.sample{color:red}')
+   php.mkdir('/tmp/fxv-media')
+   php.writeFile('/tmp/fxv-media/sample.png',Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=','base64'))
+   php.writeFile('/wp/wp-content/mu-plugins/providers.php',fs.readFileSync('tests/v6-providers-fixture.php'))
+ }
  let selected,ticket
  if(switchWorker){
    selected=JSON.parse(await admin("echo wp_json_encode(array_keys(Fixvibe\\v4_set_policy(['site_info'=>'read','operation_status'=>'read','read_content'=>'read','draft_create'=>'review','capabilities'=>'read'])['tools']));"))
@@ -228,6 +237,15 @@ export async function exercise({php,admin,mf,site,gateway,setup,first,ids,zip,co
  wp_signon(['user_login'=>get_userdata(1)->user_login,'user_password'=>$p],true);
  unset($_POST['redirect_to']);`:''}
  echo wp_json_encode(Fixvibe\\v4_decide($op,'approve',Fixvibe\\v4_review_nonce($op,'approve')));`))
+ if(adapters){
+   const {exerciseExpandedTools}=await import('./v6-tools-wordpress.mjs')
+   await exerciseExpandedTools({call,approve,admin,names,renewGrant,adapters:true})
+   return
+ }
+ if(names.includes('memory_read')&&process.env.FXV_TEST_EXPANSION==='1'){
+   const {exerciseExpandedTools}=await import('./v6-tools-wordpress.mjs')
+   await exerciseExpandedTools({call,approve,admin,names,renewGrant})
+ }
  if(names.includes('php_draft_request')){
    const path='fxv-sample.php',second='fxv-widgets.php'
    const original=await admin("echo get_stylesheet();")

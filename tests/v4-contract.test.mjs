@@ -28,7 +28,13 @@ test('T02 v4 migration coverage, frozen scopes and contract digest',()=>{
    assert.equal(row.schema_in.additionalProperties,false)
    if(row.min_risk==='R3')assert.equal(row.approval,'reauth')
  }
- for(const name of ['rest_api','run_ability','run_wp_cli','write_file','plugin_patch','extension_change','host_restore'])assert.ok(!registry[name])
+ for(const name of ['rest_api','run_wp_cli','run_php','eval','shell'])assert.ok(!registry[name])
+ for(const name of ['run_ability','write_file','plugin_patch','extension_change','host_restore']){
+   assert.equal(registry[name].owner_module,'v6-tools')
+   assert.equal(registry[name].direct_allowed,false)
+   assert.ok(registry[name].prerequisites.length)
+   assert.equal(registry[name].schema_in.additionalProperties,false)
+ }
 })
 test('T03 identical WordPress ZIP and Worker validator decisions on typed, nested and malformed data',async()=>{
  const php=new PHP(await loadNodeRuntime('8.3',{emscriptenOptions:{processId:46}}))

@@ -5,7 +5,7 @@ import {readFileSync} from 'node:fs'
 import {Miniflare} from 'miniflare'
 import {account,origin,principal,seal,now} from '../src/central-store.js'
 import {registry,revision} from '../src/v4-catalog.js'
-import {unpack,id} from '../src/core.js'
+import {unpack,id,hash} from '../src/core.js'
 
 const owner={'oai-authenticated-user-id':'mixed-owner'}
 const secret=randomBytes(32).toString('base64')
@@ -164,4 +164,24 @@ test('Only the paired owner can see the rollout ID in setup',async()=>{
  const x=await panel(owner)
  assert.equal(x.sites.find(c=>c.site===site('a')).installation_id,a.v4.installation_id)
  assert.ok(!JSON.stringify(await panel({'oai-authenticated-user-id':'other-owner'})).includes(a.v4.installation_id))
+})
+test('one click resume checks one matching live installation, never a sibling, stale epoch or another account',async()=>{
+ const hint=epoch=>hash('fixvibe.resume.v1:'+a.v4.installation_id+':'+epoch)
+ const go=async(who,h)=>mf.dispatchFetch(origin+'/setup',{method:'POST',
+  headers:{...who,Origin:origin,'Content-Type':'application/json','X-Fixvibe':'setup'},
+  body:JSON.stringify({action:'resume',client:'codex',hint:h})})
+ const token=await hint(a.v4.epoch),start=polls.length
+ assert.equal((await go(owner,'x')).status,400)
+ for(const [who,h] of [[{'oai-authenticated-user-id':'another-owner'},token],[owner,await hint(a.v4.epoch+1)]]){
+  const d=await (await go(who,h)).json()
+  assert.equal(d.resume,'unmatched')
+  assert.equal(d.verification,undefined)
+ }
+ assert.equal(polls.length,start)
+ const d=await (await go(owner,token)).json()
+ assert.equal(d.verification.site,id(a))
+ assert.equal(d.verification.verified,true)
+ assert.equal(d.resume,'authorize')
+ assert.equal(polls.length,start+1)
+ assert.ok(!JSON.stringify(d).includes(a.key))
 })

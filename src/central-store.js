@@ -122,6 +122,8 @@ export function dependentScopes(modes){
  const result={...modes}
  if(result.operation_status!=='read')for(const [k,v] of Object.entries(result))if(v!=='read')delete result[k]
  if(result.seo_read!=='read')delete result.seo_batch
+ if(result.read_file!=='read')delete result.result_page
+ if(!['write_file','edit_file','selective_patch','delete_file'].some(k=>result[k]==='review'))delete result.restore_file
  const php=['php_draft_request','php_draft_slice','php_draft_patch']
  if(!php.every(k=>result[k]))for(const k of php)delete result[k]
  const projects=['php_project_request','php_project_batch']
@@ -211,7 +213,7 @@ export async function setup(req,env,sub,checkSite){
  if(!sub)fail(401,'login_required')
  if(req.headers.get('Origin')!==origin||req.headers.get('X-Fixvibe')!=='setup')fail(403)
  const q=await body(req,'application/json',4800)
- if(!['pair','status','inspect','disconnect','revoke','revoke_site','revoke_tool'].includes(q.action))fail()
+ if(!['pair','status','inspect','resume','disconnect','revoke','revoke_site','revoke_tool'].includes(q.action))fail()
  throttle('setup/'+sub,30)
  const {state,save}=await account(env,sub)
  const i=state.sites.findIndex(c=>id(c)===q.site)
@@ -257,11 +259,23 @@ export async function setup(req,env,sub,checkSite){
        if(!writesEnabled(env,c.v4.installation_id)&&(mode!=='read'||name==='fleet_progress'))continue
        access.push({name,mode,label:registry[name].example_fa})
      }
-     return {...status,available:access.length,...(q.action==='inspect'?{access}:{})}
+     return {...status,available:access.length,...(['inspect','resume'].includes(q.action)?{access}:{})}
    }catch(e){
      const {code}=problem(e)
-     return {site:id(c),verified:false,reason:['policy_changed','expired_or_revoked','tls','dns','timeout','cached','http_429','http_403','http_404'].includes(code)?code:'unavailable'}
+     return {site:id(c),verified:false,reason:['policy_changed','expired_or_revoked','tls','dns','timeout','cached','http_429','http_403','http_404','http_525','http_526','site_challenge'].includes(code)?code:'unavailable'}
    }
+ }
+ if(q.action==='resume'){
+   if(Object.keys(q).length!==3||!['codex','chatgpt'].includes(q.client)||typeof q.hint!=='string'||!/^[a-f0-9]{64}$/.test(q.hint))fail()
+   const matches=[]
+   for(const c of state.sites){
+     if(c.v4&&Date.parse(c.expires)>Date.now()&&await hash('fixvibe.resume.v1:'+c.v4.installation_id+':'+c.v4.epoch)===q.hint)matches.push(c)
+   }
+   if(matches.length!==1)return json({...dashboard(),resume:'unmatched'})
+   const [c]=matches,verification=await inspect(c)
+   const grant=state.grants.some(g=>g.refresh&&g.until>now()&&g.local===(q.client==='codex')&&g.links.includes(c.link)
+     &&g.permissions?.[c.link]?.site_info==='read'&&verification.access?.some(x=>x.name==='site_info'&&x.mode==='read'))
+   return json({...dashboard(),verification,resume:!verification.verified?'unverified':grant?'granted':'authorize'})
  }
  if(q.action==='inspect'){
    if(i<0)fail(404,'unknown_site')

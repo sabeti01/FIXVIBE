@@ -204,6 +204,20 @@ if(location.pathname==='/oauth/authorize'){
        list.querySelector('[data-php-bundle]')?.focus()
        return
      }
+     const paged=list.querySelector('input[name$="_result_page"]:enabled:checked')
+     const readFile=list.querySelector('input[name$="_read_file"]')
+     const restore=list.querySelector('input[name$="_restore_file"]:enabled:checked')
+     const edits=[...list.querySelectorAll('input[name^=tool_]:enabled')].filter(x=>/_\d+_(write_file|edit_file|selective_patch|delete_file)$/.test(x.name))
+     if((paged&&!readFile?.checked)||(restore&&!edits.some(x=>x.checked))){
+       e.preventDefault();issue.hidden=false
+       const file=paged&&!readFile?.checked
+       if(file)notice(issue,'برای ادامهٔ خواندن فایل، مجوز خواندن فایل را انتخاب کنید.','Select read_file to continue reading a file.')
+       else notice(issue,'برای بازگردانی فایل، حداقل یک ابزار تغییر فایل را انتخاب کنید.','Select a file edit tool for restore_file.')
+       const search=list.querySelector('.tool-search')
+       search.value='';search.oninput()
+       ;(file?readFile:edits[0])?.focus()
+       return
+     }
      if(write&&!status?.checked||batch&&!seo?.checked){
        e.preventDefault();issue.hidden=false
        const missing=write&&!status?.checked?status:seo
@@ -222,6 +236,14 @@ if(location.pathname==='/'){
  const key='fxv_pending'
  const fragment=new URLSearchParams(location.hash.slice(1))
  const fresh=fragment.get('pair')
+ let resume
+ try{
+   const stored=JSON.parse(sessionStorage.getItem('fxv_resume')||'null')
+   sessionStorage.removeItem('fxv_resume')
+   if(!fresh)resume=fragment.has('resume')?{hint:fragment.get('resume'),client:fragment.get('client'),until:Date.now()+600000}:stored
+   if(!resume||!/^[a-f0-9]{64}$/.test(resume.hint)||!['codex','chatgpt'].includes(resume.client)||!(resume.until>Date.now()))resume=null
+   if(resume&&$('login'))sessionStorage.setItem('fxv_resume',JSON.stringify(resume))
+ }catch{resume=null}
  let prefs={}
  try{prefs=JSON.parse(sessionStorage.getItem('fxv_display')||'{}')||{}}catch{}
  const english=(fragment.get('lang')||prefs.lang)==='en'
@@ -313,6 +335,7 @@ if(location.pathname==='/'){
  if($('status')){
 let busy=false,replacement
    function requestError(d,status){
+     if(['http_525','http_526','site_challenge','tls'].includes(d.error))return proof({reason:d.error})
      const errors={
        contract_changed:t('نسخهٔ ابزارها با درگاه سازگار نیست. افزونه را به‌روز کنید و از پیشخوان دوباره وصل شوید.','Tool versions differ. Update FIXVIBE and reconnect from WordPress.'),
        installation_conflict:t('این نصب قبلاً با نشانی دیگری ثبت شده است. نشانی اصلی سایت را بررسی کنید.','Installation already registered under a different address. Check the original website address.'),
@@ -332,6 +355,11 @@ let busy=false,replacement
        case 'policy_changed':return t('مجوز سایت تغییر کرده است. تنظیمات وردپرس را بررسی کنید.','Policy changed. Review access in WordPress.')
        case 'expired_or_revoked':return t('دسترسی رد شد. کلید سایت را در وردپرس بررسی کنید.','Access denied. Check the key in WordPress.')
        case 'tls':return t('گواهی HTTPS را بررسی کنید.','Check the HTTPS certificate.')
+       case 'http_526':return t('خطای ۵۲۶ سایت. گواهی سرور مبدأ، تطابق دامنه و زنجیرهٔ گواهی را بررسی کنید.','Site error 526. Check the origin certificate, domain name and certificate chain.')
+       case 'http_525':return t('خطای ۵۲۵ سایت. اتصال TLS به سرور مبدأ برقرار نشد. تنظیمات HTTPS میزبان را بررسی کنید.','Site error 525. TLS handshake failed. Check HTTPS on the origin server.')
+       case 'site_challenge':return t('Cloudflare سایت وردپرس چالش تعاملی فرستاده است. رویدادهای امنیتی دامنهٔ سایت را بررسی کنید.','Cloudflare sent a challenge on the WordPress site. Review security events for the site domain.')
+       case 'http_403':return t('درخواست وردپرس با خطای ۴۰۳ رد شد. مجوز سایت و محدودیت میزبان را بررسی کنید.','WordPress request denied (403). Check site permissions and hosting restrictions.')
+       case 'http_404':return t('مسیر وردپرس پیدا نشد (۴۰۴). نشانی اصلی سایت، فعال بودن افزونه و مسیر REST را بررسی کنید.','WordPress endpoint missing (404). Check the site address, plugin activation and REST route.')
        case 'dns':return t('نام دامنه پیدا نشد. تنظیمات DNS را بررسی کنید.','Domain not resolved. Check DNS.')
        case 'timeout':return t('پاسخ به‌موقع نرسید. دوباره بررسی کنید.','WordPress timed out. Check again.')
        case 'http_429':return t('تعداد درخواست‌ها زیاد است. بعداً بررسی کنید.','Too many requests. Check again later.')
@@ -541,6 +569,20 @@ let busy=false,replacement
        }
      }
    }
+   async function edgeNotice(r){
+     const header=k=>r.headers?.get?.(k)||''
+     if(![403,429,503].includes(r.status)&&header('cf-mitigated')!=='challenge')return ''
+     const id=header('cf-ray')
+     const ray=/^[a-f0-9]{16,24}(?:-[a-z]{3})?$/i.test(id)?id:''
+     if(header('cf-mitigated')!=='challenge'){
+       if(!ray||!/^text\/html\b/i.test(header('content-type')))return ''
+       const html=await r.clone().text()
+       if(!/Attention Required! \| Cloudflare|cf-error-details|\/cdn-cgi\/challenge-platform\/|Sorry, you have been blocked/i.test(html.slice(0,8192)))return ''
+     }
+     return t('Cloudflare درخواست را متوقف کرد. پیش از تلاش دوباره، فقط این مشخصات را برای پشتیبانی درگاه بفرستید. ',
+       'Cloudflare blocked this request. Share only these details with gateway support before retrying. ')+
+       'HTTP '+r.status+' · /setup · '+new Date().toISOString()+(ray?' · Ray ID '+ray:'')
+   }
    async function run(action,params={},controls){
      if(busy)return
      busy=true
@@ -550,15 +592,21 @@ let busy=false,replacement
      try{
        if(action==='inspect')live=startCheck(controls)
        const retry=action==='status'
-       const signal=live?.signal||(retry&&typeof AbortSignal!=='undefined'&&AbortSignal.timeout?AbortSignal.timeout(18000):undefined)
+       const signal=live?.signal||((retry||action==='resume')&&typeof AbortSignal!=='undefined'&&AbortSignal.timeout?AbortSignal.timeout(action==='resume'?26000:18000):undefined)
        let r
        for(let i=0;i<2;i++){
          try{
            r=await fetch('/setup',{method:'POST',headers:{'Content-Type':'application/json','X-Fixvibe':'setup'},body:JSON.stringify({action,...params}),redirect:'error',cache:'no-store',
              signal})
+           const notice=await edgeNotice(r)
+           if(notice){info.textContent=notice;return}
            if(!retry||i||![502,503,504].includes(r.status))break
          }catch(e){if(!retry||i||signal?.aborted)throw e}
          await new Promise(resolve=>setTimeout(resolve,300+Math.random()*400))
+       }
+       if(r.status===403&&r.headers?.get?.('content-type')?.includes('text/html')){
+         info.textContent=requestError({error:'http_403'},r.status)
+         return
        }
        const d=await r.json()
        if(live?.signal.aborted){info.textContent=live.failure();return}
@@ -583,7 +631,14 @@ let busy=false,replacement
        if(action==='disconnect')info.textContent=t('سایت از درگاه حذف شد.','Site removed from gateway.')
        if(action==='revoke_site')info.textContent=t('مجوز دستیار لغو شد. اتصال وردپرس باقی است.','Assistant grants revoked. WordPress pairing retained.')
        if(action==='revoke_tool')info.textContent=t('مجوز ابزار لغو شد.','Tool grant revoked.')
-       if(action==='inspect'&&d.verification)info.textContent=d.verification.site+' · '+proof(d.verification)
+       if((action==='inspect'||action==='resume')&&d.verification)info.textContent=d.verification.site+' · '+proof(d.verification)
+       if(action==='resume'){
+         if(d.resume==='unmatched')info.textContent=t('این نصب و مجوز در حساب فعلی پیدا نشد. حساب یا اتصال ذخیره‌شده را بررسی کنید.','No matching installation and permissions on this account. Check your account or saved connection.')
+         if(d.resume==='authorize')info.textContent+=t(' · مجوز این نوع دستیار را تکمیل کنید.',' · Authorize this type of assistant.')
+         if(d.resume==='granted')info.textContent+=params.client==='codex'?
+           t(' · مجوز برنامهٔ محلی معتبر است. در Codex اتصال را بررسی کنید.',' · Local client grant active. Check access in Codex.'):
+           t(' · مجوز ChatGPT معتبر است. در گفتگو اتصال را بررسی کنید.',' · ChatGPT grant active. Check access in chat.')
+       }
        if(d.revoked===false)info.textContent+=t(' لغو کلید قبلی تأیید نشد. آن را در وردپرس لغو کنید.',' Old key revocation unverified. Revoke it in WordPress.')
        const canOrganize=organize(d)
        for(const entry of d.sites)renderSite(entry,d.verification,canOrganize)
@@ -600,7 +655,10 @@ let busy=false,replacement
      if($(copy))$(copy).onclick=async()=>{try{await navigator.clipboard.writeText($(source).textContent);$(copy).textContent=t('کپی شد','Copied')}catch{$(copy).textContent=t('متن را انتخاب و کپی کنید','Select and copy the text')}}
    }
    if($('open-plugins')&&$('copy'))$('open-plugins').onclick=()=>$('copy').click()
-   if(!ticket&&!fresh&&!pending)run('status')
+   if(!ticket&&!fresh&&!pending){
+     if(resume)run('resume',{hint:resume.hint,client:resume.client})
+     else run('status')
+   }
  }
 }
 </script></html>

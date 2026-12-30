@@ -105,13 +105,13 @@ async function probe(send,spec){
   const response=await send(origin+path,options)
   const status=row.status=response.status
   const ray=response.headers.get('cf-ray')
-  if(/^[a-f\d]{16,24}-[A-Z]{3}$/.test(ray))row.ray=ray
+  if(/^[a-f\d]{16,24}(?:-[A-Z]{3})?$/i.test(ray))row.ray=ray
   const media=(response.headers.get('content-type')||'').split(';')[0].trim().toLowerCase()
   const body=await bounded(response,html?524288:65536)
   if(response.redirected||(status>=300&&status<400))row.problem='redirect'
   else if(response.headers.get('cf-mitigated')==='challenge'||(
     row.ray&&[403,429,503].includes(status)&&media==='text/html'&&
-    /Attention Required! \| Cloudflare|cf-error-details|\/cdn-cgi\/challenge-platform\//i.test(body||'')))row.problem='edge_block'
+    /Attention Required! \| Cloudflare|cf-error-details|\/cdn-cgi\/challenge-platform\/|Sorry, you have been blocked/i.test(body||'')))row.problem='edge_block'
   else if(status===403)row.problem='forbidden'
   else if(status===429)row.problem='rate_limited'
   else if(spec.id==='challenge'&&status!==401)row.problem='oauth_challenge_status'
