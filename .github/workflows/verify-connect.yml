@@ -43,3 +43,46 @@ jobs:
           await check('/api/mcp',401,(_,r)=>r.headers.get('www-authenticate')?.includes('oauth-protected-resource'),{jsonrpc:'2.0',id:2,method:'tools/call',params:{name:'connection_status',arguments:{}}})
           assert.deepEqual(problems,[])
           JS
+      - name: Verify the RC5 dashboard, public metadata, HEAD and WordPress package
+        if: github.ref == 'refs/heads/connect/6-rc5'
+        shell: bash
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict'
+          import {createHash} from 'node:crypto'
+          const origin='https://fixvibe-connect.fixam01.chatgpt.site'
+          const version='6.0.0-rc.5'
+          const pluginHash='a471b33271926d314e40cd16c4f3051d78eef90a56036e6168c7313aca74af91'
+          async function get(path,method='GET',body){
+            const r=await fetch(origin+path,{
+              method,redirect:'manual',credentials:'omit',signal:AbortSignal.timeout(12000),
+              ...(body?{headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})
+            })
+            console.log(method,path,r.status)
+            assert.equal(r.status,200)
+            return r
+          }
+          const health=await (await get('/health')).json()
+          assert.equal(health.version,version)
+          assert.ok(health.review_rollout&&health.form_handoff&&health.codex_loopback)
+          const home=await (await get('/')).text()
+          for(const marker of ['id="start-site"','href="/plugin.zip"','/releases/tag/v'+version])assert.ok(home.includes(marker))
+          const root=await (await get('/.well-known/oauth-protected-resource')).json()
+          assert.equal(root.resource,origin+'/api/mcp')
+          assert.deepEqual(root.authorization_servers,[origin])
+          const hello=await (await get('/api/mcp','POST',{jsonrpc:'2.0',id:3,method:'initialize',
+            params:{protocolVersion:'2025-11-25',capabilities:{},clientInfo:{name:'fixvibe-check',version}}})).json()
+          assert.equal(hello.result.serverInfo.version,version)
+          assert.equal(hello.result.protocolVersion,'2025-11-25')
+          for(const path of ['/','/health','/plugin.zip']){
+            const r=await get(path,'HEAD')
+            assert.equal((await r.arrayBuffer()).byteLength,0)
+          }
+          const xml=await (await get('/sitemap.xml')).text()
+          assert.deepEqual([...xml.matchAll(/<loc>(.*?)<\/loc>/g)].map(m=>m[1]),['/','/support','/privacy','/terms'].map(p=>origin+p))
+          assert.ok((await (await get('/robots.txt')).text()).includes('Sitemap: '+origin+'/sitemap.xml'))
+          const zip=await get('/plugin.zip')
+          assert.equal(zip.headers.get('content-type'),'application/zip')
+          assert.equal(createHash('sha256').update(new Uint8Array(await zip.arrayBuffer())).digest('hex'),pluginHash)
+          console.log('Verified public RC5 dashboard and WordPress ZIP',pluginHash)
+          JS
