@@ -7,129 +7,129 @@
       "metrics": {
         "status": {
           "samples": 102,
-          "p50_ms": 4.769,
-          "p95_ms": 6.974
+          "p50_ms": 12.261,
+          "p95_ms": 20.475
         },
         "source": {
           "samples": 102,
-          "p50_ms": 7.228,
-          "p95_ms": 9.003
+          "p50_ms": 22.2,
+          "p95_ms": 40.006
         },
         "css_request": {
           "samples": 102,
-          "p50_ms": 27.322,
-          "p95_ms": 32.772
+          "p50_ms": 62.268,
+          "p95_ms": 142.71
         },
         "elementor": {
           "samples": 102,
-          "p50_ms": 25.639,
-          "p95_ms": 31.368
+          "p50_ms": 67.313,
+          "p95_ms": 156.747
         },
         "draft": {
           "samples": 102,
-          "p50_ms": 21.813,
-          "p95_ms": 26.944
+          "p50_ms": 49.557,
+          "p95_ms": 93.681
         },
         "media": {
           "samples": 102,
-          "p50_ms": 5.254,
-          "p95_ms": 6.829
+          "p50_ms": 15.615,
+          "p95_ms": 49.172
         },
         "diagnostics": {
           "samples": 102,
-          "p50_ms": 5.088,
-          "p95_ms": 6.999
+          "p50_ms": 14.014,
+          "p95_ms": 38.432
         },
         "fleet": {
           "samples": 102,
-          "p50_ms": 6.065,
-          "p95_ms": 7.566
+          "p50_ms": 16.767,
+          "p95_ms": 26.532
         },
         "selective_merge": {
           "samples": 102,
-          "p50_ms": 19.888,
-          "p95_ms": 25.102
+          "p50_ms": 48.947,
+          "p95_ms": 70.623
         },
         "undo_only": {
           "samples": 102,
-          "p50_ms": 19.569,
-          "p95_ms": 22.933
+          "p50_ms": 48.748,
+          "p95_ms": 74.141
         },
         "restore_file": {
           "samples": 102,
-          "p50_ms": 19.327,
-          "p95_ms": 23.168
+          "p50_ms": 53.941,
+          "p95_ms": 79.281
         },
         "read_page": {
           "samples": 102,
-          "p50_ms": 5.073,
-          "p95_ms": 6.603
+          "p50_ms": 13.442,
+          "p95_ms": 27.715
         }
       }
     },
     {
-      "version": "6.0.0-rc.1",
-      "sha256": "972ca312ae773fa7b9bfbd5da9e6b30b94d5d258b275b8095de0eeb1440f583a",
+      "version": "6.0.0-rc.5",
+      "sha256": "fc90535267887b2e37312fbddbd17113d208921c2f575fca7d4fc5058bdc66eb",
       "metrics": {
         "status": {
           "samples": 102,
-          "p50_ms": 4.578,
-          "p95_ms": 6.272
+          "p50_ms": 8.943,
+          "p95_ms": 20.199
         },
         "source": {
           "samples": 102,
-          "p50_ms": 5.998,
-          "p95_ms": 7.925
+          "p50_ms": 12.306,
+          "p95_ms": 24.033
         },
         "css_request": {
           "samples": 102,
-          "p50_ms": 26.144,
-          "p95_ms": 31.282
+          "p50_ms": 39.578,
+          "p95_ms": 64.485
         },
         "elementor": {
           "samples": 102,
-          "p50_ms": 24.852,
-          "p95_ms": 29.599
+          "p50_ms": 41.7,
+          "p95_ms": 65.212
         },
         "draft": {
           "samples": 102,
-          "p50_ms": 18.748,
-          "p95_ms": 23.559
+          "p50_ms": 28.782,
+          "p95_ms": 48.981
         },
         "media": {
           "samples": 102,
-          "p50_ms": 5.327,
-          "p95_ms": 7.075
+          "p50_ms": 7.982,
+          "p95_ms": 11.264
         },
         "diagnostics": {
           "samples": 102,
-          "p50_ms": 4.999,
-          "p95_ms": 6.617
+          "p50_ms": 7.968,
+          "p95_ms": 11.186
         },
         "fleet": {
           "samples": 102,
-          "p50_ms": 6.144,
-          "p95_ms": 8.57
+          "p50_ms": 7.25,
+          "p95_ms": 9.962
         },
         "selective_merge": {
           "samples": 102,
-          "p50_ms": 19.227,
-          "p95_ms": 23.178
+          "p50_ms": 24.178,
+          "p95_ms": 35.699
         },
         "undo_only": {
           "samples": 102,
-          "p50_ms": 19.419,
-          "p95_ms": 23.381
+          "p50_ms": 23.677,
+          "p95_ms": 38.072
         },
         "restore_file": {
           "samples": 102,
-          "p50_ms": 18.407,
-          "p95_ms": 23.314
+          "p50_ms": 22.878,
+          "p95_ms": 36.125
         },
         "read_page": {
           "samples": 102,
-          "p50_ms": 4.957,
-          "p95_ms": 6.311
+          "p50_ms": 8.44,
+          "p95_ms": 11.894
         }
       }
     }
@@ -141,59 +141,59 @@
       "metrics": {
         "list": {
           "samples": 108,
-          "p50_ms": 7.327,
-          "p95_ms": 10.066
+          "p50_ms": 13.466,
+          "p95_ms": 21.354
         },
         "site_info": {
           "samples": 108,
-          "p50_ms": 21.296,
-          "p95_ms": 24.381
+          "p50_ms": 35.293,
+          "p95_ms": 54.503
         },
         "read_content": {
           "samples": 108,
-          "p50_ms": 21.945,
-          "p95_ms": 26.418
+          "p50_ms": 33.961,
+          "p95_ms": 47.899
         },
         "proposal": {
           "samples": 108,
-          "p50_ms": 29.537,
-          "p95_ms": 35.318
+          "p50_ms": 51.642,
+          "p95_ms": 80.778
         },
         "connection_status": {
           "samples": 108,
-          "p50_ms": 6.543,
-          "p95_ms": 8.023
+          "p50_ms": 12.343,
+          "p95_ms": 19.344
         }
       }
     },
     {
-      "version": "6.0.0-rc.1",
-      "sha256": "a8a4537f81627b1d0436dbc6245b842aa10ebc2dd34511856e00557616946525",
+      "version": "6.0.0-rc.5",
+      "sha256": "11e5b99778cb14b7d7e5be34a1285659e2c54c3c4a401d65d90b213e5c27d32a",
       "metrics": {
         "list": {
           "samples": 108,
-          "p50_ms": 7.479,
-          "p95_ms": 9.362
+          "p50_ms": 14.366,
+          "p95_ms": 21.733
         },
         "site_info": {
           "samples": 108,
-          "p50_ms": 6.743,
-          "p95_ms": 8.184
+          "p50_ms": 13.173,
+          "p95_ms": 21.429
         },
         "read_content": {
           "samples": 108,
-          "p50_ms": 6.382,
-          "p95_ms": 8.327
+          "p50_ms": 11.388,
+          "p95_ms": 19.209
         },
         "proposal": {
           "samples": 108,
-          "p50_ms": 14.05,
-          "p95_ms": 17.582
+          "p50_ms": 23.011,
+          "p95_ms": 31.362
         },
         "connection_status": {
           "samples": 108,
-          "p50_ms": 6.576,
-          "p95_ms": 8.77
+          "p50_ms": 12.698,
+          "p95_ms": 22.418
         }
       }
     }

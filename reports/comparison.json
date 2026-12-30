@@ -5,24 +5,24 @@
       "tokens": 1483
     },
     "workflow": {
-      "tools": 31,
-      "tokens": 2910
+      "tools": 39,
+      "tokens": 3841
     },
     "content": {
       "tools": 51,
       "tokens": 5160
     },
     "design": {
-      "tools": 54,
-      "tokens": 5234
+      "tools": 58,
+      "tokens": 5738
     },
     "operations": {
       "tools": 50,
       "tokens": 4952
     },
     "full": {
-      "tools": 110,
-      "tokens": 11160
+      "tools": 114,
+      "tokens": 11664
     }
   },
   "rounds": 42,
@@ -32,8 +32,8 @@
   "median_across_tasks": {
     "first_use_tokens": {
       "before": 8451.5,
-      "after": 3035.5,
-      "saving_pct": 64.08
+      "after": 3966.5,
+      "saving_pct": 53.07
     },
     "warm_tokens": {
       "before": 2280.5,
@@ -41,19 +41,19 @@
       "saving_pct": 94.5
     },
     "cold_ms": {
-      "before": 33.85,
-      "after": 27.8,
-      "saving_pct": 17.87
+      "before": 34.19,
+      "after": 20.12,
+      "saving_pct": 41.15
     },
     "median_ms": {
-      "before": 29.06,
-      "after": 17.16,
-      "saving_pct": 40.95
+      "before": 22.05,
+      "after": 18.95,
+      "saving_pct": 14.06
     },
     "p95_ms": {
-      "before": 47.38,
-      "after": 31.23,
-      "saving_pct": 34.09
+      "before": 33.36,
+      "after": 27.93,
+      "saving_pct": 16.28
     },
     "calls": {
       "before": 1.5,
@@ -78,5 +78,5 @@
   },
   "met_estimated_first_use": true,
   "met_estimated_warm": true,
-  "met_local_latency": true
+  "met_local_latency": false
 }
