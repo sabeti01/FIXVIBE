@@ -73,6 +73,36 @@ async function operation(ctx,tool='draft_create',request_id=randomUUID(),args={t
  return {...result,request_id,tool,installation_id:c.v4.installation_id,epoch:c.v4.epoch}
 }
 
+test('Owner inspection is site-specific, reflects review rollout and never increases rights',async()=>{
+ const owner=hex(32)
+ await pair(owner)
+ const request=(user,payload,settings,check)=>setup(post(payload,{Origin:origin,'X-Fixvibe':'setup'}),settings,user,check).then(r=>r.json())
+ const review={...env,FXV_V4_PILOT:'none',FXV_REVIEW_ROLLOUT:'review'}
+ const inspect={action:'inspect',site:one}
+ let calls=0
+ const check=async(_,c)=>{
+   calls++
+   assert.equal(c.v4.tools.draft_create,'review')
+   return {site:one,verified:true,permissions:{site_info:'read',draft_create:'review',operation_status:'read',
+     member_role:'direct_low_risk',not_registered:'read',theme_status:'read'}}
+ }
+ const status=await request(owner,{action:'status'},review,check)
+ assert.equal(calls,0)
+ assert.ok(!status.verification)
+ await assert.rejects(request(hex(32),inspect,review,check),error('unknown_site'))
+ await assert.rejects(request(owner,{...inspect,site:two},review,check),error('unknown_site'))
+ assert.equal(calls,0)
+ const {verification:v}=await request(owner,inspect,review,check)
+ assert.equal(calls,1)
+ assert.equal(v.available,3)
+ assert.deepEqual(v.access.map(({name,mode})=>[name,mode]),[['draft_create','review'],['operation_status','read'],['site_info','read']])
+ assert.ok(v.access.every(entry=>Object.keys(entry).sort().join(',')==='label,mode,name'))
+ const paused=await request(owner,inspect,{...review,FXV_PUBLIC_V4_WRITES:'0'},async()=>({site:one,verified:true,permissions:scopes}))
+ assert.ok(paused.verification.access.length>0&&paused.verification.access.every(t=>t.mode==='read'))
+ const unavailable=await request(owner,inspect,review,async()=>{throw Error('offline')})
+ assert.equal(unavailable.verification.verified,false)
+ assert.ok(!unavailable.verification.access)
+})
 test('Review grant survives standard refresh but cannot outlive OAuth consent',async t=>{
  const start=Date.now(),owner=hex(32)
  let offset=0

@@ -33,6 +33,28 @@ const englishPages={
  <p>Authorize only the sites and tools you need. Renew assistant access in the client. Return to WordPress to replace an expired key or change the allowed site profile. Never include secrets or confidential information in reports.</p>
  <p><a href="${github}">Project documentation</a> · <a href="${github}/issues">Report a problem</a> · <a href="${github}/security/advisories/new">Private security report</a> · <a href="${github}/blob/main/fixvibe/font-license.txt">Font license</a></p>`
 }
+// Pairing always begins in WordPress. Never accept site credentials on Connect.
+function addSite(){
+ const preview=version.includes('-')
+ return `<section id="start-site" hidden>
+ <h2 data-en="Add a WordPress site">افزودن سایت وردپرسی</h2>
+ ${preview?'<p class="preview-note" data-en="Test release. Install on a staging copy first.">نسخهٔ آزمایشی است. ابتدا روی کپی آزمایشی سایت نصب کنید.</p>':''}
+ <div class="install-links">
+ <a class="action" href="/plugin.zip" download="FIXVIBE-${version}.zip" data-en="Download the WordPress plugin">دانلود افزونهٔ وردپرس</a>
+ <a href="${github}/releases/tag/v${version}" rel="noopener noreferrer" target="_blank" data-en="All packages · ${version}">همهٔ بسته‌ها · <bdi>${version}</bdi></a>
+ </div>
+ <p data-en="Upload and activate the ZIP in WordPress. In FIXVIBE, choose ChatGPT or Codex, then confirm the site and permissions.">فایل ZIP را در بخش افزونه‌های وردپرس نصب و فعال کنید. در پنل FIXVIBE گزینهٔ ChatGPT یا Codex را بزنید و سایت و مجوزها را تأیید کنید.</p>
+ <details id="open-site"><summary data-en="Already installed? Open your WordPress panel">نصب کرده‌اید؟ ورود به پنل وردپرس</summary>
+ <label for="wp-address" data-en="HTTPS address of your WordPress installation">نشانی HTTPS محل نصب وردپرس</label>
+ <input type="url" id="wp-address" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="512" dir="ltr" placeholder="https://example.com" aria-describedby="wp-hint">
+ <small id="wp-hint" role="status" data-en="This address stays in your browser. Include the installation subfolder if applicable.">نشانی فقط در مرورگر شما پردازش می‌شود. در صورت نیاز زیرپوشهٔ نصب را هم وارد کنید.</small>
+ <a id="wp-open" class="minor" target="_blank" rel="noopener noreferrer" hidden></a>
+ </details>
+ <details><summary data-en="More tools and PHP projects">ابزارهای مدیریتی و پروژه‌های PHP</summary>
+ <p data-en="In WordPress, choose full management with review. Check the tools before confirming. Authorize the same site and tools in your assistant. PHP projects require selected files and owner review before publication.">در وردپرس «مدیریت کامل با تأیید شما» را انتخاب و فهرست ابزارها را بررسی کنید. در دستیار هم به همان سایت و ابزارها مجوز دهید. فایل‌های پروژهٔ PHP را مدیر مشخص می‌کند و پیش از انتشار تغییرات را می‌بیند و تأیید می‌کند.</p>
+ <a href="${github}/blob/v${version}/docs/v6.md" rel="noopener noreferrer" target="_blank" data-en="Setup guide">راهنمای اتصال</a> · <a href="${github}/blob/v${version}/docs/v4-coverage.md" rel="noopener noreferrer" target="_blank" data-en="Supported tools">فهرست قابلیت‌ها</a>
+ </details></section>`
+}
 function dashboard(owner,env){
  const listing=/^https:\/\/chatgpt\.com\/(?:plugins|apps)\/[a-zA-Z0-9._/-]+$/.test(env.FXV_LISTING_URL||'')?env.FXV_LISTING_URL:''
  if(!owner)return `
@@ -40,7 +62,7 @@ function dashboard(owner,env){
  <p id="signin-note" role="status" data-en="Start in the FIXVIBE panel in WordPress.">اتصال وردپرس را از بخش FIXVIBE پیشخوان آغاز کنید.</p>
  <a class="action" target="_top" href="/signin-with-chatgpt?return_to=%2F" id="login" data-en="Sign in with ChatGPT">ورود با ChatGPT</a>
  <p class="fine"><span data-en="By continuing, you accept the following policies. Your client must support this integration.">ادامه به معنای پذیرش شرایط زیر است. دستیار شما باید از این اتصال پشتیبانی کند.</span>
- <a href="/terms" data-en="Terms">شرایط استفاده</a> · <a href="/privacy" data-en="Privacy">حریم خصوصی</a></p>`
+ <a href="/terms" data-en="Terms">شرایط استفاده</a> · <a href="/privacy" data-en="Privacy">حریم خصوصی</a></p>${addSite()}`
  const web=listing?`<a class="action" href="${esc(listing)}" data-en="Open FIXVIBE in ChatGPT">باز کردن FIXVIBE در ChatGPT</a>`:`
  <p data-en="If your account supports Add custom MCP server, open Plugins, choose that option, paste this address and select OAuth. Otherwise ask your workspace administrator about availability.">در بخش Plugins گزینهٔ Add custom MCP server را انتخاب کنید. نشانی زیر را با OAuth اضافه کنید. اگر این گزینه را ندارید، دسترسی حساب را با مدیر فضای کاری بررسی کنید.</p>
  <code id="endpoint">${audience}</code>
@@ -84,7 +106,7 @@ function dashboard(owner,env){
  <div id="chatgpt">${chromeHelper}${web}</div><div id="codex" hidden>${cli}</div>
  <p><a href="${guide}" rel="noreferrer" data-en="FIXVIBE 5 session guide">راهنمای نشست نسخهٔ ۵</a> · <span data-en="An administrator can approve selected reversible tools for 15 minutes and up to 20 additional changes. All chats sharing that authorization are covered.">تأیید مدیر برای حداکثر ۱۵ دقیقه و ۲۰ تغییر قابل بازگردانی بعدی با ابزارهای انتخابی، برای همهٔ گفتگوهای همان مجوز معتبر است.</span></p>
  <p class="fine" data-en="In a new chat, ask FIXVIBE to check the live connection with connection_status and confirm the exact website and permissions.">در گفتگوی جدید از FIXVIBE بخواهید با connection_status اتصال زنده، نشانی دقیق و مجوزها را بررسی کند.</p></section>
- <button hidden class="minor" id="revoke" data-en="Revoke all assistant grants">لغو مجوز دستیارها</button>`
+ <button hidden class="minor" id="revoke" data-en="Revoke all assistant grants">لغو مجوز دستیارها</button>${addSite()}`
 }
 async function handle(req,env){
  const url=new URL(req.url),p=url.pathname,get=req.method==='GET',post=req.method==='POST'

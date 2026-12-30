@@ -243,8 +243,21 @@ export async function setup(req,env,sub,checkSite){
  // not whether an OAuth client actually selected or installed this connector.
  async function inspect(c){
    try{
-     const {site,verified,latency_ms,verified_at,permissions}=await checkSite(env,c)
-     return {site,verified,latency_ms,verified_at,...(permissions?{available:Object.keys(permissions).length}:{} )}
+     const scoped=reviewCeiling(env,c)
+     const {site,verified,latency_ms,verified_at,permissions}=await checkSite(env,scoped)
+     const status={site,verified,latency_ms,verified_at}
+     if(!verified||site!==id(c)||!permissions||!scoped.v4)return status
+     // The owner may inspect only this installation's live tool names and modes.
+     // Individual assistant grants can be narrower. Do not expose any tokens.
+     const access=[]
+     for(const name of Object.keys(permissions).sort()){
+       const mode=permissions[name],limit=scoped.v4.tools[name]
+       if(!validMode(name,mode)||!validMode(name,limit)||
+           (mode!==limit&&!(mode==='review'&&limit==='direct_low_risk')))continue
+       if(!writesEnabled(env,c.v4.installation_id)&&(mode!=='read'||name==='fleet_progress'))continue
+       access.push({name,mode,label:registry[name].example_fa})
+     }
+     return {...status,available:access.length,...(q.action==='inspect'?{access}:{})}
    }catch(e){
      const {code}=problem(e)
      return {site:id(c),verified:false,reason:['policy_changed','expired_or_revoked','tls','dns','timeout','cached','http_429','http_403','http_404'].includes(code)?code:'unavailable'}

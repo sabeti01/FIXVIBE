@@ -64,6 +64,33 @@ async function screen(login,hash='',env={},siteData,failFirst=false){
   })
   return {calls,elements,cleaned,html,links,copies}
 }
+test('Add site is public and links only to a fixed dashboard on a manually entered HTTPS installation',async()=>{
+ state.clear()
+ for(const owner of [false,true]){
+   const {elements,html,calls}=await screen(owner,'#site=https://fake.example&lang=en')
+   assert.ok(html.includes('href="/plugin.zip" download="FIXVIBE-'+pkg.version+'.zip"'))
+   assert.ok(html.includes('https://github.com/sabeti01/FIXVIBE/releases/tag/v'+pkg.version+'"'))
+   const input=elements['wp-address'],link=elements['wp-open']
+   assert.ok(!elements['start-site'].hidden&&link.hidden&&!link.href)
+   input.setAttribute=(key,value)=>{input[key]=value}
+   link.removeAttribute=key=>{delete link[key]}
+   function fill(value){input.value=value;input.oninput()}
+   for(const suffix of ['/store/','/store','/store/wp-admin/','/store/wp-admin/admin.php']){
+     fill('https://site.example'+suffix)
+     assert.equal(link.href,'https://site.example/store/wp-admin/admin.php?page=fixvibe')
+     assert.equal(link.hidden,false)
+   }
+   fill('https://site.example/فروشگاه')
+   assert.equal(link.href,'https://site.example/'+encodeURIComponent('فروشگاه')+'/wp-admin/admin.php?page=fixvibe')
+   for(const address of ['','http://site.example','//site.example','javascript:void(0)','https://user@site.example','https://site.example:8080','https://site.example/file?q=1','https://site.example/a#b','https://site.example/a/../b','https://site.example/a%2fb','https://site.example/a\\b','https://site.example/%00']){
+     fill(address)
+     assert.ok(link.hidden&&!link.href)
+   }
+   assert.deepEqual(calls.map(c=>c.action),owner?['status']:[])
+   assert.ok(!JSON.stringify([...state]).includes('site.example'))
+ }
+ state.clear()
+})
 test('only status retry on startup, client assets require explicit publisher configuration',async()=>{
  state.clear()
  const on=await screen(true,'',{FXV_CODEX_LOOPBACK:'1',FXV_CLIENT_RELEASE:pkg.version,FXV_CHROME_STORE_ID:'a'.repeat(32)},undefined,true)

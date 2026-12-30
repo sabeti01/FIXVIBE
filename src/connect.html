@@ -52,6 +52,21 @@ html[lang=en] .page-fa,html[lang=fa] .page-en{display:none}
 html[lang=en] .scope-tool{text-align:start}
 #language{float:inline-end;padding:.2rem .7rem;width:auto;font-size:.88rem;color:#fff;border:1px solid #b1ccff;border-radius:1rem}
 #language:focus-visible{outline-color:#fff}.content{overflow-wrap:anywhere}
+#start-site{margin-top:1.5rem;border-top:1px solid #dfe7fc;padding-top:1.5rem}
+.install-links{display:flex;align-items:center;gap:.6rem 1rem;flex-wrap:wrap;margin:.9rem 0 1.1rem}
+.install-links a+a,#start-site small,.preview-note,.access small{font-size:.9rem}
+.preview-note{color:#784400;margin-bottom:.4rem}
+#start-site details{border-top:1px solid #e0e9f8;padding:.7rem 0}
+#start-site summary,.access summary{font-weight:700}
+#start-site details[open] summary{margin-bottom:.6rem}
+#wp-address,.access input{font:inherit;border:1px solid #819bcc;border-radius:.65rem;width:100%;padding:.3rem .6rem;min-width:0}
+#wp-hint{display:block;color:#425a7a;margin-block:.45rem}
+#wp-address[aria-invalid=true]{border-color:#912d13}#wp-address[aria-invalid=true]+small{color:#912d13}
+#wp-open{max-width:100%;overflow-wrap:anywhere}
+#sites .access{margin-block:.75rem .25rem}
+.access input{margin-block:.5rem}.access ul{max-height:min(48vh,25rem);overflow:auto;margin:0;list-style:none;padding:0;overscroll-behavior:contain}
+.access li{border-top:1px solid #dfe7fc;padding-block:.45rem;font-size:.9rem}
+.access li bdi{display:block;color:#124593}
 </style>
 <main><header><button type="button" id="language" hidden>English</button><a dir="ltr" href="/">FIXVIBE <small>CONNECT</small></a>
 <svg viewBox="0 0 330 130" aria-hidden="true" fill="none" stroke="#90eedb" stroke-width="1.6">
@@ -266,6 +281,35 @@ if(location.pathname==='/'){
      setTimeout(()=>{if(!ticket)return;if($('pairing'))$('pairing').hidden=true;if($('replacement'))$('replacement').hidden=true;ticket=null;try{sessionStorage.removeItem(key)}catch{};info.textContent=t('مجوز منقضی شد. دوباره از وردپرس شروع کنید.','Pairing expired. Start again in WordPress.')},until-Date.now())
    }catch{ticket=null;info.textContent=t('مجوز نامعتبر یا منقضی است. ذخیره‌سازی موقت این زبانه را مجاز کنید و از وردپرس دوباره شروع کنید.','Pairing is invalid or expired. Allow session storage and start again in WordPress.')}
  }
+ // Derive a fixed dashboard destination entirely on-device, only from manual
+ // input. No form submission, host probing, fragment prefill or saved history.
+ function adminURL(value){
+   if(!/^https:\/\/[^/?#\s@]+(?:\/[^?#\s]*)?$/i.test(value)||value.length>512||/[\\\u0000-\u001f\u007f]/.test(value))return
+   try{
+     const u=new URL(value)
+     if(u.port||u.username||u.password||!u.hostname.includes('.')||u.hostname.endsWith('.')||u.hostname.startsWith('.')||u.hostname.includes('..'))return
+     const raw=value.replace(/^https:\/\/[^/]+/i,'').replace(/\/$/,'')
+     if(raw&&raw.slice(1).split('/').some(x=>!x||x==='.'||x==='..'||!/^[-\p{L}\p{M}\p{N}._~]+$/u.test(decodeURIComponent(x))))return
+     u.pathname=u.pathname.replace(/\/$/,'').replace(/\/wp-admin(?:\/admin\.php)?$/i,'')+'/wp-admin/admin.php'
+     u.search='?page=fixvibe'
+     return u
+   }catch{}
+ }
+ if($('start-site')){
+   $('start-site').hidden=!!ticket
+   const address=$('wp-address'),open=$('wp-open'),hint=$('wp-hint'),normal=hint.textContent
+   address.oninput=()=>{
+     const text=address.value.trim(),url=adminURL(text)
+     open.hidden=!url
+     open.removeAttribute('href')
+     open.textContent=''
+     address.setAttribute('aria-invalid',String(!!text&&!url))
+     hint.textContent=text&&!url?t('نشانی HTTPS نصب وردپرس را بدون رمز یا پارامتر وارد کنید.','Use your HTTPS WordPress address without credentials or parameters.'):normal
+     if(!url)return
+     open.href=url.href
+     open.textContent=t('باز کردن FIXVIBE در ','Open FIXVIBE on ')+'\u2066'+url.hostname+decodeURIComponent(url.pathname.replace(/\/wp-admin\/admin\.php$/,''))+'\u2069'
+   }
+ }
  if($('status')){
 let busy=false,replacement
    function requestError(d,status){
@@ -385,6 +429,33 @@ let busy=false,replacement
      }
      tools.append(star,select);row.append(tools);rows.push({row,entry,tools})
    }
+   function showAccess(desc,access){
+     const box=document.createElement('details'),heading=document.createElement('summary')
+     const note=document.createElement('small'),search=document.createElement('input')
+     const list=document.createElement('ul'),empty=document.createElement('small')
+     box.className='access'
+     heading.textContent=t('ابزارهای مجاز این سایت','Tools allowed by this site')+' ('+access.length+')'
+     note.textContent=t('مجوز هر دستیار ممکن است محدودتر باشد. برای بررسی همان اتصال از capabilities استفاده کنید.','Each assistant can have fewer permissions. Check capabilities in that client.')
+     search.type='search';search.dir='auto';search.autocomplete='off'
+     search.placeholder=t('جستجوی ابزار یا نوع مجوز','Find a tool or permission')
+     search.setAttribute('aria-label',search.placeholder)
+     empty.hidden=true;empty.textContent=t('ابزاری یافت نشد.','No matching tools.')
+     const labels={read:t('خواندن','Read'),review:t('تغییر با بازبینی','Reviewed change'),direct_low_risk:t('اجرای مستقیم موقت','Temporary direct access')}
+     const items=access.map(({name,mode,label})=>{
+       const item=document.createElement('li'),key=document.createElement('bdi')
+       key.dir='ltr';key.textContent=name
+       item.append(key,(english||!label?'':label+' · ')+labels[mode])
+       list.append(item)
+       return item
+     })
+     search.oninput=()=>{
+       const term=search.value.trim().toLowerCase()
+       for(const item of items)item.hidden=!item.textContent.toLowerCase().includes(term)
+       empty.hidden=items.some(item=>!item.hidden)
+     }
+     box.append(heading,note,search,list,empty)
+     desc.append(box)
+   }
    function renderSite(entry,verification,canOrganize){
      const row=document.createElement('div'),desc=document.createElement('div'),name=document.createElement('bdi'),expiry=document.createElement('small'),grant=document.createElement('small')
      name.dir='ltr';name.textContent=entry.site
@@ -414,6 +485,7 @@ let busy=false,replacement
        live.textContent=proof(verification)
        if(live.dataset)live.dataset.ok=verification.verified?'yes':'no'
        desc.append(live)
+       if(verification.verified&&verification.access?.length)showAccess(desc,verification.access)
      }
      row.append(button(t('بررسی زنده','Check WordPress'),()=>run('inspect',{site:entry.site})))
      if(canOrganize)addOrganizer(row,entry)
@@ -473,6 +545,7 @@ let busy=false,replacement
          if(replacement)$('replace-description').textContent=site+t(' قبلاً ثبت شده است. اگر تغییر مجوز یا تمدید لازم نیست کلید فعلی را نگه دارید. سطح جدید · ',' is already registered. Keep the existing key unless renewing or changing permissions. Requested access · ')+labels[profile]
        }
        $('next').hidden=!d.connected
+       if($('start-site'))$('start-site').hidden=!!ticket
        $('revoke').hidden=!d.clients
        $('sites').replaceChildren()
        info.textContent=d.connected?t('سایت‌های ثبت‌شده','Registered sites'):t('از بخش FIXVIBE در پیشخوان وردپرس شروع کنید.','Start from FIXVIBE in WordPress.')
@@ -492,7 +565,7 @@ let busy=false,replacement
    const pair=()=>{if(ticket)run('pair',{ticket,site,profile,preserve:true,replace:replacement})}
    $('accept').onclick=pair
    $('replace').onclick=()=>{if(replacement)pair()}
-   $('keep').onclick=()=>{ticket=null;replacement=null;$('replacement').hidden=true}
+   $('keep').onclick=()=>{ticket=null;replacement=null;$('replacement').hidden=true;if($('start-site'))$('start-site').hidden=false}
    $('revoke').onclick=()=>{if(confirm(t('دسترسی همهٔ دستیارها برای همهٔ سایت‌ها لغو شود؟','Revoke all assistant grants for every site?')))run('revoke')}
    for(const [copy,source] of [['copy','endpoint'],['copy-cli','command']]){
      if($(copy))$(copy).onclick=async()=>{try{await navigator.clipboard.writeText($(source).textContent);$(copy).textContent=t('کپی شد','Copied')}catch{$(copy).textContent=t('متن را انتخاب و کپی کنید','Select and copy the text')}}

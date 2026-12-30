@@ -2,6 +2,10 @@
 
 # FIXVIBE
 
+**[Hosted Connect dashboard](https://fixvibe-connect.fixam01.chatgpt.site/) · [Download the RC5 WordPress ZIP](https://github.com/sabeti01/FIXVIBE/releases/download/v6.0.0-rc.5/FIXVIBE-6.0.0-rc.5.zip) · [All test packages](https://github.com/sabeti01/FIXVIBE/releases/tag/v6.0.0-rc.5)**
+
+[راهنمای امکانات درگاه عمومی](docs/connect-rc5.md) · This branch tracks a dashboard update on top of the public testing release. Use a staging installation.
+
 [Named text projects](docs/project-6.md) · [Recovery](docs/recovery-6.md) · [Test environment](docs/fixtures-6.md)
 
 [6.0 staging guide and release criteria](docs/v6.md) · Start pairing from WordPress, explicitly authorize selected theme files and review the exact batch before publication. Requires a matching gateway. No remote PHP execution endpoint.
