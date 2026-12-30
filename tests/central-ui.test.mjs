@@ -108,9 +108,15 @@ test('Add site is public and links only to a fixed dashboard on a manually enter
  state.clear()
  for(const owner of [false,true]){
    const {elements,html,calls}=await screen(owner,'#site=https://fake.example&lang=en')
-   assert.ok(html.includes('href="/plugin.zip" download="FIXVIBE-'+pkg.version+'.zip"'))
-   const archive=pkg.version
-   assert.ok(html.includes('https://github.com/sabeti01/FIXVIBE/releases/tag/v'+archive+'"'))
+   assert.ok(html.includes('href="/plugin.zip?v='+pkg.version+'" download="FIXVIBE-'+pkg.version+'.zip"'))
+   const repo='https://github.com/sabeti01/FIXVIBE'
+   if(pkg.version==='8.0.0-rc.1'){
+     const ref='9d5272ae88ba900818a2cb2e91e565dee823115c'
+     assert.ok(html.includes(repo+'/tree/'+ref+'"'))
+     assert.ok(html.includes(repo+'/blob/'+ref+'/docs/v8.fa.md"'))
+     assert.ok(html.includes(repo+'/blob/'+ref+'/docs/v4-coverage.md"'))
+     assert.ok(!html.includes(repo+'/releases/tag/v'+pkg.version))
+   }else assert.ok(html.includes(repo+'/releases/tag/v'+pkg.version+'"'))
    const input=elements['wp-address'],link=elements['wp-open']
    assert.ok(!elements['start-site'].hidden&&link.hidden&&!link.href)
    input.setAttribute=(key,value)=>{input[key]=value}
@@ -142,7 +148,7 @@ test('only status retry on startup, client assets require explicit publisher con
  assert.doesNotMatch(on.html,/FIXVIBE-Codex-(darwin|linux)/)
  const manual=await screen(true,'',{FXV_CODEX_LOOPBACK:'1',FXV_CLIENT_RELEASE:pkg.version})
  assert.ok(manual.html.includes('FIXVIBE-Chrome-Launcher-'+pkg.version+'.zip'))
- assert.ok(manual.html.includes('/blob/v'+pkg.version+'/docs/v5-sessions.md'))
+ assert.ok(manual.html.includes('/blob/'+(pkg.version==='8.0.0-rc.1'?'9d5272ae88ba900818a2cb2e91e565dee823115c':'v'+pkg.version)+'/docs/v5-sessions.md'))
  assert.ok(on.html.includes('chromewebstore.google.com/detail/'+'a'.repeat(32)))
  const off=await screen(true,'',{FXV_CODEX_LOOPBACK:'1',FXV_CLIENT_RELEASE:'invalid',FXV_CHROME_STORE_ID:'../bad'})
  assert.doesNotMatch(off.html,/releases\/download|chromewebstore\.google/)

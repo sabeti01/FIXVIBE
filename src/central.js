@@ -13,9 +13,13 @@ import regular from '../fixvibe/regular.woff2'
 import bold from '../fixvibe/bold.woff2'
 
 const github='https://github.com/sabeti01/FIXVIBE'
-// Both gateway downloads and the release page use the version from the build.
+// Release candidates may ship on the gateway before a GitHub release exists.
+// Pin this candidate's documentation to the published source used for the ZIP.
 const archiveVersion=version
-const guide=github+'/blob/v'+archiveVersion+'/docs/v5-sessions.md'
+const sourceCommit=version==='8.0.0-rc.1'?'9d5272ae88ba900818a2cb2e91e565dee823115c':null
+const docs=github+'/blob/'+(sourceCommit||'v'+version)+'/docs/'
+const guide=docs+'v5-sessions.md'
+const sourcePage=github+(sourceCommit?'/tree/'+sourceCommit:'/releases/tag/v'+version)
 const consentInfo='<p>فقط از سایت‌هایی استفاده کنید که مجوز مدیریت آن‌ها را دارید. هیچ اطلاعات درمانی قابل شناسایی، دادهٔ پرداخت یا اطلاعات محرمانه وارد نکنید.</p>'
 const pages={
  '/privacy':['حریم خصوصی','<p>با تأیید شما، FIXVIBE برای ثبت اتصال، از شناسهٔ مختص این سرویس در ChatGPT استفاده می‌کند. نشانی ایمیل فقط برای نمایش حساب در همین صفحه استفاده می‌شود. درگاه به گذرواژهٔ شما دسترسی ندارد.</p><p>برای عبور از صفحهٔ ورود، مجوز یک‌بارمصرف وردپرس موقتاً در همین زبانه نگهداری می‌شود و حداکثر ده دقیقه اعتبار دارد. شناسهٔ حساب به شکل درهم‌سازی‌شده، نشانی سایت، کلید محدود وردپرس و مجوزهای اتصال در فضای خصوصی سرویس به‌صورت رمزگذاری‌شده نگهداری می‌شوند. اعتبار کلید وردپرس ۹۰ روز و مجوز دستیار حداکثر ۳۰ روز است. پایان اعتبار به‌تنهایی به معنای حذف فوری رکورد ذخیره‌شده نیست.</p><p>درگاه روی زیرساخت ChatGPT Sites کار می‌کند. درخواست‌های مجاز بین دستیار، درگاه و وردپرس شما منتقل می‌شوند. در نسخهٔ ۴، درگاه اثرانگشت درخواست و زمان ثبت را برای جلوگیری از تکرار، در فضای رمزگذاری‌شده نگه می‌دارد. متن مقاله و تغییر پیشنهادی در پایگاه دادهٔ درگاه ذخیره نمی‌شود. سرویس میزبان، ChatGPT و وردپرس سیاست‌های خود را برای نگهداری داده و گزارش‌ها دارند.</p><p>برای حذف داده‌های اتصال درگاه، در صفحهٔ اصلی وارد شوید، دسترسی دستیارها را لغو کنید و سایت را قطع کنید. لغو کلید را در وردپرس نیز بررسی کنید. تغییرات پیشین و سابقهٔ گفتگو به‌صورت جداگانه مدیریت می‌شوند.</p>'+consentInfo],
@@ -42,8 +46,8 @@ function addSite(){
  <h2 data-en="Add a WordPress site">افزودن سایت وردپرسی</h2>
  ${preview?'<p class="preview-note" data-en="Test release. Install on a staging copy first.">نسخهٔ آزمایشی است. ابتدا روی کپی آزمایشی سایت نصب کنید.</p>':''}
  <div class="install-links">
- <a class="action" href="/plugin.zip" download="FIXVIBE-${version}.zip" data-en="Download the WordPress plugin">دانلود افزونهٔ وردپرس</a>
- <a href="${github}/releases/tag/v${archiveVersion}" rel="noopener noreferrer" target="_blank" data-en="GitHub packages · ${archiveVersion}">بسته‌های گیت‌هاب · <bdi>${archiveVersion}</bdi></a>
+ <a class="action" href="/plugin.zip?v=${version}" download="FIXVIBE-${version}.zip" data-en="Download the WordPress plugin">دانلود افزونهٔ وردپرس</a>
+ <a href="${sourcePage}" rel="noopener noreferrer" target="_blank" data-en="${sourceCommit?'GitHub source':'GitHub packages'} · ${archiveVersion}">${sourceCommit?'کد منبع در گیت‌هاب':'بسته‌های گیت‌هاب'} · <bdi>${archiveVersion}</bdi></a>
  </div>
  <p data-en="Upload and activate the ZIP in WordPress. In FIXVIBE, choose ChatGPT or Codex, then confirm the site and permissions.">فایل ZIP را در بخش افزونه‌های وردپرس نصب و فعال کنید. در پنل FIXVIBE گزینهٔ ChatGPT یا Codex را بزنید و سایت و مجوزها را تأیید کنید.</p>
  <details id="open-site"><summary data-en="Already installed? Open your WordPress panel">نصب کرده‌اید؟ ورود به پنل وردپرس</summary>
@@ -54,11 +58,10 @@ function addSite(){
  </details>
  <details><summary data-en="More tools and PHP projects">ابزارهای مدیریتی و پروژه‌های PHP</summary>
  <p data-en="In WordPress, choose full management with review. Check the tools before confirming. Authorize the same site and tools in your assistant. PHP projects require selected files and owner review before publication.">در وردپرس «مدیریت کامل با تأیید شما» را انتخاب و فهرست ابزارها را بررسی کنید. در دستیار هم به همان سایت و ابزارها مجوز دهید. فایل‌های پروژهٔ PHP را مدیر مشخص می‌کند و پیش از انتشار تغییرات را می‌بیند و تأیید می‌کند.</p>
- <a href="${github}/blob/v${archiveVersion}/docs/v6.md" rel="noopener noreferrer" target="_blank" data-en="Setup guide · ${archiveVersion}">راهنمای اتصال · ${archiveVersion}</a> · <a href="${github}/blob/v${archiveVersion}/docs/v4-coverage.md" rel="noopener noreferrer" target="_blank" data-en="Supported tools · ${archiveVersion}">فهرست قابلیت‌ها · ${archiveVersion}</a>
+ <a href="${docs}v8.fa.md" rel="noopener noreferrer" target="_blank" data-en="Setup guide · ${archiveVersion}">راهنمای اتصال · ${archiveVersion}</a> · <a href="${docs}v4-coverage.md" rel="noopener noreferrer" target="_blank" data-en="Supported tools · ${archiveVersion}">فهرست قابلیت‌ها · ${archiveVersion}</a>
  </details></section>`
 }
 function dashboard(owner,env){
- const guide=github+'/blob/v'+version+'/docs/v5-sessions.md'
  const listing=/^https:\/\/chatgpt\.com\/(?:plugins|apps)\/[a-zA-Z0-9._/-]+$/.test(env.FXV_LISTING_URL||'')?env.FXV_LISTING_URL:''
  if(!owner)return `
  <p data-en="Connect WordPress with your own account. No separate gateway is required.">با حساب خودتان سایت‌های وردپرسی را به FIXVIBE متصل کنید. نیازی به سرور جدا نیست.</p>
