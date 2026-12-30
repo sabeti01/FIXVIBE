@@ -5,6 +5,8 @@ import {createHash} from 'node:crypto'
 import {resolve} from 'node:path'
 import assert from 'node:assert/strict'
 import pkg from '../package.json' with {type:'json'}
+import {signConfig,signWindows} from './sign.mjs'
+const signing=signConfig(pkg.version)
 const out='dist/clients'
 mkdirSync(out,{recursive:true})
 const bun=process.env.FXV_BUN||'bun'
@@ -21,6 +23,7 @@ for(const target of all){
  const outfile=resolve(work,bin)
  const options=target===host?[]:['--target=bun-'+target,...(existsSync(local)?['--compile-executable-path',resolve(local)]:[])]
  invoke(['build','--compile','--no-compile-autoload-dotenv','--no-compile-autoload-bunfig',...options,'--outfile',outfile,'codex/launcher.mjs'])
+ if(signing)signWindows(outfile,signing)
  const bytes=readFileSync(outfile)
  if(win)assert.equal(bytes.toString('ascii',0,2),'MZ')
  else if(target.startsWith('linux')){

@@ -8,7 +8,8 @@ import {PHP} from '@php-wasm/universal'
 import {loadNodeRuntime} from '@php-wasm/node'
 import {registry} from '../src/v4-catalog.js'
 
-const {chromium}=createRequire(new URL('../qa/package.json',import.meta.url))('playwright')
+const engines=createRequire(new URL('../qa/package.json',import.meta.url))('playwright')
+const {chromium}=engines
 const php=new PHP(await loadNodeRuntime('8.3',{emscriptenOptions:{processId:59}}))
 const fixture=process.env.WP_FIXTURE
 const host='fixture.test',origin='https://'+host
@@ -129,8 +130,8 @@ async function privateConsent(browser,cookie){
    console.log('PASS Private gateway opt-in, explicit approval, content-only default and management restricted to review')
  }finally{await page.close()}
 }
-async function run(browser,cookie,width){
- const lang=width===390?'fa':'en'
+async function run(browser,cookie,width,layoutLanguage){
+ const lang=layoutLanguage||(width===390?'fa':'en')
  const context=await browser.newContext({viewport:{width,height:860},serviceWorkers:'block',proxy:{server:'http://127.0.0.1:9'}})
  const page=await context.newPage()
  const errors=[],dialogs=[]
@@ -215,6 +216,25 @@ async function run(browser,cookie,width){
    await state(true)
    await page.goto(pageURL)
    await policy.waitFor()
+   if(layoutLanguage){
+     assert.equal(await page.locator('#fxv').getAttribute('lang'),lang)
+     assert.equal(await page.locator('#fxv').getAttribute('dir'),lang==='fa'?'rtl':'ltr')
+     await page.locator('.fxv-diag summary').press('Enter')
+     await page.locator('#fxv-probe').waitFor({state:'visible'})
+     await policy.locator(':scope > summary').press('Enter')
+     await rows.first().waitFor({state:'visible'})
+     for(const viewport of [1340,768,390]){
+       await page.setViewportSize({width:viewport,height:860})
+       await geometry()
+       const buttons=page.locator('#fxv-launch button:visible')
+       assert.equal(await buttons.count(),2)
+       await buttons.first().focus()
+       await page.keyboard.press('Tab')
+       assert.equal(await buttons.last().evaluate(b=>b===document.activeElement),true)
+       console.log('PASS layout + keyboard',browser.browserType().name(),lang,viewport)
+     }
+     return
+   }
    await page.locator('.fxv-diag summary').click()
    await page.locator('#fxv-probe').press('Enter')
    await page.locator('#fxv-gateway-result').filter({hasText:/site key|کلید/}).waitFor({timeout:15000})
@@ -462,9 +482,17 @@ async function run(browser,cookie,width){
 let browser
 try{
  const cookie=await install()
- browser=await chromium.launch({executablePath:process.env.CHROME,args:['--disable-background-networking','--host-resolver-rules=MAP * ~NOTFOUND']})
- await privateConsent(browser,cookie)
- for(const width of [1340,768,390])await run(browser,cookie,width)
+ if(process.env.FXV_PANEL_LAYOUT==='1'){
+   for(const name of (process.env.BROWSERS||'chromium,firefox,webkit').split(',')){
+     browser=await engines[name].launch({executablePath:name==='chromium'?process.env.CHROME:undefined})
+     for(const lang of ['en','fa'])await run(browser,cookie,1340,lang)
+     await browser.close();browser=null
+   }
+ }else{
+   browser=await chromium.launch({executablePath:process.env.CHROME,args:['--disable-background-networking','--host-resolver-rules=MAP * ~NOTFOUND']})
+   await privateConsent(browser,cookie)
+   for(const width of [1340,768,390])await run(browser,cookie,width)
+ }
 }finally{
  if(browser)await browser.close()
  php.exit(0)

@@ -1,5 +1,7 @@
 # Rebuild and verification on Windows x64
 
+Stable native builds require a Windows SDK SignTool executable at FXV_SIGNTOOL, an already authorized CurrentUser certificate selected by its public thumbprint FXV_SIGN_CERT, and the trusted HTTPS timestamp service FXV_TIMESTAMP_URL. Keep private keys in the provider. The builder checks the signing tool, signs the fresh executable, checks the publisher and timestamp, then creates the ZIP and its checksum. A missing certificate stops a stable build. See [SignTool](https://learn.microsoft.com/en-us/windows/win32/seccrypto/signtool) and [Authenticode verification](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.security/get-authenticodesignature).
+
 Use a clean checkout and a disposable database. Run these commands from the product root. Supply the fixtures through process environment variables. No host paths or site data are bundled.
 
 | Variable | Required input |

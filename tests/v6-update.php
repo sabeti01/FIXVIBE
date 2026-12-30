@@ -3,6 +3,25 @@
 if(PHP_SAPI!=='cli')exit(2);
 define('ABSPATH',__DIR__);
 function add_filter($name,$callback,...$args){$GLOBALS['filters'][$name]=$callback;}
+class WP_Error{function __construct(public $code,public $message=''){}}
+function is_wp_error($r){return $r instanceof WP_Error;}
+function wp_tempnam($name){return $GLOBALS['temporary']=tempnam(sys_get_temp_dir(),'fxv-test');}
+function wp_delete_file($file){unlink($file);}
+function get_file_data($path,$headers){return ['version'=>'6.0.0'];}
+function plugin_basename($file){return 'fixvibe/fixvibe.php';}
+function get_bloginfo($name){return '7.0';}
+function wp_remote_retrieve_response_code($r){return $r['status'];}
+function wp_remote_retrieve_body($r){return $r['body'];}
+function wp_safe_remote_get($url,$args){
+    if($args['redirection']!==0||!$args['sslverify']||$args['cookies']!==[])throw new RuntimeException('unexpected transport');
+    if($url===Fixvibe\UPDATE_ROOT.'/stable/manifest.json')return ['status'=>200,'body'=>envelope($GLOBALS['m'])];
+    if($url!==$GLOBALS['m']['url']||!$args['stream'])throw new RuntimeException('unexpected origin');
+    if($GLOBALS['scenario']==='redirect')return ['status'=>302];
+    if($GLOBALS['scenario']==='timeout')return new WP_Error('timeout');
+    $bytes=file_get_contents($GLOBALS['path']);
+    file_put_contents($args['filename'],$GLOBALS['scenario']==='partial'?substr($bytes,0,10):$bytes);
+    return ['status'=>200];
+}
 function verifyTest($value,$label){if(!$value)throw new RuntimeException($label);echo "PASS $label\n";}
 function envelope($m){
     $raw=json_encode($m,JSON_UNESCAPED_SLASHES);
@@ -34,6 +53,17 @@ try{
     $fake['payload']=base64_encode(json_encode(['size'=>1]+$m));
     verifyTest(!$check(json_encode($fake)),'reject changed payload');
     verifyTest(Fixvibe\update_archive_valid($path,$m),'ZIP header and hash');
+    $download=$filters['upgrader_pre_download'];
+    $extra=['plugin'=>'fixvibe/fixvibe.php'];
+    verifyTest($download(false,$m['url'],null,['plugin'=>'other/other.php'])===false,'other plugins unaffected');
+    verifyTest(is_wp_error($download(false,'https://invalid.example/file.zip',null,$extra)),'deny package substitution');
+    foreach(['redirect','timeout','partial'] as $scenario){
+        verifyTest(is_wp_error($download(false,$m['url'],null,$extra))&&!file_exists($temporary),'keep old installation on '.$scenario);
+    }
+    $scenario='success';
+    $verified=$download(false,$m['url'],null,$extra);
+    verifyTest($verified===$temporary&&hash_file('sha256',$temporary)===$m['sha256'],'verified file delivered to WordPress');
+    unlink($verified);
     file_put_contents($path,'incomplete');
     verifyTest(!Fixvibe\update_archive_valid($path,$m),'truncated file');
     verifyTest(!Fixvibe\update_archive_valid($path,['size'=>filesize($path),'sha256'=>hash_file('sha256',$path)]+$m),'invalid ZIP with matching digest');

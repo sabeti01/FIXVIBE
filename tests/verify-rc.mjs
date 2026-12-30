@@ -34,6 +34,7 @@ for(const name of files.concat(clients)){
    assert.equal(read('dist/clients/NATIVE-SHA256.txt','utf8').trim(),sha(bytes)+'  '+name)
  }
  if(name==='FIXVIBE-'+version+'-source.zip'){
+   assert.ok(Buffer.from(contents['FIXVIBE-'+version+'/codex/sign.mjs']).equals(read('codex/sign.mjs')))
    for(const path of ['version.mjs','fixvibe/updates.php','fixvibe/v6-project.php','tests/verify-stable.mjs','tests/v6-release.test.mjs','tests/v6-setup.mjs','tests/v6-load.mjs','tests/v6-stability.mjs','tests/v6-public-drafts.mjs','tests/v6-update.php','docs/project-6.md','docs/recovery-6.md','docs/fixtures-6.md']){
      assert.ok(Buffer.from(contents['FIXVIBE-'+version+'/'+path]).equals(read(path)),path)
    }

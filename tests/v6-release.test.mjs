@@ -6,6 +6,15 @@ import {join} from 'node:path'
 import {createHash} from 'node:crypto'
 import {checkVersion,chromeVersion} from '../version.mjs'
 import {checklist,evaluate} from './verify-stable.mjs'
+import {signConfig} from '../codex/sign.mjs'
+test('Windows stable build will not produce unsigned output',()=>{
+ assert.equal(signConfig('6.0.0-rc.5',{}),null)
+ assert.throws(()=>signConfig('6.0.0',{}),/certificate/)
+ const env={FXV_SIGN_CERT:'A'.repeat(40),FXV_SIGNTOOL:join(tmpdir(),'signtool.exe'),FXV_TIMESTAMP_URL:'https://timestamp.example.org/'}
+ assert.equal(signConfig('6.0.0',env).timestamp,env.FXV_TIMESTAMP_URL)
+ for(const d of [{FXV_SIGN_CERT:'no'},{FXV_TIMESTAMP_URL:'http://example.org/'},{FXV_TIMESTAMP_URL:'https://name@example.org/'},{FXV_SIGNTOOL:'relative.exe'}])
+   assert.throws(()=>signConfig('6.0.0',{...env,...d}))
+})
 test('release versions sort RC before stable and fail closed',()=>{
  checkVersion()
  assert.equal(chromeVersion('6.0.0-rc.5'),'6.0.0.105')
