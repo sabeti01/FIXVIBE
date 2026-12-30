@@ -480,14 +480,17 @@ let busy=false,replacement
        hint.textContent=t('منتظر بررسی در گفتگو. در ChatGPT اتصال موردنظر را انتخاب و نشانی و مسیر همین سایت را با connection_status (verify=true) و site_info بررسی کنید.','Awaiting verification in chat. Choose your connector and check this exact site and path with connection_status (verify=true) and site_info.')
        desc.append(chat,hint)
      }
+     const lastCheck=document.createElement('div')
+     desc.append(lastCheck)
      if(verification&&verification.site===entry.site){
        const live=document.createElement('small')
        live.textContent=proof(verification)
        if(live.dataset)live.dataset.ok=verification.verified?'yes':'no'
-       desc.append(live)
-       if(verification.verified&&verification.access?.length)showAccess(desc,verification.access)
+       lastCheck.append(live)
+       if(verification.verified&&verification.access?.length)showAccess(lastCheck,verification.access)
      }
-     row.append(button(t('بررسی زنده','Check WordPress'),()=>run('inspect',{site:entry.site})))
+     const check=button(t('بررسی زنده','Check WordPress'),()=>run('inspect',{site:entry.site},{check,lastCheck}))
+     row.append(check)
      if(canOrganize)addOrganizer(row,entry)
      const details=document.createElement('details'),summary=document.createElement('summary')
      summary.textContent=t('مدیریت دسترسی','Manage access')
@@ -516,23 +519,49 @@ let busy=false,replacement
      }
      row.append(details);$('sites').append(row)
    }
-   async function run(action,params={}){
+   // The Worker already retries fast upstream errors. Keep one browser
+   // request per inspection, even when WordPress takes longer than 18s.
+   function startCheck({check,lastCheck}){
+     const controller=new AbortController(),start=performance.now()
+     const label=check.textContent,handler=check.onclick
+     let timedOut=false
+     lastCheck.replaceChildren()
+     check.textContent=t('لغو بررسی','Cancel check')
+     check.disabled=false
+     check.onclick=()=>controller.abort()
+     const waiting=setTimeout(()=>{info.textContent=t('منتظر پاسخ وردپرس هستیم. می‌توانید بررسی را لغو کنید.','Waiting for WordPress. You can cancel this check.')},3000)
+     const limit=setTimeout(()=>{timedOut=true;controller.abort()},26000)
+     return {
+       signal:controller.signal,
+       failure:()=>timedOut?t('وردپرس به‌موقع پاسخ نداد. بررسی را بعداً تکرار کنید.','WordPress did not respond in time. Try again later.'):t('بررسی زنده لغو شد.','Live check canceled.'),
+       finish(){
+         clearTimeout(waiting);clearTimeout(limit)
+         check.textContent=label;check.onclick=handler
+         info.textContent+=t(' · زمان کل ',' · Total ')+Math.round(performance.now()-start)+t(' میلی‌ثانیه',' ms')
+       }
+     }
+   }
+   async function run(action,params={},controls){
      if(busy)return
      busy=true
      document.querySelectorAll('button').forEach(b=>b.disabled=true)
      info.textContent=t('در حال بررسی…','Checking…')
+     let live
      try{
-       const read=action==='status'||action==='inspect'
+       if(action==='inspect')live=startCheck(controls)
+       const retry=action==='status'
+       const signal=live?.signal||(retry&&typeof AbortSignal!=='undefined'&&AbortSignal.timeout?AbortSignal.timeout(18000):undefined)
        let r
        for(let i=0;i<2;i++){
          try{
            r=await fetch('/setup',{method:'POST',headers:{'Content-Type':'application/json','X-Fixvibe':'setup'},body:JSON.stringify({action,...params}),redirect:'error',cache:'no-store',
-             ...(read&&typeof AbortSignal!=='undefined'&&AbortSignal.timeout?{signal:AbortSignal.timeout(18000)}:{})})
-           if(!read||i||![502,503,504].includes(r.status))break
-         }catch(e){if(!read||i)throw e}
+             signal})
+           if(!retry||i||![502,503,504].includes(r.status))break
+         }catch(e){if(!retry||i||signal?.aborted)throw e}
          await new Promise(resolve=>setTimeout(resolve,300+Math.random()*400))
        }
        const d=await r.json()
+       if(live?.signal.aborted){info.textContent=live.failure();return}
        if(!r.ok||!Array.isArray(d.sites)){
          info.textContent=requestError(d,r.status)
          return
@@ -559,8 +588,8 @@ let busy=false,replacement
        const canOrganize=organize(d)
        for(const entry of d.sites)renderSite(entry,d.verification,canOrganize)
        if(canOrganize)display()
-     }catch{info.textContent=t('پاسخ نرسید. پیش از تلاش دوباره وضعیت سایت‌ها را بررسی کنید.','No response. Check your sites before trying again.')}
-     finally{busy=false;document.querySelectorAll('button').forEach(b=>b.disabled=false)}
+     }catch{info.textContent=live?.signal.aborted?live.failure():t('پاسخ نرسید. پیش از تلاش دوباره وضعیت سایت‌ها را بررسی کنید.','No response. Check your sites before trying again.')}
+     finally{busy=false;document.querySelectorAll('button').forEach(b=>b.disabled=false);live?.finish()}
    }
    const pair=()=>{if(ticket)run('pair',{ticket,site,profile,preserve:true,replace:replacement})}
    $('accept').onclick=pair

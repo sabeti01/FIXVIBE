@@ -82,11 +82,54 @@ async function verifyGrant(params, code, code_verifier, selected) {
   }
 }
 
+// A delayed read should never generate a second /setup request. These
+// handlers stay inside the fixture, including the simulated 26 s wait.
+async function exerciseSlowCheck(page) {
+  const endpoint = origin+'/setup'
+  const status = page.locator('#status')
+  const check = page.getByRole('button',{name:'Check WordPress',exact:true})
+  const cancel = page.getByRole('button',{name:'Cancel check',exact:true})
+  const actions = []
+  let blocked
+  await page.route(endpoint, async route => {
+    const body = route.request().postDataJSON()
+    actions.push([body.action,body.site])
+    if(actions.length===1)return route.fulfill({status:503,json:{error:'unavailable'}})
+    blocked=route
+  })
+  try {
+    await status.filter({hasText:/WordPress verified .*Total \d+ ms/}).waitFor()
+    await check.click()
+    await status.filter({hasText:/Connection unverified.*Total/}).waitFor()
+    assert.equal(actions.length,1)
+    assert.equal(await page.locator('#sites [data-ok]').count(),0)
+    for (const timeout of [false,true]) {
+      const request=page.waitForRequest(endpoint)
+      await check.click()
+      await request
+      await cancel.waitFor()
+      await page.clock.fastForward(3100)
+      await status.filter({hasText:'Waiting for WordPress'}).waitFor()
+      assert.equal(actions.length,timeout?3:2)
+      if(timeout)await page.clock.fastForward(23000)
+      else await cancel.click()
+      await status.filter({hasText:timeout?/did not respond in time.*Total/:/canceled.*Total/}).waitFor()
+      await blocked.abort().catch(()=>{})
+      await check.waitFor()
+      assert.ok(await check.isEnabled())
+    }
+    assert.deepEqual(actions,Array.from({length:3},()=>['inspect',sites[0]]))
+  } finally {
+    await page.unroute(endpoint)
+  }
+}
+
 async function exercise(browser) {
   const user = randomUUID()
   let signedIn = false
   const context = await browser.newContext({ serviceWorkers: 'block', proxy: { server: 'http://127.0.0.1:9' } })
   const page = await context.newPage()
+  await page.clock.install()
   page.setDefaultTimeout(8000)
   const posts = []
   const errors = []
@@ -223,6 +266,7 @@ async function exercise(browser) {
     const inspect = page.waitForResponse(origin+'/setup')
     await page.getByRole('button',{name:'Check WordPress'}).click()
     assert.equal((await (await inspect).json()).verification.verified,true)
+    await exerciseSlowCheck(page)
     await page.goto(origin+'/support')
     await page.goto(origin+'/#client=chatgpt&lang=fa')
     await page.locator('#next').waitFor()
