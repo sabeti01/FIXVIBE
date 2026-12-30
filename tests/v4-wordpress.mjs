@@ -3,7 +3,7 @@ import {unzipSync} from 'fflate'
 import fs from 'node:fs'
 import assert from 'node:assert/strict'
 import pkg from '../package.json' with {type:'json'}
-export async function exercise({php,admin,mf,site,gateway,setup,first,ids,zip,compat=false}){
+export async function exercise({php,admin,mf,site,gateway,setup,first,ids,zip,compat=false,switchWorker=null}){
  const owner=first+'-four'
  const callback='https://chatgpt.com/connector_platform_oauth_redirect'
  const request=(path,opts={})=>mf.dispatchFetch(gateway+path,{redirect:'manual',...opts})
@@ -38,7 +38,7 @@ export async function exercise({php,admin,mf,site,gateway,setup,first,ids,zip,co
    assert.match(file,/^fixvibe\/[a-z0-9._-]+$/)
    php.writeFile('/wp/wp-content/plugins/'+file,bytes)
  }}
- if(process.env.WP_PREVIOUS_ZIP){
+ if(!switchWorker&&process.env.WP_PREVIOUS_ZIP){
    const old=fs.readFileSync(process.env.WP_PREVIOUS_ZIP)
    assert.equal(createHash('sha256').update(old).digest('hex'),'08ca0d014f9fef2ef8b8ee7f077c5381ddc0f3edad772683b51affa6ec621a4b')
    writePlugin(unzipSync(old))
@@ -55,9 +55,12 @@ export async function exercise({php,admin,mf,site,gateway,setup,first,ids,zip,co
    await setup(first,'disconnect')
    console.log('PASS T04 previous full scope unchanged through upgrade, downgrade and re-upgrade')
  }
- assert.ok(Buffer.from(zip['fixvibe/fixvibe-chatgpt.zip']).equals(fs.readFileSync('dist/FIXVIBE-ChatGPT-'+pkg.version+'.zip')))
+ if(!switchWorker)assert.ok(Buffer.from(zip['fixvibe/fixvibe-chatgpt.zip']).equals(fs.readFileSync('dist/FIXVIBE-ChatGPT-'+pkg.version+'.zip')))
  let selected,ticket
- if(compat){
+ if(switchWorker){
+   selected=JSON.parse(await admin("echo wp_json_encode(array_keys(Fixvibe\\v4_set_policy(['site_info'=>'read','operation_status'=>'read','read_content'=>'read','draft_create'=>'review','capabilities'=>'read'])['tools']));"))
+   ticket=await admin("echo Fixvibe\\make_pair('public_v4');")
+ }else if(compat){
    assert.equal(await admin("echo Fixvibe\\v4_gateway_check();"),'incompatible','exact release still requires v6')
    const payload=JSON.parse(await admin(`
       $tools=Fixvibe\\v6_launch_policy();
@@ -115,7 +118,19 @@ export async function exercise({php,admin,mf,site,gateway,setup,first,ids,zip,co
  const redirect=new URL(allow.headers.get('Location'))
  assert.equal(redirect.searchParams.get('state'),params.state)
  const token=await post('/oauth/token',{client_id,grant_type:'authorization_code',code_verifier,resource,code:redirect.searchParams.get('code'),redirect_uri:callback},{},true)
- let {access_token,refresh_token}=await token.json();assert.ok(access_token)
+ let {access_token,refresh_token,expires_in}=await token.json();assert.ok(access_token)
+ let refreshAt=Date.now()+expires_in*750
+ const renewGrant=async(force=false)=>{
+   if(!force&&Date.now()<refreshAt)return
+   const renewed=await post('/oauth/token',{client_id,grant_type:'refresh_token',refresh_token,resource},{},true)
+   assert.equal(renewed.status,200)
+   const fresh=await renewed.json()
+   assert.ok(fresh.access_token&&fresh.access_token!==access_token&&fresh.refresh_token&&fresh.refresh_token!==refresh_token)
+   access_token=fresh.access_token
+   refresh_token=fresh.refresh_token
+   refreshAt=Date.now()+fresh.expires_in*750
+   console.log('PASS proactive OAuth refresh with rotated credentials')
+ }
  const rpc=async(method,params)=> (await post('/api/mcp',{jsonrpc:'2.0',id:2,method,params},{Authorization:'Bearer '+access_token})).json()
  const call=async(name,args={},deny=false)=>{
    const response=await rpc('tools/call',{name,arguments:{site,...args}})
@@ -123,6 +138,37 @@ export async function exercise({php,admin,mf,site,gateway,setup,first,ids,zip,co
    if(deny){assert.ok(r?.isError||response.error,name+' should be denied');return}
    assert.ok(r&&!r.isError,name+' '+(r?.content?.[0]?.text||response.error?.message||'failed').slice(0,160))
    return JSON.parse(r.content[0].text)
+ }
+ if(switchWorker){
+   const idsSeen=new Set()
+   const oldVersion='5.0.0-rc.3'
+   for(const stage of [null,true,false,true]){
+     if(stage!==null)await switchWorker(stage)
+     const health=await (await request('/health')).json()
+     assert.equal(health.version,stage?pkg.version:oldVersion)
+     const inventory=(await rpc('tools/list',{})).result
+     assert.ok(!inventory.nextCursor)
+     assert.deepEqual(inventory.tools.map(t=>t.name).sort(),['connection_status',...selected].sort())
+     const status=await call('connection_status',{verify:true})
+     assert.equal(status.verified,true)
+     assert.equal(status.site,site)
+     assert.equal(status.permissions.draft_create,'review')
+     assert.equal((await call('site_info')).fixvibe,oldVersion)
+     assert.equal((await call('read_content',{route:'/wp/v2/posts/'+ids.public})).data.id,ids.public)
+     for(const name of ['roles_read','php_draft_slice','php_draft_patch','php_project_batch'])await call(name,{},true)
+     const draft=await call('draft_create',{request_id:randomUUID(),type:'post',title:'Migration '+idsSeen.size})
+     assert.equal(draft.status,'awaiting_approval')
+     assert.ok(draft.operation_id&&!idsSeen.has(draft.operation_id))
+     idsSeen.add(draft.operation_id)
+     console.log('PASS same OAuth token, site, tools and review policy',health.version)
+   }
+   await setup(owner,'revoke_site')
+   for(const current of [true,false,true]){
+      await switchWorker(current)
+      await call('site_info',{},true)
+   }
+   console.log('PASS revocation survived rollback and re-upgrade')
+   return
  }
  const names=[]
  let cursor,pageCount=0
@@ -221,6 +267,10 @@ export async function exercise({php,admin,mf,site,gateway,setup,first,ids,zip,co
    assert.equal(await admin("echo get_stylesheet();"),original)
    await call('php_draft_slice',{path},true)
    console.log('PASS T60 public OAuth + owner consent, file scope, UTF-8 pages, idempotent PHP drafts, batch publish, rollback, revoke')
+   if(names.includes('php_project_request')){
+     const {testProject}=await import('./v6-public-drafts.mjs')
+     await testProject({admin,call,approve,action,original,renewGrant})
+   }
  }
  const draft={type:'post',title:'آزمون نسخه چهار',content:'نمونهٔ محلی'}
  const preview=await call('draft_create',{...draft,mode:'dry_run',request_id:randomUUID()})
@@ -250,10 +300,7 @@ export async function exercise({php,admin,mf,site,gateway,setup,first,ids,zip,co
      $op='${after.operation_id}';
      echo wp_json_encode(Fixvibe\\v4_decide($op,'drafts',Fixvibe\\v4_review_nonce($op,'drafts'),['draft_create','draft_revise']));`))
    assert.equal(saved.session_started,true)
-   const renewed=await post('/oauth/token',{client_id,grant_type:'refresh_token',refresh_token,resource},{},true)
-   const fresh=await renewed.json()
-   assert.ok(fresh.access_token&&fresh.access_token!==access_token)
-   access_token=fresh.access_token
+   await renewGrant(true)
    const change={...next,title:'Saved follow up',request_id:randomUUID()}
    savedFollow=await call('draft_create',change)
    assert.equal(savedFollow.status,'verified')

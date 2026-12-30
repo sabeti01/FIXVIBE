@@ -23,7 +23,7 @@ function php_draft_forget($kid=null,$uid=null){
     }
 }
 function php_draft_new($kid,$key){
-    return ['kid'=>$kid,'owner'=>$key['user'],'binding'=>php_draft_binding($kid,$key),
+    return ['kid'=>$kid,'owner'=>$key['user'],'binding'=>php_draft_binding($kid,$key),'created'=>time(),'site'=>site_identity(),
         'slug'=>'php-'.bin2hex(random_bytes(12)),'files'=>[],'revision'=>bin2hex(random_bytes(16))];
 }
 function php_draft_current($kid,$slug=null){
@@ -31,7 +31,7 @@ function php_draft_current($kid,$slug=null){
     if(!$d||$d['kid']!==$kid||($slug!==null&&$slug!==$d['slug']))return null;
     $key=raw_option('fxv_keys')[$kid]??null;
     $valid=isset($d['public'])?v6_php_key($kid,$key):php_draft_eligible($key);
-    return $valid&&$d['binding']===php_draft_binding($kid,$key)?$d:null;
+    return $valid&&($d['site']??site_identity())===site_identity()&&$d['binding']===php_draft_binding($kid,$key)?$d:null;
 }
 function php_draft_info($kid){
     $d=php_draft_current($kid);
@@ -159,7 +159,9 @@ function php_draft_commit($original,&$d,$lock){
         if($d!==$original){
             // Bound the full review, including large files replaced by short text.
             v4_require(array_sum(array_map(static fn($v)=>max($v['source_bytes'],strlen($v['text'])),$d['files']))<=8388608,'draft_storage_full');
+            v4_require(count($d['files'])<=32,'draft_file_limit');
             $d['revision']=bin2hex(random_bytes(16));
+            $d['updated']=time();
             v4_fence($lock);
             v4_require(php_draft_current($kid)===$original,'draft_changed');
             v4_require(update_option(PHP_DRAFT_OPTION,$d,false)&&raw_option(PHP_DRAFT_OPTION)===$d,'draft_save_failed');
@@ -170,7 +172,11 @@ function php_draft_check($d){
     $allowed=wp_get_theme()->get_files('php',-1);
     $before=[];
     foreach($d['files'] as $path=>$entry){
-        if($entry['base']==='new'||!empty($entry['deleted'])){
+        if(isset($d['public']['project'])){
+            $p=$d['public']['project'];
+            v6_project_path($d,$path);
+            v4_require($entry['base']===$p['base'][$path]&&(empty($entry['deleted'])||in_array($path,$p['remove'],true)),'draft_access_denied');
+        }elseif($entry['base']==='new'||!empty($entry['deleted'])){
             $key=raw_option('fxv_keys')[$d['kid']]??null;
             v4_require(!isset($d['public'])&&!empty($d['lifecycle'])&&$key&&operation_allowed($key,'draft_write')&&
                 (empty($entry['deleted'])||operation_allowed($key,'draft_delete')),'draft_access_denied');

@@ -4,6 +4,8 @@ import {build} from 'esbuild'
 import {createHash} from 'node:crypto'
 import pkg from './package.json' with {type:'json'}
 import './src/v4-generate.mjs'
+import {checkVersion} from './version.mjs'
+checkVersion()
 const {version}=pkg
 const source='fixvibe',out='dist'
 fs.mkdirSync(out+'/server',{recursive:true})

@@ -124,6 +124,8 @@ export function dependentScopes(modes){
  if(result.seo_read!=='read')delete result.seo_batch
  const php=['php_draft_request','php_draft_slice','php_draft_patch']
  if(!php.every(k=>result[k]))for(const k of php)delete result[k]
+ const projects=['php_project_request','php_project_batch']
+ if(!result.php_draft_slice||!projects.every(k=>result[k]))for(const k of projects)delete result[k]
  return result
 }
 function pairingV4(p,live,url,others){

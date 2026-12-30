@@ -1,4 +1,4 @@
-# Public v4 · 6.0.0-rc.3
+# Public v4 · 6.0.0-rc.5
 
 Availability is local to this build. A test ID identifies a required check, not a pass. Provider operations stay off until independent recovery is configured. The old profiles retain their original routes.
 
@@ -149,3 +149,5 @@ Availability is local to this build. A test ID identifies a required check, not 
 | php_draft_request | new | php_draft_request | supported | R2 | review | manage_options, edit_themes, install_themes, switch_themes, delete_themes | — | درخواست اجازهٔ مستمر خواندن و ویرایش متن فایل‌های مشخص قالب تا لغو مدیر | T60 |
 | php_draft_slice | new | php_draft_slice | supported | R0 | none | manage_options, edit_themes, install_themes, switch_themes, delete_themes | — | خواندن بخش محدودی از پیش‌نویس PHP مجاز | T60 |
 | php_draft_patch | new | php_draft_patch | supported | R2 | explicit_workspace | manage_options, edit_themes, install_themes, switch_themes, delete_themes | — | تغییر یک عبارت یکتا در پیش‌نویس PHP مجاز بدون اجرا یا انتشار | T60 |
+| php_project_request | new | php_project_request | supported | R2 | review | manage_options, edit_themes, install_themes, switch_themes, delete_themes | — | درخواست ایجاد و تغییر نام و حذف در پیش‌نویس فایل‌های مشخص قالب با تأیید مدیر | T61 |
+| php_project_batch | new | php_project_batch | supported | R2 | explicit_workspace | manage_options, edit_themes, install_themes, switch_themes, delete_themes | — | ذخیرهٔ گروهی متن پروژهٔ تأییدشده بدون اجرا یا انتشار | T61 |

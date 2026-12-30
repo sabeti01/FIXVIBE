@@ -25,7 +25,14 @@ function v4_gateway_check(&$detail=null,$require_v4=true,$allow_previous=false){
     v4_require(is_ssl()&&current_user_can('manage_options')&&gateway()===CENTRAL_GATEWAY,'policy_denied');
     $r=wp_safe_remote_get(CENTRAL_GATEWAY.'/health',['timeout'=>7,'redirection'=>0,'sslverify'=>true,
         'user-agent'=>'FIXVIBE/4','limit_response_size'=>4096,'headers'=>['Accept'=>'application/json','Cache-Control'=>'no-cache']]);
-    if(is_wp_error($r))return 'network';
+    if(is_wp_error($r)){
+        // Return a category only. Transport messages may include private server details.
+        $message=$r->get_error_message();
+        if(preg_match('/could not resolve|name resolution|cURL error 6\b/i',$message))return 'dns';
+        if(preg_match('/certificate|SSL|TLS|cURL error (?:35|51|60|77)\b/i',$message))return 'tls';
+        if(preg_match('/timed? out|cURL error 28\b/i',$message))return 'timeout';
+        return 'network';
+    }
     $status=wp_remote_retrieve_response_code($r);
     $ray=wp_remote_retrieve_header($r,'cf-ray');
     $marker=wp_remote_retrieve_header($r,'cf-mitigated');
@@ -42,7 +49,10 @@ function v4_gateway_check(&$detail=null,$require_v4=true,$allow_previous=false){
     if($require_v4){
         if(!is_array($data['profiles']??null)||!in_array('public_v4',$data['profiles'],true))return 'incompatible';
         $revision=$data['revision']??null;
-        if($revision!==V4_REVISION){
+        if($allow_previous&&$revision===V6_CLASSIC&&in_array($data['version']??null,['6.0.0-rc.2','6.0.0-rc.3','6.0.0-rc.4'],true)
+            &&($data['form_handoff']??false)===true&&($data['review_rollout']??false)===true){
+            $detail['classic']=true;
+        }elseif($revision!==V4_REVISION){
             if(!$allow_previous||$revision!==V6_PREVIOUS||($data['version']??null)!=='5.0.0-rc.3'
                 ||($data['form_handoff']??false)!==true||($data['review_rollout']??false)!==true)return 'incompatible';
             $detail['previous']=true;
@@ -53,6 +63,9 @@ function v4_gateway_check(&$detail=null,$require_v4=true,$allow_previous=false){
     return 'ready';
 }
 function v4_gateway_notice($code,$detail=[]){
+    if($code==='dns')return onboarding_text('DNS could not resolve the gateway. Check DNS on the WordPress host.','میزبان وردپرس نشانی درگاه را پیدا نکرد. تنظیمات DNS هاست را بررسی کنید.');
+    if($code==='tls')return onboarding_text('TLS failed. Check the server clock and certificate chain. Keep certificate checks enabled.','اتصال امن برقرار نشد. ساعت میزبان و زنجیرهٔ گواهی TLS را بررسی کنید. اعتبارسنجی را روشن نگه دارید.');
+    if($code==='timeout')return onboarding_text('Gateway timed out. Check outbound HTTPS and retry.','درگاه به‌موقع پاسخ نداد. دسترسی خروجی HTTPS را بررسی و دوباره تلاش کنید.');
     $note=!onboarding_fa()?match($code){
         'edge_block'=>'Cloudflare stopped this request before sign-in. Send the time and reference ID to the gateway operator.',
         'rate_limited'=>'Too many requests. Wait a few minutes before checking again.',
@@ -90,7 +103,7 @@ function v4_current_policy($uid){
 function v4_available($name,$uid){
     $item=v4_registry()[$name]??null;
     if(!$item||$item['disabled_reason'])return false;
-    if(in_array($name,V6_PHP_TOOLS,true)&&(is_multisite()||!wp_is_file_mod_allowed('fixvibe')||!function_exists('token_get_all')))return false;
+    if(in_array($name,V6_ALL_PHP,true)&&(is_multisite()||!wp_is_file_mod_allowed('fixvibe')||!function_exists('token_get_all')))return false;
     foreach($item['required_wp_caps'] as $cap){
         if($cap==='edit_post')continue; // checked against the exact object
         if(!user_can($uid,$cap))return false;
@@ -125,11 +138,14 @@ function v4_set_policy($selected,$minutes=0,$expected=null,$revision=V4_REVISION
         $tools[$name]=$mode;
     }
     $direct=in_array('direct_low_risk',$tools,true);
-    if($revision!==V4_REVISION){
+    if($revision===V6_CLASSIC){
+        v4_require($expected===0&&!$direct&&!$minutes&&$tools&&$tools===v6_launch_policy(),'policy_denied');
+    }elseif($revision!==V4_REVISION){
         v4_require($revision===V6_PREVIOUS&&$expected===0&&!$direct&&!$minutes&&$tools
             &&$tools===v6_common_launch(v6_launch_policy()),'policy_denied');
     }
     if(array_intersect(V6_PHP_TOOLS,array_keys($tools)))v4_require(!array_diff(V6_PHP_TOOLS,array_keys($tools)),'incomplete_php_permissions');
+    if(array_intersect(V6_PROJECT_TOOLS,array_keys($tools)))v4_require(!array_diff(V6_ALL_PHP,array_keys($tools)),'incomplete_project_permissions');
     v4_require(!$direct||in_array($minutes,[15,60,240],true),'direct_expiry_required');
     if($tools&&array_diff($tools,['read']))v4_require(isset($tools['operation_status']),'status_required');
     $token=v4_lock();
@@ -209,12 +225,12 @@ function v4_status_live($kid,$key){
         $tools[$name]=$mode==='direct_low_risk'&&$v['direct_until']<=time()?'review':$mode;
     }
     return ['profile'=>'public_v4','central'=>true,'review'=>true,'read'=>true,'management'=>false,'draft_direct'=>false,
-        'tools'=>(object)$tools,'fixvibe'=>'6.0.0-rc.4','expires'=>gmdate('c',$key['until'])]+$v;
+        'tools'=>(object)$tools,'fixvibe'=>'6.0.0-rc.5','expires'=>gmdate('c',$key['until'])]+$v;
 }
 function v4_read($name,$args,$kid,$key,$ctx){
     switch($name){
         case 'php_draft_slice':return v6_php_slice($args,$kid,$key,$ctx);
-        case 'site_info':return ['site'=>site_identity(),'url'=>home_url(),'title'=>wp_strip_all_tags(get_bloginfo('name')),'wordpress'=>get_bloginfo('version'),'fixvibe'=>'6.0.0-rc.4','profile'=>'public_v4'];
+        case 'site_info':return ['site'=>site_identity(),'url'=>home_url(),'title'=>wp_strip_all_tags(get_bloginfo('name')),'wordpress'=>get_bloginfo('version'),'fixvibe'=>'6.0.0-rc.5','profile'=>'public_v4'];
         case 'capabilities':return v4_status_live($kid,$key);
         case 'diagnose':return ['site'=>site_identity(),'https'=>is_ssl(),'permalinks'=>(bool)get_option('permalink_structure'),'multisite'=>is_multisite(),
             'recovery'=>v4_recovery_ready('package_update'),'wordpress'=>get_bloginfo('version'),'php'=>PHP_MAJOR_VERSION.'.'.PHP_MINOR_VERSION,'cron_disabled'=>defined('DISABLE_WP_CRON')&&DISABLE_WP_CRON];

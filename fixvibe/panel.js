@@ -24,6 +24,12 @@
    }
  }
  const probe=root.querySelector('#fxv-probe')
+ const routeOK=r=>r.status===405&&r.headers.get('allow')?.includes('POST')&&r.headers.get('content-type')?.includes('application/json')
+ const probeRoute=async(signal)=>{
+   const url=new URL(probe.dataset.rest)
+   if(url.origin!==location.origin||url.protocol!=='https:')throw Error('origin')
+   return fetch(url,{credentials:'omit',cache:'no-store',redirect:'error',signal})
+ }
  if(probe)probe.onclick=async()=>{
    const output=root.querySelector('#fxv-probe-result')
    const t=(en,fa)=>probe.closest('[lang]')?.lang==='fa'?fa:en
@@ -37,20 +43,50 @@
        output.textContent=t('Check the HTTPS site and admin addresses.','نشانی HTTPS سایت و پیشخوان را بررسی کنید.')
        return
      }
-     const r=await fetch(url,{credentials:'omit',cache:'no-store',redirect:'error',signal:controller.signal})
-     output.textContent=r.status===405&&r.headers.get('allow')?.includes('POST')&&r.headers.get('content-type')?.includes('application/json')
+     const gateway=root.querySelector('#fxv-gateway-result')
+     gateway.textContent=''
+     const r=await probeRoute(controller.signal)
+     output.textContent=routeOK(r)
        ?t('REST route available. Verify access in your assistant.','مسیر REST فعال است. دسترسی را در دستیار بررسی کنید.')
+       :r.status===403?t('The site blocked REST. Check the site firewall.','دسترسی REST از سمت سایت رد شد. فایروال سایت را بررسی کنید.')
+       :r.status===429?t('WordPress rate limit. Wait before retrying.','محدودیت درخواست در میزبان وردپرس فعال است. کمی بعد تلاش کنید.')
        :t('Check REST routing, firewall and cache. HTTP ','مسیر REST، فایروال و کش را بررسی کنید. کد ')+r.status
+     if(probe.dataset.check&&new URL(probe.dataset.check).origin===location.origin){
+       gateway.textContent=t('Checking gateway…','در حال بررسی درگاه…')
+       try{
+         const res=await fetch(probe.dataset.check,{method:'POST',credentials:'same-origin',redirect:'error',cache:'no-store',signal:controller.signal,body:new URLSearchParams({action:'fxv_diagnose',nonce:probe.dataset.nonce})})
+         const payload=await res.json()
+         if(!res.ok||!payload.success||typeof payload.data.message!=='string')throw Error('unverified')
+         gateway.textContent=payload.data.message
+       }catch{gateway.textContent=t('Gateway check incomplete. Reload WordPress and retry.','بررسی درگاه کامل نشد. پیشخوان را تازه کنید و دوباره امتحان کنید.')}
+     }
    }catch{output.textContent=t('Check network, redirects and HTTPS.','شبکه، تغییر مسیر و HTTPS را بررسی کنید.')}
    finally{clearTimeout(timer);probe.disabled=false}
  }
  const launch=root.querySelector('#fxv-launch')
  if(launch){
    const state=launch.querySelector('[role=status]')
-   launch.addEventListener('submit',event=>{
+   let verifiedButton
+   launch.addEventListener('submit',async event=>{
+     if(verifiedButton&&event.submitter===verifiedButton){verifiedButton=null;return}
      if(launch.getAttribute('aria-busy')==='true'){event.preventDefault();return}
      launch.setAttribute('aria-busy','true')
-     state.textContent=root.lang==='fa'?'در حال بررسی درگاه…':'Checking gateway…'
+     if(!event.submitter||!probe||!launch.requestSubmit)return
+     event.preventDefault()
+     const button=event.submitter
+     const c=new AbortController(),timer=setTimeout(()=>c.abort(),8000)
+     try{
+       state.textContent=root.lang==='fa'?'در حال بررسی وردپرس…':'Checking WordPress…'
+       if(!routeOK(await probeRoute(c.signal)))throw Error('route')
+       state.textContent=root.lang==='fa'?'در حال بررسی درگاه…':'Checking gateway…'
+       verifiedButton=button
+       launch.requestSubmit(button)
+     }catch{
+       verifiedButton=null
+       launch.removeAttribute('aria-busy')
+       state.textContent=root.lang==='fa'?'ارتباط REST تأیید نشد. بخش عیب‌یابی را بررسی کنید.':'REST was not verified. Open connection diagnostics.'
+       probe.closest('details').open=true
+     }finally{clearTimeout(timer)}
    })
    window.addEventListener('pageshow',()=>{launch.removeAttribute('aria-busy');state.textContent=''})
  }

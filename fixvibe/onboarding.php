@@ -138,6 +138,26 @@ function onboarding_label($key){
 function onboarding_hints($client){
     return 'client='.($client==='codex'?'codex':'chatgpt').'&lang='.(onboarding_fa()?'fa':'en');
 }
+add_action('wp_ajax_fxv_diagnose',function(){
+    if(!is_ssl()||!current_user_can('manage_options')||gateway()!==CENTRAL_GATEWAY||($_SERVER['REQUEST_METHOD']??'')!=='POST')
+        wp_send_json_error(null,403);
+    check_ajax_referer('fxv_diagnose','nonce');
+    $state=v4_gateway_check($detail,true,true);
+    $active=false;$expired=false;
+    foreach(raw_option('fxv_keys')?:[] as $key){
+        if(empty($key['central'])||($key['user']??null)!==get_current_user_id())continue;
+        if(($key['until']??0)<=time())$expired=true;
+        elseif(onboarding_active($key))$active=true;
+    }
+    $note=v4_gateway_notice($state,$detail);
+    if($state==='ready'){
+        if(!empty($detail['previous'])||!empty($detail['classic']))$note=onboarding_text('Older gateway. New project tools are unavailable.','درگاه قدیمی است. ابزارهای جدید پروژه در دسترس نیستند.');
+        $note.=' '.($active?onboarding_text('Site key present. Confirm the site with a live read in your assistant.','کلید سایت موجود است. در دستیار، نشانی سایت را با یک خواندن زنده بررسی کنید.'):
+            ($expired?onboarding_text('Site key expired. Reconnect from the dashboard.','کلید سایت منقضی شده است. از پیشخوان دوباره وصل شوید.'):
+            onboarding_text('No active site key. Select ChatGPT or Codex and review access.','کلید فعالی وجود ندارد. ChatGPT یا Codex را انتخاب و مجوزها را بررسی کنید.')));
+    }
+    wp_send_json_success(['message'=>$note,'code'=>$state]);
+});
 function v6_chatgpt_setup(){
     $bundle='fixvibe-chatgpt.zip';
     $endpoint=CENTRAL_GATEWAY.'/api/mcp';
@@ -207,7 +227,9 @@ function onboarding_panel($keys){
     <details class="fxv-diag">
     <summary><?=onboarding_text('Connection diagnostics','عیب‌یابی اتصال')?></summary>
     <p><bdi><?=esc_html(home_url())?></bdi></p>
-    <button type="button" class="button" id="fxv-probe" data-rest="<?=esc_url(rest_url('fixvibe/v1/mcp'))?>"><?=onboarding_text('Test WordPress REST','آزمون ارتباط با وردپرس')?></button>
+    <button type="button" class="button" id="fxv-probe" data-rest="<?=esc_url(rest_url('fixvibe/v1/mcp'))?>" <?php if($central):?>data-check="<?=esc_url(admin_url('admin-ajax.php'))?>" data-nonce="<?=esc_attr(wp_create_nonce('fxv_diagnose'))?>"<?php endif;?>>
+      <?=onboarding_text('Check and troubleshoot','بررسی و رفع مشکل')?></button>
+    <p role="status" id="fxv-gateway-result"></p>
     <p role="status" id="fxv-probe-result"><?=onboarding_text('This checks routing only. Verify permissions in your assistant.','این تست فقط مسیر ارتباطی را بررسی می‌کند. مجوزها را در دستیار بررسی کنید.')?></p>
     </details>
 

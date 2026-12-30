@@ -155,8 +155,11 @@ add_action('admin_post_fxv_start',function(){
         }
     }
     if($origin===CENTRAL_GATEWAY){
-        $allow_previous=$launch||($expected['revision']??null)===V6_PREVIOUS;
+        $allow_previous=$launch||in_array($expected['revision']??null,[V6_PREVIOUS,V6_CLASSIC],true);
         $check=v4_gateway_check($detail,$profile==='public_v4',$allow_previous);
+        if($launch&&!empty($detail['classic']))$revision=V6_CLASSIC;
+        if($expected&&((!empty($detail['classic'])&&$expected['revision']!==V6_CLASSIC)
+            ||(!empty($detail['previous'])&&$expected['revision']!==V6_PREVIOUS)))$check='incompatible';
         if($launch&&!empty($detail['previous'])){
             $preset=v6_common_launch($preset);
             $revision=V6_PREVIOUS;

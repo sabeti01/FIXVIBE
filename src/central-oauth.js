@@ -56,6 +56,8 @@ const englishTools={
  php_draft_request:'Ask the administrator for continuing access to named PHP files',
  php_draft_slice:'Read approved theme PHP source in sections',
  php_draft_patch:'Edit approved PHP drafts until revoked, without execution or publication',
+ php_project_request:'Request named files for text edits, creation, renaming and deletion in a draft',
+ php_project_batch:'Write a batch to the approved text draft. Separate WordPress publication review required',
  post_summary:'Read a public post or page summary',recent_activity:'View receipts for this connection',list_backups:'List available restore points',
  rest_routes:'List public WordPress routes',discover_abilities:'List public abilities',get_ability_info:'Read a public ability description',
  get_page_html:'Read public HTML without scripts or attributes',site_info:'Check website address and version',capabilities:'Check tool permissions',

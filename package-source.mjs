@@ -29,6 +29,7 @@ const approved={
  reports:/^(?:(?:initial|baseline|candidate|comparison|pass1-candidate|pass1-comparison)\.json|benchmark\.fa\.md|tests\.fa\.md)$/
 }
 const files=['.github/workflows/verify-connect.yml','.github/workflows/native-qa.yml','.gitattributes','.gitignore','LICENSE','SECURITY.md','README.md','README.fa.md','package.json','package-lock.json','build.mjs','build-clients.mjs','tool-reference.mjs','package-source.mjs']
+files.push('version.mjs')
 for(const [folder,pattern] of Object.entries(approved)){
  for(const file of fs.readdirSync(folder).sort())if(pattern.test(file))files.push(folder+'/'+file)
 }

@@ -6,7 +6,8 @@ import {unzipSync} from 'fflate'
 import assert from 'node:assert/strict'
 import pkg from '../package.json' with {type:'json'}
 const version=pkg.version
-assert.match(version,/^[56]\.\d+\.\d+-rc\.\d+$/)
+import {checkVersion} from '../version.mjs'
+assert.equal(checkVersion(),version)
 const out=join('dist','candidate-'+version)
 mkdirSync(out,{recursive:true})
 const lines=[]
@@ -33,6 +34,9 @@ for(const name of files.concat(clients)){
    assert.equal(read('dist/clients/NATIVE-SHA256.txt','utf8').trim(),sha(bytes)+'  '+name)
  }
  if(name==='FIXVIBE-'+version+'-source.zip'){
+   for(const path of ['version.mjs','fixvibe/updates.php','fixvibe/v6-project.php','tests/verify-stable.mjs','tests/v6-release.test.mjs','tests/v6-setup.mjs','tests/v6-load.mjs','tests/v6-stability.mjs','tests/v6-public-drafts.mjs','tests/v6-update.php','docs/project-6.md','docs/recovery-6.md','docs/fixtures-6.md']){
+     assert.ok(Buffer.from(contents['FIXVIBE-'+version+'/'+path]).equals(read(path)),path)
+   }
    for(const path of ['fixvibe/php-drafts.php','fixvibe/php-review.php','tests/php-drafts.mjs','tests/php-overlay.php','docs/php-drafts-51.md','docs/validation-51.md','docs/v6.md','fixvibe/v6-drafts.php','fixvibe/v6-health.php','tests/v6-probe-fixture.php','host/studio.py','host/test_studio.py','tests/v6-policy.test.mjs']){
      assert.ok(Buffer.from(contents['FIXVIBE-'+version+'/'+path]).equals(read(path)),path)
    }
@@ -51,7 +55,7 @@ for(const file of ['README.md','README.fa.md','docs/v5-validation.md','docs/v5-s
  copyFileSync(file,target)
  lines.push(sha(read(target))+'  '+file)
 }
-for(const file of ['docs/php-drafts-51.md','docs/validation-51.md','docs/v6.md','docs/rc6-benchmark.json']){
+for(const file of ['docs/php-drafts-51.md','docs/validation-51.md','docs/v6.md','docs/rc6-benchmark.json','docs/project-6.md','docs/fixtures-6.md','docs/recovery-6.md']){
  const target=join(out,file)
  copyFileSync(file,target)
  lines.push(sha(read(target))+'  '+file)

@@ -175,6 +175,13 @@ if(location.pathname==='/oauth/authorize'){
      const write=list.querySelector('.scope-tool:not([data-mode="read"]) input:enabled:checked')
      const batch=list.querySelector('input[name$="_seo_batch"]:enabled:checked')
      const php=[...list.querySelectorAll('input[name^=tool_]:checked:enabled')].filter(tool=>/_php_draft_(request|patch|slice)$/.test(tool.name))
+     const projects=list.querySelectorAll('input[name$="_php_project_request"]:checked:enabled,input[name$="_php_project_batch"]:checked:enabled')
+     if(projects.length&&(projects.length!==2||php.length!==3)){
+       e.preventDefault();issue.hidden=false
+       notice(issue,'برای پروژه هر دو ابزار پروژه و سه ابزار پیش‌نویس را انتخاب کنید.','Choose both project tools and all three draft tools for project access.')
+       list.querySelector('[data-php-bundle]')?.focus()
+       return
+     }
      if(php.length&&php.length!==3){
        e.preventDefault();issue.hidden=false
        notice(issue,'هر سه ابزار پیش‌نویس PHP را با هم انتخاب یا غیرفعال کنید.','Select all three PHP draft tools together, or clear them.')

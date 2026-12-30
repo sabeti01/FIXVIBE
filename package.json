@@ -2,13 +2,16 @@
   "name": "fixvibe-connector",
   "description": "WordPress MCP connector with public OAuth, per-site permissions, local review and verified change receipts",
   "license": "GPL-2.0-or-later",
-  "version": "6.0.0-rc.4",
+  "version": "6.0.0-rc.5",
   "private": true,
   "type": "module",
   "engines": {
     "node": ">=22.14"
   },
   "scripts": {
+    "version:sync": "node version.mjs --sync",
+    "check:version": "node version.mjs",
+    "check:stable": "node tests/verify-stable.mjs",
     "build": "node build.mjs",
     "reference": "node tool-reference.mjs",
     "test": "node --test tests/*.test.mjs",

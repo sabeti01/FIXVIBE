@@ -2,7 +2,7 @@ import {Miniflare} from 'miniflare'
 import fs from 'node:fs'
 import {randomBytes,randomUUID,createHash} from 'node:crypto'
 import assert from 'node:assert/strict'
-import {revision as currentRevision,previous as v5Revision} from '../src/v4-catalog.js'
+import {revision as currentRevision,previous as v5Revision,classic} from '../src/v4-catalog.js'
 import pkg from '../package.json' with {type:'json'}
 const gateway='https://fixvibe-connect.fixam01.chatgpt.site'
 const site='sample.example.org',root='https://'+site+'/wp-json/fixvibe/v1/'
@@ -16,7 +16,7 @@ export async function run(baseline,previous=false,rcComparison=null){
  if(baseline)assert.equal(sha(script),'8d4780da365ba35685954ed8aad896bfc4ebbfef6c7c7b4cb145d0f5dd072473')
  const profile=baseline?'content':'public_v4',fixvibe=baseline?'3.3.0':rcComparison?.version??pkg.version
  // Each known historical binary needs its own matching WordPress contract.
- const revision=previous||fixvibe==='5.0.0-beta.1'?v5Revision:currentRevision
+ const revision=previous||fixvibe==='5.0.0-beta.1'?v5Revision:fixvibe==='6.0.0-rc.2'?classic:currentRevision
  const details={central:true,read:true,management:false,draft_direct:false,review:true,profile,site,fixvibe,
   expires:new Date(Date.now()+86400000).toISOString(),rest_url:root+'mcp',installation_id:randomUUID(),epoch:1,direct_until:0,revision,
   tools:{site_info:'read',read_content:'read',operation_status:'read',draft_create:'review'}}
@@ -60,7 +60,7 @@ export async function run(baseline,previous=false,rcComparison=null){
     return {ms,bytes:Buffer.byteLength(data)}
   }
   const metrics={fixvibe,sha256:sha(script)}
-  for(const [name,n] of rcComparison?['list','site_info','read_content','proposal','connection_status'].map(k=>[k,9]):[['list',4],['site_info',20],['read_content',20],['proposal',10],...baseline?[]:[['connection_status',30]]]){
+  for(const [name,n] of rcComparison?['list','site_info','read_content','proposal','connection_status'].map(k=>[k,rcComparison.samples??9]):[['list',4],['site_info',20],['read_content',20],['proposal',10],...baseline?[]:[['connection_status',30]]]){
    const times=[]
    for(let i=0;i<n;i++){
      const request_id=randomUUID()
@@ -70,7 +70,7 @@ export async function run(baseline,previous=false,rcComparison=null){
        {name:name==='proposal'?(baseline?'change_content':'draft_create'):name,arguments:args}))
    }
    const sorted=times.map(x=>x.ms).sort((a,b)=>a-b)
-   if(rcComparison){metrics[name]=sorted;continue}
+   if(rcComparison){metrics[name]=rcComparison.raw?times:sorted;continue}
    metrics[name]={samples:n,p50_ms:+sorted[Math.ceil(n*.5)-1].toFixed(2),p95_ms:+sorted[Math.ceil(n*.95)-1].toFixed(2),p99_ms:+sorted[Math.ceil(n*.99)-1].toFixed(2),max_bytes:Math.max(...times.map(x=>x.bytes))}
   }
   return metrics

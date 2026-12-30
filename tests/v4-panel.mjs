@@ -48,9 +48,10 @@ async function install(){
         return ['response'=>['code'=>200],'body'=>wp_json_encode($body+['valid'=>true]),'headers'=>[]];
      }
      $flag=$_SERVER['HTTP_X_FIXTURE_GATEWAY']??'';
-     if(!in_array($flag,['ready','post','legacy','disabled','malformed','v5','unknown','unreviewed'],true)||$url!==Fixvibe\\CENTRAL_GATEWAY.'/health')return $value;
+     if(!in_array($flag,['ready','post','legacy','disabled','malformed','v5','classic','unknown','unreviewed'],true)||$url!==Fixvibe\\CENTRAL_GATEWAY.'/health')return $value;
      $options=$flag==='legacy'?[]:['profiles'=>['legacy','public_v4'],'revision'=>Fixvibe\\V4_REVISION,
        'form_handoff'=>$flag==='post','codex_loopback'=>$flag==='malformed'?'true':$flag!=='disabled'];
+     if($flag==='classic')$options=array_merge($options,['version'=>'6.0.0-rc.2','revision'=>Fixvibe\\V6_CLASSIC,'review_rollout'=>true,'form_handoff'=>true]);
      if(in_array($flag,['v5','unknown','unreviewed'],true))$options=array_merge($options,[
        'version'=>'5.0.0-rc.3','revision'=>$flag==='unknown'?str_repeat('f',64):Fixvibe\\V6_PREVIOUS,
        'review_rollout'=>$flag!=='unreviewed','form_handoff'=>true]);
@@ -171,6 +172,13 @@ async function run(browser,cookie,width){
      assert.equal((await req.allHeaders()).cookie,undefined)
      return route.fulfill({status:405,headers:{Allow:'POST'},contentType:'application/json',body:'null'})
     }
+   if(url.pathname==='/wp-admin/admin-ajax.php'&&req.method()==='POST'&&new URLSearchParams(req.postData()).get('action')==='fxv_diagnose'){
+     const r=await php.run({scriptPath:'/wp/wp-admin/admin-ajax.php',relativeUri:url.pathname,method:'POST',protocol:'https',
+       headers:{host,cookie,'x-fixture-locale':lang,'x-fixture-gateway':'ready','content-type':req.headers()['content-type']},body:req.postDataBuffer()})
+     assert.equal(r.httpStatusCode,200)
+     assert.equal(JSON.parse(r.text).data.code,'ready')
+     return route.fulfill({contentType:'application/json',body:r.text})
+   }
    if(url.pathname==='/wp-admin/admin-post.php'&&req.method()==='POST'){
     const r=await php.run({scriptPath:'/wp/wp-admin/admin-post.php',relativeUri:url.pathname,method:'POST',protocol:'https',
      headers:{host,cookie,'content-type':req.headers()['content-type']},body:req.postDataBuffer()})
@@ -208,7 +216,8 @@ async function run(browser,cookie,width){
    await page.goto(pageURL)
    await policy.waitFor()
    await page.locator('.fxv-diag summary').click()
-   await page.locator('#fxv-probe').click()
+   await page.locator('#fxv-probe').press('Enter')
+   await page.locator('#fxv-gateway-result').filter({hasText:/site key|کلید/}).waitFor({timeout:15000})
    await page.locator('#fxv-probe-result').filter({hasText:/REST route available|مسیر REST فعال/}).waitFor({timeout:5000})
    await page.locator('.fxv-diag summary').click()
    assert.equal(await profile.inputValue(),'read')
@@ -269,6 +278,11 @@ async function run(browser,cookie,width){
    assert.ok(!Object.values(compat.tools).includes('direct_low_risk'))
    await state(true)
    console.log('PASS '+lang+' first-use ZIP guide, safe v5 handoff, unknown contract and disabled service denied')
+   await checkHandoff(await connect(selectedClient,'classic','#fxv-launch'),selectedClient,'public_v4')
+   const classic=await state()
+   assert.equal(classic.tools.php_draft_patch,'review')
+   assert.ok(!classic.tools.php_project_batch&&!classic.tools.php_project_request)
+   await state(true)
    await checkHandoff(await connect(selectedClient,'post','#fxv-launch'),selectedClient,'public_v4')
    const quick=await state()
    assert.equal((await connect(selectedClient,'v5','#fxv-launch')).httpStatusCode,403)
@@ -450,7 +464,7 @@ try{
  const cookie=await install()
  browser=await chromium.launch({executablePath:process.env.CHROME,args:['--disable-background-networking','--host-resolver-rules=MAP * ~NOTFOUND']})
  await privateConsent(browser,cookie)
- for(const width of [1340,390])await run(browser,cookie,width)
+ for(const width of [1340,768,390])await run(browser,cookie,width)
 }finally{
  if(browser)await browser.close()
  php.exit(0)

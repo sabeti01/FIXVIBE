@@ -13,6 +13,18 @@ function php_draft_publish($d,$digest,$lock){
     // Fail before creating a copy if this host cannot verify both loopbacks.
     v6_probe_theme($source,$lock);
     tree_version(get_stylesheet_directory(),null,$expected);
+    $root=get_stylesheet_directory();
+    v4_require(is_readable($root)&&is_writable(dirname($root)),'theme_storage_unavailable');
+    if(function_exists('disk_free_space')){
+        $free=@disk_free_space($root);
+        $required=8388608;
+        foreach($expected as $file=>$hash){
+            $size=filesize($root.'/'.$file);
+            v4_require($size!==false,'theme_changed');
+            $required+=$size;
+        }
+        v4_require($free!==false&&$free>=$required,'insufficient_theme_storage');
+    }
     $clone=workspace('clone_theme',[],$kid);
     $slug=$clone['slug'];
     try{
@@ -59,6 +71,11 @@ function php_draft_publish($d,$digest,$lock){
     // Rotate the draft identifier. Delayed writes cannot reach the next revision.
     $key=raw_option('fxv_keys')[$kid]??null;
     $notice='نسخهٔ تأییدشده منتشر شد. قالب قبلی برای بازگشت حفظ شد.';
+    if(isset($d['public']['project'])){
+        // The approved base paths have changed. Do not grant access to the replacement theme.
+        php_draft_forget($kid);
+        return $notice.' مجوز این پروژه پایان یافت.';
+    }
     if((isset($d['public'])?v6_php_key($kid,$key):php_draft_eligible($key))&&raw_option(PHP_DRAFT_OPTION)===$d&&
         update_option(PHP_DRAFT_OPTION,php_draft_new($kid,$key)+array_intersect_key($d,['public'=>true,'lifecycle'=>true]),false))return $notice;
     return $notice.' مجوز پیش‌نویس را دوباره بررسی کنید.';
@@ -105,7 +122,10 @@ function php_draft_action($op,$kid,$data){
         v4_require($op==='php_release'&&$d&&php_draft_current($kid)===$d,'draft_access_denied');
         if($public){
             v4_require(isset($d['public'],$d['proof'])&&wp_validate_auth_cookie('','logged_in')===$key['user'],'admin_required');
-            v4_guard($kid,$key,'php_draft_patch',$d['proof']['ctx'],$d['proof']['request'],true);
+            $tool=isset($d['public']['project'])?'php_project_batch':'php_draft_patch';
+            if($tool==='php_project_batch')v6_project_key($kid,$key);
+            v4_require(($d['proof']['name']??'php_draft_patch')===$tool,'draft_access_denied');
+            v4_guard($kid,$key,$tool,$d['proof']['ctx'],$d['proof']['request'],true);
             v4_fence($lock);
         }
         return php_draft_publish($d,$digest,$lock);
@@ -143,7 +163,9 @@ function php_draft_panel($keys){
     $public=array_filter($keys,static fn($key,$kid)=>v6_php_key($kid,$key),ARRAY_FILTER_USE_BOTH);
     if(!$d&&!$eligible&&!$public)return;
     echo '<details id="fxv-php" class="fxv-drawer" dir="rtl"'.(!empty($d['files'])?' open':'').'><summary>پیش‌نویس PHP قالب · '.esc_html(get_stylesheet()).'</summary>';
-    echo '<p>اتصال خصوصی با مجوز تازه می‌تواند فایل PHP را بسازد، بازنویسی، حذف یا تغییر نام دهد. اتصال مرکزی فقط به فایل‌های موجود تأییدشده دسترسی دارد، بدون سقف دفعات یا مهلت جداگانه. اعتبار اتصال و مجوز مدیر الزامی است. خروجی پیش از انتشار فقط متن است. لغو مجوز، توقف نوشتن یا تغییر دسترسی پیش‌نویس را حذف می‌کند.</p>';
+    echo '<p>'.esc_html(onboarding_text('Text only. Up to 32 changed files, 2 MiB each and 8 MiB total. Projects require separate approval for exact names, new files and removals. No edit counter. Revocation removes the draft. Publication requires review.',
+        'پیش‌نویس فقط متن است. حداکثر ۳۲ فایل، هر فایل ۲ و مجموع ۸ مِبی‌بایت. ایجاد و حذف فقط در پروژه و برای نام‌های مشخص مجاز است. ویرایش شمارنده ندارد. لغو مجوز پیش‌نویس را حذف می‌کند. انتشار با تأیید شماست.')).'</p>';
+    echo '<p><bdi>'.esc_html(site_identity()).'</bdi> · '.esc_html(onboarding_text('Interactive preview unavailable without an isolated host.','پیش‌نمایش تعاملی بدون میزبان جداگانه در دسترس نیست.')).'</p>';
     if(!$d&&$public)echo '<p>برای شروع، در گفتگو نام فایل‌های قالب را مشخص کنید و از دستیار بخواهید درخواست دسترسی پیش‌نویس PHP بفرستد.</p>';
     if(!$d){
         foreach($eligible as $kid=>$key)
@@ -159,6 +181,7 @@ function php_draft_panel($keys){
             try{
                 $digest=php_draft_digest($d);
                 $before=php_draft_check($d);
+                foreach($d['renames']??[] as $from=>$to)echo '<p dir="ltr">'.esc_html($from).' → '.esc_html($to).'</p>';
                 foreach($before as $path=>$old){
                     echo '<h3 dir="ltr">'.esc_html($path).' · '.(!empty($d['files'][$path]['deleted'])?'حذف':($d['files'][$path]['base']==='new'?'ایجاد':'ویرایش')).'</h3>';
                     php_draft_compare($old,$d['files'][$path]['text']);

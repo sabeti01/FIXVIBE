@@ -1,4 +1,4 @@
-# FIXVIBE 4.0.0-beta.3 · 110 MCP gateway tools
+# FIXVIBE 6.0.0-rc.5 · 114 MCP gateway tools
 
 [Getting started](../README.md) · [راهنمای فارسی](README.fa.md) · [Operator guide](PUBLISHER.md)
 
@@ -10,12 +10,12 @@ Pass the exact `site` returned by `connection_status` for site-specific operatio
 
 | Discovery profile | Tools |
 | --- | ---: |
-| `workflow` | 26 |
+| `workflow` | 39 |
 | `compact` | 17 |
 | `content` | 51 |
-| `design` | 54 |
+| `design` | 58 |
 | `operations` | 50 |
-| `full` | 110 |
+| `full` | 114 |
 
 ## Connection, discovery and approvals
 
@@ -96,16 +96,16 @@ Pass the exact `site` returned by `connection_status` for site-specific operatio
 | `get_preview_url` | Read | Administrator-only preview of staged CSS. | — |
 | `publish_draft_theme` | Request | Submit staged Additional CSS for approval. Supply the entire staged css again. | design |
 | `delete_draft_theme` | Request | Discard staged CSS. | design |
-| `clone_theme` | Request | Copy active stylesheet directory and theme settings to an isolated installed theme. Single site only. | design |
+| `clone_theme` | Request | Copy active stylesheet directory and theme settings to an isolated installed theme. Single site only. | workflow, design |
 | `create_classic_theme` | Request | Create a minimal classic theme as an inactive draft. | design |
-| `theme_status` | Read | Read live and draft version hashes, Customizer URL and rollback target. | design |
-| `draft_list` | Read | List text files for the exact draft slug. | design |
-| `draft_read` | Read | Read an isolated draft file with hash. | design |
-| `draft_write` | Request | Create or replace non-PHP draft text. Use new or current hash. | design |
-| `draft_edit` | Request | Replace one exact match in a non-PHP draft text file. | design |
-| `draft_delete` | Request | Delete a non-PHP draft text file. | design |
-| `publish_theme` | Request | Switch to the reviewed draft slug and version. Retains previous theme. | design |
-| `restore_theme` | Request | Switch back to previous slug using current live version. | design |
+| `theme_status` | Read | Live and draft versions, rollback target and optional php_draft.slug for inert PHP editing. Publish PHP only in the WordPress FIXVIBE panel. | workflow, design |
+| `draft_list` | Read | List text files for the exact draft slug. | workflow, design |
+| `draft_read` | Read | Read an isolated draft file with hash. | workflow, design |
+| `draft_write` | Request | Create (sha256 new) or fully replace draft text. PHP requires the private php_draft.slug and administrator consent. | workflow, design |
+| `draft_edit` | Request | Replace one exact match in draft text. For existing PHP use only php_draft.slug from theme_status. Never executes PHP. | workflow, design |
+| `draft_delete` | Request | Delete draft text by hash. PHP requires the private php_draft.slug and administrator consent. | workflow, design |
+| `publish_theme` | Request | Switch to the reviewed draft slug and version. Retains previous theme. | workflow, design |
+| `restore_theme` | Request | Switch back to previous slug using current live version. | workflow, design |
 | `discard_theme` | Request | Remove an unpublished FIXVIBE draft by slug and version. | design |
 | `list_backups` | Read | List saved file versions for the active theme. | design |
 | `restore_file` | Request | Restore a backed up non-PHP file. Supply backup digest and current hash or new. | workflow, design |
@@ -116,6 +116,10 @@ Pass the exact `site` returned by `connection_status` for site-specific operatio
 | `read_slice` | Read | Read bounded active theme text. Optional input.start is one-based, input.limit lines, input.query literal, input.offset bytes on long lines. | workflow, compact, content, design, operations |
 | `selective_patch` | Request | Approve one unique, nonempty CSS, JS, HTML, JSON or text replacement against a SHA256 base. Preserves unrelated edits. | workflow, compact, content, design, operations |
 | `undo_patch` | Request | Reverse an approved patch by change_id without replacing unrelated changes. | workflow, compact, content, design, operations |
+| `php_draft_request` | Read | Get private PHP draft access instructions or the existing administrator grant. Does not grant access. | workflow, design |
+| `php_draft_slice` | Read | Read 4096 bytes of approved PHP text. Continue with next_offset and sha256. | workflow, design |
+| `php_draft_patch` | Request | Replace one unique match in an approved PHP draft. | workflow, design |
+| `draft_batch` | Request | Atomic PHP draft. input.changes is an array of up to 32 objects with op write/edit/delete/rename, path, sha256 and content, before+after or to. New files use sha256 new. | workflow, design |
 | `locate_source` | Read | Search theme files and fetch a slice with hash for the first match. | workflow, compact, content, design, operations |
 
 ## WordPress administration and extensions

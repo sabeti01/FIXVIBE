@@ -18,12 +18,16 @@ const fixture = process.env.WP_FIXTURE
 assert.ok(fixture, 'Set WP_FIXTURE to a clean WordPress tree with SQLite Database Integration')
 const sqlite = 'wp-content/plugins/sqlite-database-integration'
 assert.ok(fs.existsSync(path.join(fixture, sqlite, 'db.copy')), 'SQLite fixture missing')
-const compat = process.argv.includes('--gateway5')
+const upgrade = process.argv.includes('--upgrade5')
+const compat = upgrade||process.argv.includes('--gateway5')
+if(upgrade){process.env.V4_ONLY='1';process.env.FXV_TEST_PUBLIC_REVIEW='1'}
 const worker = compat ? Buffer.from(unzipSync(fs.readFileSync('dist/FIXVIBE-5.0.0-rc.3-central.zip'))['dist/central/index.js']).toString('utf8') : fs.readFileSync('dist/central/index.js', 'utf8')
 if(compat)assert.equal(createHash('sha256').update(worker).digest('hex'),'9edef7f93b10136e5fdd9c67cea00977fc27f6bf1acbb24b15fc6a5ff06b36f6')
-const zip = unzipSync(fs.readFileSync('dist/FIXVIBE-' + pkg.version + '.zip'))
+const bytes=fs.readFileSync('dist/FIXVIBE-' + (upgrade?'5.0.0-rc.3':pkg.version) + '.zip')
+if(upgrade)assert.equal(createHash('sha256').update(bytes).digest('hex'),'e08fed4d1fa99e73e2e13830a23a84323e762f60becc029a3c9e74e9718e360d')
+const zip = unzipSync(bytes)
 const phpVersion = process.env.FXV_TEST_PHP || '8.3'
-assert.ok(['8.0','8.1', '8.3'].includes(phpVersion), 'FXV_TEST_PHP must be 8.0, 8.1 or 8.3')
+assert.ok(['8.0','8.1','8.2','8.3','8.4','8.5'].includes(phpVersion), 'Unsupported fixture PHP')
 console.log('WordPress integration PHP', phpVersion)
 const php = new PHP(await loadNodeRuntime(phpVersion, { emscriptenOptions: { processId: 23 } }))
 
@@ -133,10 +137,12 @@ const newPair = () => admin('echo Fixvibe\\make_pair();')
 try {
   const ids = await install()
   if(process.env.FXV_TEST_TLS==='1')tls=await (await import('./wordpress-tls.mjs')).wordpressTLS(site,wordpress)
-  mf = new Miniflare({
+  const options={
     modules: true, script: worker, compatibilityDate: '2026-06-01', r2Buckets: ['BUCKET'],
     bindings: { ...(process.env.FXV_TEST_PUBLIC_REVIEW==='1'?{FXV_V4_PILOT:'none',FXV_REVIEW_ROLLOUT:'review'}:{}), FXV_PUBLIC_V4_WRITES:'1', FXV_CODEX_LOOPBACK:process.env.FXV_TEST_CODEX_WP==='1'?'1':'0', FXV_SECRET: randomBytes(32).toString('base64') }, outboundService: tls?.send||wordpress
-  })
+  }
+  mf=new Miniflare(options)
+  const switchWorker=upgrade?async current=>mf.setOptions({...options,script:current?fs.readFileSync('dist/central/index.js','utf8'):worker}):null
   if(process.env.V4_ONLY!=='1'){
   const ticket = await newPair()
   const paired = await setup(first, 'pair', ticket)
@@ -278,7 +284,7 @@ try {
   assert.equal(await keyCount(),0)
   }
   const {exercise}=await import('./v4-wordpress.mjs')
-  await exercise({php,admin,mf,site,gateway,setup,first,ids,zip,compat})
+  await exercise({php,admin,mf,site,gateway,setup,first,ids,zip,compat,switchWorker})
 } finally {
   tls?.close()
   if (mf) await mf.dispose()

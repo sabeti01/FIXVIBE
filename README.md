@@ -2,9 +2,11 @@
 
 # FIXVIBE
 
+[Named text projects](docs/project-6.md) · [Recovery](docs/recovery-6.md) · [Test environment](docs/fixtures-6.md)
+
 [6.0 staging guide and release criteria](docs/v6.md) · Start pairing from WordPress, explicitly authorize selected theme files and review the exact batch before publication. Requires a matching gateway. No remote PHP execution endpoint.
 
-**FIXVIBE 6.0.0-rc.4 · Staging only** · [Administrator sessions](docs/v5-sessions.md) · [Setup](docs/quick-start.md) · [Coverage and limitations](docs/v4-coverage.md)
+**FIXVIBE 6.0.0-rc.5 · Staging only** · [Administrator sessions](docs/v5-sessions.md) · [Setup](docs/quick-start.md) · [Coverage and limitations](docs/v4-coverage.md)
 
 [Previous beta download](https://github.com/sabeti01/FIXVIBE/releases/tag/v5.0.0-beta.1) · [5.1 staging checks](docs/validation-51.md) · [Earlier 5.0 validation](docs/v5-validation.md)
 

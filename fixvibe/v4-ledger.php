@@ -31,7 +31,7 @@ function v4_existing($id,$kid,$key,$ctx){
     return $r;
 }
 function v4_plan_for($name,$args,$kid,$key,$ctx,$correlation){
-    if(in_array($name,['php_draft_request','php_draft_patch'],true))return v6_php_plan($name,$args,$kid,$key,$ctx);
+    if(in_array($name,V6_ALL_PHP,true))return v6_php_plan($name,$args,$kid,$key,$ctx);
     if($name==='operation_rollback'){
         $src=v4_existing($args['original_id']??null,$kid,$key,$ctx);
         v4_require($src['state']==='verified'&&$src['name']!=='operation_rollback'&&($src['plan']['rollback']??false)===true,'rollback_unavailable');
@@ -188,9 +188,9 @@ function v4_submit($name,$args,$kid,$key,$request_id,$ctx,$mode='submit',$plan_i
         if($mode==='dry_run')return v4_receipt($r);
         if(v4_can_direct($r,$key,$policy))return v4_run($r,$lock,true);
         v4_transition($r,'awaiting_approval');
-        if($name==='php_draft_patch'){
+        if(in_array($name,['php_draft_patch','php_project_batch'],true)){
             // Only a scoped, previously approved text overlay can reach this point.
-            $d=v6_php_scope($kid,$key,$ctx,$args['path'],$args['slug']);
+            $d=v6_php_scope($kid,$key,$ctx,$args['path']??$args['changes'][0]['path'],$args['slug']);
             $r['decision']=['binding'=>v4_approval_binding($r,'approve'),'approver'=>$d['owner'],
                 'workspace'=>$d['public']['authorization'],'at'=>time()];
             return v4_run($r,$lock,false);
@@ -215,7 +215,7 @@ function v4_finish_restore($r){
     elseif(in_array($r['state'],['denied','failed','expired','manual_recovery'],true))v4_transition($src,'rollback_failed','recovery_required');
 }
 function v4_verified(&$r,$lock){
-    $readback=in_array($r['name'],V6_PHP_TOOLS,true)?v6_php_verify($r):v4_action_verify($r['name'],$r['args'],$r['plan'],$r['result']??[]);
+    $readback=in_array($r['name'],V6_ALL_PHP,true)?v6_php_verify($r):v4_action_verify($r['name'],$r['args'],$r['plan'],$r['result']??[]);
     v4_require(isset($readback['after'])&&is_array($readback['receipt']??null),'verification_failed');
     v4_fence($lock);
     if($r['state']==='reconciling')v4_transition($r,'applied');
@@ -290,7 +290,7 @@ function v4_run(&$r,$lock,$direct){
         v4_require(time()<$r['expires'],'expired');
         v4_transition($r,'executing');
         v4_fence($lock);
-        $r['result']=in_array($r['name'],V6_PHP_TOOLS,true)?v6_php_apply($r,$lock):v4_action_apply($r['name'],$r['args'],$r['plan']);
+        $r['result']=in_array($r['name'],V6_ALL_PHP,true)?v6_php_apply($r,$lock):v4_action_apply($r['name'],$r['args'],$r['plan']);
         v4_fence($lock);
         v4_transition($r,'applied');
         v4_verified($r,$lock);
@@ -482,6 +482,9 @@ function v4_review_panel(){
                     'ریسک از R1 به R2 افزایش یافت. هنگام ذخیره ممکن است توابع اضافی وردپرس اجرا شوند. پیش از تأیید این خطر را بررسی کنید. مجوز مستمر در دسترس نیست.')),'</p>';
             }
             if($r['name']==='upload_media')echo v4_upload_preview($p);
+            if($r['name']==='php_project_request')echo '<p role="alert">'.esc_html(onboarding_text(
+                'Project access. Check each file below. Existing files can be read and rewritten. Only the listed new names and removal sources may be used for renames. Check for secrets. Changes stay in text until you approve this revision in WordPress.',
+                'مجوز پروژه است. نام‌ها را بررسی کنید. فایل‌های فعلی قابل خواندن و بازنویسی هستند. ایجاد و حذف فقط طبق فهرست و تغییر نام فقط بین مبدأ و مقصد مجاز است. محرمانه بودن محتوا را بررسی کنید. انتشار به تأیید جداگانه نیاز دارد.')).'</p>';
             if($r['name']==='php_draft_request')echo '<p role="alert">'.esc_html(onboarding_text(
                 'This connection can read the entire source of each listed theme file and repeatedly edit a text-only draft until revoked while authorization is valid. Check for secrets first. Publication requires a separate WordPress review.',
                 'این اتصال می‌تواند متن کامل فایل‌های فهرست‌شده را بخواند و تا زمان لغو با مجوز معتبر پیش‌نویس را بدون سقف دفعات ویرایش کند. وجود اطلاعات محرمانه را بررسی کنید. انتشار به تأیید جداگانه در وردپرس نیاز دارد.')).'</p>';
