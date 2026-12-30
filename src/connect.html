@@ -248,8 +248,8 @@ if(location.pathname==='/'){
  try{prefs=JSON.parse(sessionStorage.getItem('fxv_display')||'{}')||{}}catch{}
  const english=(fragment.get('lang')||prefs.lang)==='en'
  const t=(fa,en)=>english?en:fa
- const labels=english?{read:'Public read',content:'Public content',editor:'Content and media',seo:'SEO and content',design:'Design and media',shop:'Store',operations:'WordPress operations',full:'All permitted v3 tools',public_v4:'Selected v4 permissions'}:
- {read:'فقط خواندن عمومی',content:'محتوای عمومی',editor:'ویرایش محتوا و رسانه',seo:'سئو و محتوا',design:'طراحی و رسانه',shop:'فروشگاه',operations:'عملیات وردپرس',full:'همهٔ امکانات مجاز نسخهٔ ۳',public_v4:'مجوزهای انتخابی نسخهٔ ۴'}
+ const labels=english?{read:'Public read',content:'Public content',editor:'Content and media',seo:'SEO and content',design:'Design and media',shop:'Store',operations:'WordPress operations',full:'All permitted v3 tools',public_v4:'Selected WordPress permissions'}:
+ {read:'فقط خواندن عمومی',content:'محتوای عمومی',editor:'ویرایش محتوا و رسانه',seo:'سئو و محتوا',design:'طراحی و رسانه',shop:'فروشگاه',operations:'عملیات وردپرس',full:'همهٔ امکانات مجاز نسخهٔ ۳',public_v4:'مجوزهای انتخابی وردپرس'}
  if(english&&document.documentElement){
    document.documentElement.lang='en';document.documentElement.dir='ltr'
    document.title='WordPress sites | FIXVIBE Connect'
@@ -505,7 +505,7 @@ let busy=false,replacement
        chat.target='_blank'
        chat.textContent=t('باز کردن ChatGPT','Open ChatGPT')
        const hint=document.createElement('small')
-       hint.textContent=t('منتظر بررسی در گفتگو. در ChatGPT اتصال موردنظر را انتخاب و نشانی و مسیر همین سایت را با connection_status (verify=true) و site_info بررسی کنید.','Awaiting verification in chat. Choose your connector and check this exact site and path with connection_status (verify=true) and site_info.')
+       hint.textContent=t('مجوز دستیار ثبت شده است. برای بررسی زنده در ChatGPT یا Codex، همین نشانی و مسیر را با connection_status (verify=true) و site_info بررسی کنید.','Assistant access granted. Verify this exact site and path in ChatGPT or Codex with connection_status (verify=true) and site_info.')
        desc.append(chat,hint)
      }
      const lastCheck=document.createElement('div')

@@ -31,6 +31,9 @@ for(const [name,row] of Object.entries(registry)){
  const write=row.min_risk!=='R0',schema=row.schema_in
  const inputSchema={...schema,properties:{site:{type:'string',maxLength:512},...schema.properties,...(write?control:{})},required:['site',...schema.required,...(write?['request_id']:[])]}
  const guidance=({
+   operation_status:' Use only site and original_id. Set original_id to the request_id of the change, never its operation_id or ticket_id. Read verification.id after status verified.',
+   post_editor_state:' Use only site and the numeric post id from verification.id. For an editable draft use the returned sha256 in draft_revise.',
+   draft_revise:' Read post_editor_state first. Use its numeric id and sha256. Set only intended text fields in input. Reuse request_id on retry. In review mode submit queues a change for a WordPress administrator. An approved draft workspace can apply authorized changes immediately.',
    host_wp_core:' Read the installed core version via the site operator’s WP-CLI service.',
    host_wp_plugins:' Request a bounded list of plugin names, status and versions via WP-CLI.',
    host_wp_themes:' Request a bounded list of installed themes via WP-CLI.',

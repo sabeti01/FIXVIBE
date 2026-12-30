@@ -1,7 +1,7 @@
 import {spawn} from 'node:child_process'
 import {createInterface} from 'node:readline'
 import {homedir} from 'node:os'
-import {projectReference} from './setup.mjs'
+import {projectReference,checkedProfile} from './setup.mjs'
 
 // A fresh local Codex session handles OAuth itself. No tokens or command lines
 // from WordPress or a browser are accepted. Never send a prompt or a write.
@@ -39,7 +39,9 @@ export function verificationError(code){
  if(['expired_or_revoked','authorize_site','policy_changed'].includes(code))return Object.assign(Error('Review site permissions in WordPress, then use --repair to authorize access.'),{renew:true})
  return Error('Access not verified. Check WordPress, the account and gateway availability.')
 }
-export async function verifyOnce(preferred,cli='codex'){
+export async function verifyOnce(preferred,cli='codex',profile='fixvibe'){
+ checkedProfile(profile)
+ if(profile!=='fixvibe')projectReference(preferred)
  const cwd=homedir()
  const app=spawn(cli,['app-server'],{cwd,windowsHide:true,stdio:['pipe','pipe','ignore']})
  const closed=new Promise(resolve=>app.once('close',resolve))
@@ -67,7 +69,7 @@ export async function verifyOnce(preferred,cli='codex'){
   send({jsonrpc:'2.0',method:'initialized'})
   const {thread}=await rpc('thread/start',{cwd,ephemeral:true,sandbox:'read-only',approvalPolicy:'never'})
   return await inspectAccess(async(tool,args)=>{
-   const reply=await rpc('mcpServer/tool/call',{threadId:thread.id,server:'fixvibe',tool,arguments:args})
+   const reply=await rpc('mcpServer/tool/call',{threadId:thread.id,server:profile,tool,arguments:args})
    let data
    try{data=JSON.parse(reply.content[0].text)}catch{throw offline()}
    if(reply.isError&&data.code!=='select_site')throw verificationError(data.code||data.error)

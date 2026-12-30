@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {endpoint,projectReference,setup,loginMissing} from '../codex/setup.mjs'
+import {endpoint,projectReference,setup,loginMissing,assertProfile} from '../codex/setup.mjs'
 
 test('only an explicit signed-out status for this enabled server suggests OAuth',()=>{
  const item={name:'fixvibe',enabled:true,auth_status:'not_logged_in'}
@@ -16,6 +16,47 @@ test('only an explicit signed-out status for this enabled server suggests OAuth'
 
 const yes={status:0,stdout:JSON.stringify({name:'fixvibe',enabled:true,transport:{type:'streamable_http',url:endpoint}})}
 const no={status:1,stderr:"Error: No MCP server named 'fixvibe' found.\n"}
+test('a dedicated check requires the exact matching enabled public profile and cannot start login',()=>{
+ const name='fixvibe_demo'
+ const check=(profile,delta={},auth_status='oauth')=>assertProfile(profile,args=>{
+  const row={...JSON.parse(yes.stdout),name,auth_status,...delta}
+  if(args[0]==='get'){assert.deepEqual(args,['get',profile,'--json']);return {status:0,stdout:JSON.stringify(row)}}
+  assert.deepEqual(args,['list','--json'])
+  return {status:0,stdout:JSON.stringify([row])}
+ })
+ check(name)
+ for(const p of ['other','--help','fixvibe_','fixvibe_../','fixvibe_abc/def','fixvibe_foo bar','fixvibe_test\n'])assert.throws(()=>check(p))
+ for(const d of [{name:'fixvibe'},{enabled:false},{transport:{type:'streamable_http',url:endpoint+'/other'}},{transport:{type:'streamable_http',url:endpoint,http_headers:{custom:'x'}}}])assert.throws(()=>check(name,d))
+ assert.throws(()=>check(name,{},'not_logged_in'),/signed out/)
+})
+test('fresh Connect finishes registration-only CLI once and never retries cancellation or touches an existing grant',async()=>{
+ for(const state of ['not_logged_in','oauth','unknown','existing','cancel','login_cancel','moved','changed']){
+  let config=state==='existing'?yes:no,checks=0
+  const actions=[]
+  const f=fixture(no)
+  f.finishLogin=true
+  f.run=(args,interactive)=>{
+   if(args[0]==='get')return config
+   if(args[1]==='--help')return {status:0,stdout:'--oauth-client-registration'}
+   if(args[0]==='list'){
+    checks++
+    const auth_status=state==='oauth'||state==='changed'&&checks===2?'oauth':state==='unknown'?'unknown':'not_logged_in'
+    return {status:0,stdout:JSON.stringify([{name:'fixvibe',enabled:true,auth_status}])}
+   }
+   assert.equal(interactive,true)
+   actions.push(args[0])
+   if(args[0]==='add'){
+    config=state==='moved'?{status:0,stdout:yes.stdout.replace('/api/mcp','/other')}:yes
+    return {status:state==='cancel'?1:0}
+   }
+   assert.deepEqual(args,['login','fixvibe','--oauth-client-registration','dcr'])
+   return {status:state==='login_cancel'?1:0}
+  }
+  if(['cancel','login_cancel','moved','changed'].includes(state))await assert.rejects(setup([],f))
+  else await setup([],f)
+  assert.deepEqual(actions,state==='existing'?[]:['not_logged_in','login_cancel'].includes(state)?['add','login']:['add'],state)
+ }
+})
 function fixture(config,enabled=true){
  const actions=[]
  return {actions,

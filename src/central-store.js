@@ -108,7 +108,7 @@ export async function open(env,kind,token){
   return payload.kind===kind?payload:null
  }catch{return null}
 }
-export const profiles={read:'فقط خواندن عمومی',content:'محتوای عمومی',editor:'ویرایش محتوا و رسانه',seo:'سئو و محتوا',design:'طراحی و رسانه',shop:'فروشگاه',operations:'عملیات وردپرس',full:'همهٔ امکانات مجاز نسخهٔ ۳',public_v4:'مجوزهای انتخابی نسخهٔ ۴'}
+export const profiles={read:'فقط خواندن عمومی',content:'محتوای عمومی',editor:'ویرایش محتوا و رسانه',seo:'سئو و محتوا',design:'طراحی و رسانه',shop:'فروشگاه',operations:'عملیات وردپرس',full:'همهٔ امکانات مجاز نسخهٔ ۳',public_v4:'مجوزهای انتخابی وردپرس'}
 // Pairing freezes an upper bound. Unknown names, disabled adapters and risk
 // downgrades must not be accepted, even when a site advertises them.
 export function validMode(name,mode){

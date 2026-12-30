@@ -165,6 +165,8 @@ test('Web setup copies only the public endpoint, authorized users can reopen cha
  const active=await screen(true,'',{},entry)
  await new Promise(resolve=>setImmediate(resolve))
  assert.equal(active.links.filter(a=>a.href==='https://chatgpt.com/').length,1)
+ assert.doesNotMatch(active.html,/Awaiting verification in chat|منتظر بررسی در گفتگو/)
+ assert.match(active.html,/Assistant access granted/)
  assert.match(active.html,/id="open-plugins"[^>]+href="https:\/\/chatgpt.com\/plugins"/)
  active.elements.endpoint.textContent=origin+'/api/mcp'
  await active.elements['open-plugins'].onclick()
@@ -203,7 +205,7 @@ test('Codex onboarding preserves only display hints after login and checks the p
  const first=await screen(false,'#pair='+ticket+'&profile=public_v4&lang=en&client=codex')
  assert.ok(first.cleaned)
  const {elements,html,calls}=await screen(true,'',{FXV_CODEX_LOOPBACK:'1'})
- assert.match(elements.profile.textContent,/Selected v4 permissions/)
+ assert.match(elements.profile.textContent,/Selected WordPress permissions/)
  assert.equal(elements.codex.hidden,false)
  assert.equal(elements.chatgpt.hidden,true)
  assert.ok(html.includes('codex mcp add fixvibe --url '+origin+'/api/mcp'))

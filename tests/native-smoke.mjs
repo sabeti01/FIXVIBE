@@ -12,10 +12,11 @@ const script=win?join(dir,'fixture.cjs'):stub
 try{
  writeFileSync(script, String.raw`#!/usr/bin/env node
 const args=process.argv.slice(2)
-if(args.join(' ')==='mcp get fixvibe --json'){
- console.log(JSON.stringify({name:'fixvibe',enabled:true,transport:{type:'streamable_http',url:'https://fixvibe-connect.fixam01.chatgpt.site/api/mcp'}}))
+const name=process.env.NAMED_TEST==='1'?'fixvibe_example':'fixvibe'
+if(args.join(' ')==='mcp get '+name+' --json'){
+ console.log(JSON.stringify({name,enabled:true,transport:{type:'streamable_http',url:'https://fixvibe-connect.fixam01.chatgpt.site/api/mcp'}}))
 }else if(args.join(' ')==='mcp list --json'){
- console.log(JSON.stringify([{name:'fixvibe',enabled:true,auth_status:process.env.SIGNED_OUT?'not_logged_in':'oauth'}]))
+ console.log(JSON.stringify([{name,enabled:true,auth_status:process.env.SIGNED_OUT?'not_logged_in':'oauth'}]))
 }else if(args.join(' ')==='app-server'){
  const site='fixture.example/shop'
  require('node:readline').createInterface({input:process.stdin}).on('line',line=>{
@@ -28,7 +29,7 @@ if(args.join(' ')==='mcp get fixvibe --json'){
   }else if(q.method==='mcpServer/tool/call'){
    const p=q.params
    let data
-   if(p.server!=='fixvibe')process.exit(4)
+   if(p.server!==name||name!=='fixvibe'&&p.arguments.site!==site)process.exit(4)
    if(p.tool==='connection_status'&&p.arguments.verify===true)data={verified:true,site,profile:'public_v4',permissions:{site_info:'read',draft_create:'review'}}
    else if(p.tool==='site_info'&&p.arguments.site===site)data={site:process.env.MISMATCH?'wrong.example':site,fixvibe:'8.0.0-rc.1'}
    else process.exit(4)
@@ -45,6 +46,13 @@ if(args.join(' ')==='mcp get fixvibe --json'){
  const run={env,encoding:'utf8',timeout:30000,cwd:dir}
  assert.equal(execFileSync(binary,['--version'],run).trim(),'FIXVIBE '+pkg.version)
  assert.match(execFileSync(binary,['--check'],run),/Verified fixture\.example\/shop.*\nRead 1 · Review 1/)
+ const named={...run,env:{...env,NAMED_TEST:'1'}}
+ const selected=['--check-site','fixvibe_example','fixture.example/shop']
+ assert.match(execFileSync(binary,selected,named),/Verified fixture\.example\/shop/)
+ assert.equal(spawnSync(binary,['--check-site','fixvibe_example','https://other.example'],named).status,1)
+ assert.equal(spawnSync(binary,['--check-site','other','fixture.example/shop'],named).status,1)
+ assert.equal(spawnSync(binary,selected,{...named,env:{...named.env,SIGNED_OUT:'1'}}).status,1)
+ console.log('PASS dedicated profile and exact site checks')
  for(let i=1;i<=10;i++){
   const returned=spawnSync(binary,[],run)
   assert.equal(returned.status,0,returned.stderr)

@@ -30,30 +30,36 @@ function invoke(args,interactive=false){
  if(result.error)throw Error('Codex CLI unavailable. Install a supported Codex CLI or use the manual instructions.')
  return result
 }
-function existing(run){
- const read=run(['get',name,'--json'])
+export function checkedProfile(profile){
+ if(typeof profile!=='string'||!/^fixvibe(?:_[a-z0-9][a-z0-9_]{0,47})?$/.test(profile))throw Error('Use fixvibe or a named fixvibe_ profile.')
+ return profile
+}
+function existing(run,profile=name){
+ checkedProfile(profile)
+ const read=run(['get',profile,'--json'])
  if(read.status!==0){
-  if(read.status===1&&/^Error: No MCP server named 'fixvibe' found\.\r?$/m.test(read.stderr??''))return false
+  if(read.status===1&&read.stderr?.trim()==="Error: No MCP server named '"+profile+"' found.")return false
   throw Error('Cannot read the named Codex server. No registration attempted.')
  }
  let config
  try{config=JSON.parse(read.stdout)}catch{throw Error('Could not verify the Codex configuration.')}
  const t=config?.transport
- if(config?.name!==name||config.enabled!==true||t?.type!=='streamable_http'||t.url!==endpoint||
+ if(config?.name!==profile||config.enabled!==true||t?.type!=='streamable_http'||t.url!==endpoint||
     t.bearer_token_env_var||t.http_headers_helper||Object.keys(t.http_headers||{}).length||Object.keys(t.env_http_headers||{}).length){
-  throw Error('The fixvibe name has other settings. Review that server in Codex before continuing.')
+  throw Error('The selected FIXVIBE profile has other settings. Review that server in Codex before continuing.')
  }
  return true
 }
 // A configured server can outlive its OAuth session. Never print the inventory,
 // infer an expired grant from a transport error or silently start a new login.
-export function loginMissing(run=invoke){
+export function loginMissing(run=invoke,profile=name){
+ checkedProfile(profile)
  try{
   const result=run(['list','--json'])
   if(result.status!==0)return false
   const rows=JSON.parse(result.stdout)
   if(!Array.isArray(rows))return false
-  const matches=rows.filter(row=>row?.name===name)
+  const matches=rows.filter(row=>row?.name===profile)
   return matches.length===1&&matches[0].enabled===true&&matches[0].auth_status==='not_logged_in'
  }catch{return false}
 }
@@ -67,7 +73,13 @@ export function projectReference(site){
  }
  return JSON.stringify({site},null,2)+'\n'
 }
-export async function setup(args,{run=invoke,request=fetch,write=writeFileSync}={}){
+// A named profile is read-only here. Never redirect an install, repair or
+// removal to a server selected by a project file or a web link.
+export function assertProfile(profile,run=invoke){
+ if(!existing(run,profile))throw Error('The selected FIXVIBE server is not configured.')
+ if(loginMissing(run,profile))throw Error('The selected FIXVIBE server is signed out. Check this profile in Codex.')
+}
+export async function setup(args,{run=invoke,request=fetch,write=writeFileSync,finishLogin=false}={}){
  if(args.length===2&&args[0]==='--project-site'){
   write('.fixvibe.project.json',projectReference(args[1]),{flag:'wx',mode:0o600})
   return 'Project hint saved. Verify it against the authorized site list before use. It grants no permissions.'
@@ -110,6 +122,16 @@ export async function setup(args,{run=invoke,request=fetch,write=writeFileSync}=
  if(existing(run)!==found)throw Error('The profile changed during setup. Check your Codex settings.')
  const result=run([action,name,...(found?[]:['--url',endpoint]),...dcr],true)
  if(result.status!==0)throw Error('Setup was cancelled or failed. Use --check before trying again. A new login requires your approval.')
+ // Some CLI builds register the server and return success without starting
+ // OAuth. Only finish this first installation, and only when explicitly
+ // signed out. Existing profiles and cancelled or ambiguous flows stop here.
+ if(finishLogin&&!found&&existing(run)&&loginMissing(run)){
+  const login=run(['login','--help'])
+  if(login.status!==0||!login.stdout?.includes('--oauth-client-registration'))throw Error('Registration saved. Update Codex CLI before signing in.')
+  if(!existing(run)||!loginMissing(run))throw Error('Login status changed. Run --check before continuing.')
+  const signedIn=run(['login',name,...dcr],true)
+  if(signedIn.status!==0)throw Error('Registration saved. Login did not finish. Use --repair to try again.')
+ }
  return 'Verify connection_status with verify=true in Codex. If login did not start, use --reauthorize.'
 }
 if(process.argv[1]&&/[/\\]setup\.mjs$/.test(process.argv[1])&&pathToFileURL(process.argv[1]).href===import.meta.url){

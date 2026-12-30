@@ -51,7 +51,7 @@ function choices(c,blocked){
  if(!compatible(c.v4))return []
  return Object.entries(c.v4.tools).filter(([k,v])=>validMode(k,v)&&(!blocked||v==='read'&&!k.startsWith('php_draft_'))).sort(([a],[b])=>a.localeCompare(b))
 }
-const englishProfiles={read:'Public read',content:'Public content',editor:'Content and media',seo:'SEO and content',design:'Design and media',shop:'Store',operations:'WordPress operations',full:'All permitted v3 tools',public_v4:'Selected v4 permissions'}
+const englishProfiles={read:'Public read',content:'Public content',editor:'Content and media',seo:'SEO and content',design:'Design and media',shop:'Store',operations:'WordPress operations',full:'All permitted v3 tools',public_v4:'Selected WordPress permissions'}
 const englishTools={
  php_draft_request:'Ask the administrator for continuing access to named PHP files',
  php_draft_slice:'Read approved theme PHP source in sections',

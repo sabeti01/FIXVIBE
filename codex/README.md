@@ -1,6 +1,8 @@
 # FIXVIBE for Codex
 
-Use an isolated WordPress test installation for the v4 beta. Choose FIXVIBE in WordPress, connect the site, and check its installation path and destination account. WordPress pairing and client authorization are separate. A local configuration entry cannot prove live access.
+Use an isolated WordPress test installation for the release candidate. Choose FIXVIBE in WordPress, connect the site, and check its installation path and destination account. WordPress pairing and client authorization are separate. A local configuration entry cannot prove live access.
+
+On a fresh install, Connect starts browser login once if Codex registers the new profile and explicitly reports that it is signed out. Cancelled sign-in is never retried automatically. To verify an existing site-specific profile without changing the default, run `node launcher.mjs --check-site fixvibe_example example.org/shop`. Supply the exact installation path. This mode checks the profile endpoint and verifies the site with two read-only calls.
 
 ## Preferred route
 

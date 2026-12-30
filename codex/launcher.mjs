@@ -1,4 +1,4 @@
-import {setup,cliPath,projectReference,loginMissing} from './setup.mjs'
+import {setup,cliPath,projectReference,loginMissing,assertProfile} from './setup.mjs'
 import {verify,verifyOnce} from './verify.mjs'
 import {createInterface} from 'node:readline/promises'
 import {readFileSync,statSync} from 'node:fs'
@@ -12,6 +12,16 @@ async function ask(question){
 }
 async function run(){
  const mode=args[0]
+ if(mode==='--check-site'&&args.length===3){
+  const [,profile,site]=args
+  projectReference(site)
+  const cli=cliPath()
+  assertProfile(profile)
+  const result=await verify(site,s=>verifyOnce(s,cli,profile))
+  if(result.site!==site)throw Error('Selected site not verified.')
+  show(result)
+  return
+ }
  if(args.length>1||mode&&!['--check','--repair','--uninstall','--project','--version'].includes(mode))throw Error('Use --check, --repair, --project or --uninstall.')
  if(mode==='--version'){console.log('FIXVIBE 8.0.0-rc.1');return}
  if(mode==='--uninstall'){
@@ -25,7 +35,7 @@ async function run(){
  if(!installed&&['--project','--check'].includes(mode))throw Error('Server not configured. Run Connect first.')
  let signedInNow=false
  if(!installed){
-  await setup([])
+  await setup([],{finishLogin:true})
   if(!(await setup(['--check'])).startsWith('Server configured.'))throw Error('Could not confirm server registration. Check the Codex profile.')
   if(loginMissing())throw Error('Registration saved, but login was not completed. Use --repair to sign in.')
  }
@@ -61,10 +71,13 @@ async function run(){
   if(!/^[1-9]\d*$/.test(id)||!r.sites[Number(id)-1])throw Error('No site selected.')
   r=await live(r.sites[Number(id)-1])
  }
+ show(r)
+ if(mode==='--project'&&!file&&await ask('Save this site name in the current project? [y/N] ')==='y')console.log(await setup(['--project-site',r.site]))
+}
+function show(r){
  console.log('Verified',r.site,'· WordPress FIXVIBE',r.version)
  console.log('Read',r.read,'· Review',r.review,'· Direct low risk',r.direct_low_risk)
  if(r.expires)console.log('Next expiry (UTC)',r.expires)
- if(mode==='--project'&&!file&&await ask('Save this site name in the current project? [y/N] ')==='y')console.log(await setup(['--project-site',r.site]))
 }
 try{await run()}catch(error){
  console.error(/^(?:SyntaxError|TypeError|RangeError)$/.test(error.name)||error.code?'Check the Codex installation, project file and network.':error.message)
