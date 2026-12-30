@@ -52,8 +52,8 @@ function v4_gateway_check(&$detail=null,$require_v4=true,$allow_previous=false){
     if($require_v4){
         if(!is_array($data['profiles']??null)||!in_array('public_v4',$data['profiles'],true))return 'incompatible';
         $revision=$data['revision']??null;
-        if($allow_previous&&$revision===V7_PREVIOUS&&($data['form_handoff']??false)===true&&($data['review_rollout']??false)===true){
-            $detail['rc6']=true;
+        if($allow_previous&&in_array($revision,[V7_PREVIOUS,V8_PREVIOUS],true)&&($data['form_handoff']??false)===true&&($data['review_rollout']??false)===true){
+            $detail[$revision===V8_PREVIOUS?'rc7':'rc6']=true;
         }elseif($allow_previous&&$revision===V6_CLASSIC&&in_array($data['version']??null,['6.0.0-rc.2','6.0.0-rc.3','6.0.0-rc.4'],true)
             &&($data['form_handoff']??false)===true&&($data['review_rollout']??false)===true){
             $detail['classic']=true;
@@ -155,7 +155,7 @@ function v4_set_policy($selected,$minutes=0,$expected=null,$revision=V4_REVISION
         $tools[$name]=$mode;
     }
     $direct=in_array('direct_low_risk',$tools,true);
-    if(in_array($revision,[V6_CLASSIC,V6_RC5,V7_PREVIOUS],true)){
+    if(in_array($revision,[V6_CLASSIC,V6_RC5,V7_PREVIOUS,V8_PREVIOUS],true)){
         v4_require($expected===0&&!$direct&&!$minutes&&$tools&&$tools===v6_launch_policy(),'policy_denied');
     }elseif($revision!==V4_REVISION){
         v4_require($revision===V6_PREVIOUS&&$expected===0&&!$direct&&!$minutes&&$tools
@@ -246,14 +246,14 @@ function v4_status_live($kid,$key){
         $tools[$name]=$mode==='direct_low_risk'&&$v['direct_until']<=time()?'review':$mode;
     }
     return ['profile'=>'public_v4','central'=>true,'review'=>true,'read'=>true,'management'=>false,'draft_direct'=>false,
-        'tools'=>(object)$tools,'writes_paused'=>v5_writes_paused(),'fixvibe'=>'7.0.0-rc.1','expires'=>gmdate('c',$key['until'])]+$v;
+        'tools'=>(object)$tools,'writes_paused'=>v5_writes_paused(),'fixvibe'=>'8.0.0-rc.1','expires'=>gmdate('c',$key['until'])]+$v;
 }
 function v4_read($name,$args,$kid,$key,$ctx){
     if(v6_extra($name))return v6_tool_read($name,$args,$kid,$key,$ctx);
     switch($name){
         case 'editorial_state':return v7_editorial_read($args);
         case 'php_draft_slice':return v6_php_slice($args,$kid,$key,$ctx);
-        case 'site_info':return ['site'=>site_identity(),'url'=>home_url(),'title'=>wp_strip_all_tags(get_bloginfo('name')),'wordpress'=>get_bloginfo('version'),'fixvibe'=>'7.0.0-rc.1','profile'=>'public_v4'];
+        case 'site_info':return ['site'=>site_identity(),'url'=>home_url(),'title'=>wp_strip_all_tags(get_bloginfo('name')),'wordpress'=>get_bloginfo('version'),'fixvibe'=>'8.0.0-rc.1','profile'=>'public_v4'];
         case 'capabilities':
             $g=v7_local($kid,$key,$ctx);
             return ['routine_tools'=>$g['tools']??[],'connection_ref'=>substr(v4_ledger_scope($kid,$key,$ctx),0,12)]+v4_status_live($kid,$key);

@@ -7,7 +7,7 @@ import {handoff} from './v4-handoff.js'
 import pluginZip from 'fxv:zip'
 import {un} from './core.js'
 import {version} from '../package.json'
-import {revision,rc5,rc6} from './v4-catalog.js'
+import {revision,rc5,rc6,rc7} from './v4-catalog.js'
 import shell from './connect.html'
 import regular from '../fixvibe/regular.woff2'
 import bold from '../fixvibe/bold.woff2'
@@ -130,7 +130,7 @@ async function handle(req,env){
    // ticket. This negotiates the advertised catalog only, never a grant.
    const legacy=req.headers.get('user-agent')==='FIXVIBE/4'&&!req.headers.has('X-Fixvibe-Contract')
    return json({service:'FIXVIBE Connect',version,ready:Boolean(env.BUCKET&&env.FXV_SECRET),mcp:audience,profiles:['legacy','public_v4'],
-     revision:legacy?rc5:req.headers.get('X-Fixvibe-Contract')===rc6?rc6:revision,current_revision:revision,form_handoff:true,codex_loopback:env.FXV_CODEX_LOOPBACK==='1',review_rollout:reviewRollout(env)},
+     revision:legacy?rc5:[rc6,rc7].includes(req.headers.get('X-Fixvibe-Contract'))?req.headers.get('X-Fixvibe-Contract'):revision,current_revision:revision,form_handoff:true,codex_loopback:env.FXV_CODEX_LOOPBACK==='1',review_rollout:reviewRollout(env)},
      200,{'Vary':'User-Agent, X-Fixvibe-Contract'})
  }
  if(post&&p==='/handoff')return handoff(req)

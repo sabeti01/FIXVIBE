@@ -37,6 +37,13 @@ async function install(){
  php.writeFile('/wp/wp-content/plugins/fixvibe/fixvibe-chatgpt.zip',fs.readFileSync(root+'dist/FIXVIBE-ChatGPT-'+pkg.version+'.zip'))
  php.mkdir('/wp/wp-content/mu-plugins')
  php.writeFile('/wp/wp-content/mu-plugins/onboarding-fixture.php',`<?php
+ if(${process.env.FXV_PANEL_HOST==='1'?'true':'false'}){
+   add_filter('fixvibe_public_services',static function($all,$site,$owner){
+     return ['host'=>['site'=>$site,'owner'=>$owner,'origin'=>'https://operator.invalid',
+       'tools'=>['host_wp_core','host_wp_plugins','host_wp_themes','host_wp_counts','host_wp_cache_flush'],
+       'token'=>str_repeat('a',48)]];
+   },10,3);
+ }
  if(isset($_SERVER['HTTP_X_FIXTURE_PRIVATE'])){
      define('FIXVIBE_GATEWAY','https://private.test');
      if($_SERVER['HTTP_X_FIXTURE_PRIVATE']==='opt-in')define('FIXVIBE_PRIVATE_REVIEW_PAIRING',true);
@@ -217,6 +224,22 @@ async function run(browser,cookie,width,layoutLanguage){
    await state(true)
    await page.goto(pageURL)
    await policy.waitFor()
+   if(process.env.FXV_PANEL_HOST==='1'){
+     if(!await policy.locator('[data-host-start]').isVisible())await policy.locator(':scope > summary').press('Enter')
+     await policy.locator('input[name=fxv_confirm]').check()
+     await policy.locator('[data-host-start]').click()
+     for(const key of ['core','plugins','themes','counts'])assert.equal(await field('host_wp_'+key).inputValue(),'read')
+     assert.equal(await field('host_wp_cache_flush').inputValue(),'off')
+     assert.equal(await policy.locator('input[name=fxv_confirm]').isChecked(),false)
+     await field('host_wp_core').selectOption('off')
+     await policy.locator('[data-host-start]').click()
+     assert.equal(await field('host_wp_core').inputValue(),'off')
+     assert.deepEqual(await state(),{epoch:0,tools:{},ttl:0})
+     await geometry()
+     console.log('PASS WP-CLI selection honors manual exceptions, excludes flush and cannot save at '+width+'px')
+     return
+   }
+   assert.equal(await policy.locator('[data-host-start]').count(),0)
    if(layoutLanguage){
      assert.equal(await page.locator('#fxv').getAttribute('lang'),lang)
      assert.equal(await page.locator('#fxv').getAttribute('dir'),lang==='fa'?'rtl':'ltr')

@@ -41,19 +41,19 @@
       "saving_pct": 94.5
     },
     "cold_ms": {
-      "before": 25.2,
-      "after": 15.1,
-      "saving_pct": 40.08
+      "before": 26.68,
+      "after": 16.38,
+      "saving_pct": 38.61
     },
     "median_ms": {
-      "before": 15.9,
-      "after": 11.39,
-      "saving_pct": 28.36
+      "before": 18.68,
+      "after": 13.2,
+      "saving_pct": 29.34
     },
     "p95_ms": {
-      "before": 21.55,
-      "after": 20.97,
-      "saving_pct": 2.69
+      "before": 29.27,
+      "after": 18.32,
+      "saving_pct": 37.41
     },
     "calls": {
       "before": 1.5,

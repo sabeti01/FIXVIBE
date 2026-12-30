@@ -28,7 +28,7 @@ function v7_eligible($r){
 function v7_choices($r){
     if(!v7_eligible($r)||$r['owner_id']!==get_current_user_id()||!current_user_can('manage_options'))return [];
     $key=raw_option('fxv_keys')[$r['kid']]??null;
-    if(!$key||!owner($key)||($key['v4']['revision']??null)!==V4_REVISION
+    if(!$key||!owner($key)||!in_array($key['v4']['revision']??null,[V4_REVISION,V8_PREVIOUS],true)
         ||v4_ledger_scope($r['kid'],$key,$r['ctx'])!==$r['scope'])return [];
     $allowed=$key['v4']['tools'];
     $items=[];
@@ -50,7 +50,7 @@ function v7_prepare($r,$tools){
         $approved[$tool]=$choices[$tool];
     }
     $g=['id'=>bin2hex(random_bytes(16)),'kind'=>'routine','owner'=>$r['owner_id'],'scope'=>$r['scope'],'kid'=>$r['kid'],
-        'tools'=>array_keys($approved),'fields'=>$approved,'revision'=>V4_REVISION,'created'=>time(),'origin'=>$r['operation_id']];
+        'tools'=>array_keys($approved),'fields'=>$approved,'revision'=>raw_option('fxv_keys')[$r['kid']]['v4']['revision'],'created'=>time(),'origin'=>$r['operation_id']];
     if(isset($approved['shop_edit'])){
         $g['product']=$r['args']['id'];
         $g['amount']=$r['plan']['expected'];
@@ -63,7 +63,7 @@ function v7_local($kid,$key,$ctx){
         ||$key['user']!==get_current_user_id()||v5_writes_paused())return null;
     $scope=v4_ledger_scope($kid,$key,$ctx);
     $g=raw_option(v7_option($key['user']))[$scope]??null;
-    if(!$g||$g['scope']!==$scope||$g['kid']!==$kid||$g['owner']!==$key['user']||$g['revision']!==V4_REVISION)return null;
+    if(!$g||$g['scope']!==$scope||$g['kid']!==$kid||$g['owner']!==$key['user']||$g['revision']!==($key['v4']['revision']??null)||!in_array($g['revision'],[V4_REVISION,V8_PREVIOUS],true))return null;
     try{v4_live_key($kid,$key);}catch(\Throwable $error){return null;}
     return $g;
 }

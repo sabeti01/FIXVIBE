@@ -4,10 +4,33 @@ defined('ABSPATH')||exit;
 
 // Host and visual QA do not accept destinations, credentials or file paths
 // in MCP. The owner provisions each service separately on that installation.
+function v8_host_file(){
+    if(!defined('FIXVIBE_HOST_BINDING_FILE'))return null;
+    $path=FIXVIBE_HOST_BINDING_FILE;
+    if(!is_string($path)||$path===''||str_contains($path,"\0")||str_contains($path,'://')
+        ||!preg_match('~^(?:/[^/]|[A-Za-z]:[\\\\/])~D',$path))return null;
+    $file=@realpath($path);
+    if(!$file||$file!==$path||!is_file($file)||is_link($file)||basename($file)!=='client.json')return null;
+    foreach([ABSPATH,WP_CONTENT_DIR] as $base){
+        $root=@realpath($base);
+        if(!$root||str_starts_with(strtolower($file),strtolower(rtrim($root,'/\\').DIRECTORY_SEPARATOR)))return null;
+    }
+    $stat=@stat($file);
+    if(!$stat||$stat['nlink']!==1||$stat['size']>4096||
+        (DIRECTORY_SEPARATOR==='/'&&($stat['mode']&0077)))return null;
+    $text=@file_get_contents($file,false,null,0,4097);
+    if(!is_string($text)||strlen($text)>4096)return null;
+    $row=json_decode($text,true,5);
+    $tools=['host_wp_core','host_wp_plugins','host_wp_themes','host_wp_counts','host_wp_cache_flush'];
+    if(!is_array($row)||!is_array($row['tools']??null)||!$row['tools']||count($row['tools'])>5)return null;
+    foreach($row['tools'] as $name)if(!in_array($name,$tools,true))return null;
+    return $row;
+}
 function v6_service($name){
     $site=site_identity();$type=$name==='visual_check'?'qa':'host';
     $all=apply_filters('fixvibe_public_services',[],$site,get_current_user_id());
     $row=$all[$type]??null;
+    if(str_starts_with($name,'host_wp_')&&defined('FIXVIBE_HOST_BINDING_FILE'))$row=v8_host_file();
     if(!is_array($row)||($row['site']??null)!==$site||($row['owner']??0)!==get_current_user_id()
         ||!is_array($row['tools']??null)||!in_array($name,$row['tools'],true)
         ||!is_string($row['token']??null)||!preg_match('/^[!-~]{32,256}$/D',$row['token'])

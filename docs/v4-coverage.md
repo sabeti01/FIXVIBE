@@ -1,4 +1,4 @@
-# Public v4 · 7.0.0-rc.1
+# Public v4 · 8.0.0-rc.1
 
 Availability is local to this build. A test ID identifies a required check, not a pass. Provider operations stay off until independent recovery is configured. The old profiles retain their original routes.
 
@@ -153,3 +153,8 @@ Availability is local to this build. A test ID identifies a required check, not 
 | php_project_batch | new | php_project_batch | supported | R2 | explicit_workspace | manage_options, edit_themes, install_themes, switch_themes, delete_themes | — | ذخیرهٔ گروهی متن پروژهٔ تأییدشده بدون اجرا یا انتشار | T61 |
 | editorial_state | new | editorial_state | supported | R0 | none | manage_options, edit_post, upload_files | one_seo_provider | وضعیت تصویر شاخص، متن جایگزین و توضیح سئو پیش از ویرایش | T70 |
 | editorial_update | new | editorial_update | supported | R2 | review | manage_options, edit_post, upload_files | one_seo_provider | تصویر شاخص و متن جایگزین و توضیح سئو در یک درخواست قابل بازگشت | T70 |
+| host_wp_core | new | host_wp_core | supported | R0 | none | manage_options | bound_host | خواندن نسخهٔ واقعی هسته با WP-CLI | T80 |
+| host_wp_plugins | new | host_wp_plugins | supported | R0 | none | manage_options | bound_host | فهرست افزونه‌ها و نسخه‌های نصب‌شده با WP-CLI | T80 |
+| host_wp_themes | new | host_wp_themes | supported | R0 | none | manage_options | bound_host | فهرست قالب‌ها و نسخه‌های نصب‌شده با WP-CLI | T80 |
+| host_wp_counts | new | host_wp_counts | supported | R0 | none | manage_options | bound_host | شمارش نوشته‌های منتشرشده با WP-CLI | T80 |
+| host_wp_cache_flush | new | host_wp_cache_flush | supported | R3 | reauth | manage_options | bound_host | درخواست پاک‌سازی کش اشیای اختصاصی با تأیید اپراتور هاست | T80 |

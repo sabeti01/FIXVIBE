@@ -2,7 +2,7 @@
 // alone is sufficient only for legacy profiles and managing the pairing UI.
 import {hash,vault} from './core.js'
 import {account,body,fail,json,now,open,seal,admit,validMode,dependentScopes,writesEnabled} from './central-store.js'
-import {revision,compatible} from './v4-catalog.js'
+import {revision,rc7,compatible} from './v4-catalog.js'
 import {routineEligible} from './v7-routines.js'
 import {pilotWrites} from './central-store.js'
 
@@ -144,7 +144,7 @@ async function confirmGrant(env,p,q,deny){
  if(!c||!['review','direct_low_risk'].includes(mode)||q.direct&&mode!=='direct_low_risk'||
    c.v4.installation_id!==q.installation_id||c.v4.epoch!==q.epoch||c.url!==c.v4.rest_url||
    q.actor!==await actorId(p.sub,q.installation_id))deny()
- if(q.routine===true&&(q.direct||p.fleet||c.v4.revision!==revision||!routineEligible(q.tool,c.v4.tools)))deny()
+ if(q.routine===true&&(q.direct||p.fleet||![revision,rc7].includes(c.v4.revision)||!routineEligible(q.tool,c.v4.tools)))deny()
  if(q.tool==='operation_rollback'&&(!record.data.original||!Object.hasOwn(c.v4.tools,record.data.original)))deny()
  if(p.fleet){
    const {job_id,step}=p.fleet

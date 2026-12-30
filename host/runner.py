@@ -7,13 +7,14 @@ from pathlib import Path
 import re
 import sqlite3
 import time
+import wpcli
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from uuid import UUID
 
 from actions import asset_version, database, restore_or_deploy
 from providers import classify, cloudflare, digest, health, inventory, Refused, require, secret
 
-READS={"status","health","history","inventory"}
+READS={"status","health","history","inventory"} | wpcli.READS
 FIELDS={
     "snapshot":{"target","version"},
     "restore":{"target","version","snapshot"},
@@ -21,7 +22,8 @@ FIELDS={
     "deploy":{"target","version","artifact"},
     "db_snapshot":set(),
     "db_restore":{"snapshot","version"},
-    "cache_purge":set()
+    "cache_purge":set(),
+    wpcli.FLUSH:set()
 }
 def canonical(value):
     return json.dumps(value,sort_keys=True,separators=(",",":"),allow_nan=False)
@@ -116,6 +118,7 @@ class Runner:
             if op=="history":
                 rows=self.db.execute("SELECT * FROM jobs WHERE account=? AND site=? ORDER BY created DESC, rowid DESC LIMIT 10",(account,name)).fetchall()
                 data=[self.receipt(r) for r in rows]
+            elif op in wpcli.READS:data=wpcli.run(site,name,op)
             elif op=="inventory":data=inventory(site)
             elif op=="health":data=health(site)
             else:
@@ -131,6 +134,9 @@ class Runner:
                 data={"runner_connected":True,"targets":objects,"operations":sorted(site["allow"]),
                       "last_snapshots":snapshots,"recovery_configured":bool(snapshots and "restore" in site["allow"] and "health" in site),
                       "providers_configured":[k for k in ("directadmin","cpanel","sftp","cloudflare","github","db") if k in site]}
+                if "wp_cli" in site:
+                    data["wp_cli"]={"configured":site["wp_cli"].get("enabled") is True,
+                        "allowed":sorted(set(site["allow"]) & (wpcli.READS | {wpcli.FLUSH}))}
                 config=site.get("monitor",{})
                 data["monitor"]={"enabled":False}
                 if config.get("enabled") is True and "health" in site["allow"]:
@@ -160,6 +166,7 @@ class Runner:
                     require(item and item["target"]==p["target"],"unknown_artifact")
             if op.startswith("db_"):require("db" in site,"db_disabled")
             if op=="cache_purge":require("cloudflare" in site,"cache_disabled")
+            if op==wpcli.FLUSH:wpcli.preflight(site,op)
             if "snapshot" in p:require((folder/p["snapshot"]/"meta.json").is_file(),"missing_snapshot")
             pending=self.db.execute("SELECT count(*) FROM jobs WHERE account=? AND site=? AND state='pending_approval' AND created>?",(account,name,int(time.time())-1800)).fetchone()[0]
             require(pending<20,"queue_full")
@@ -190,6 +197,9 @@ class Runner:
                             view["record"]["destination"]=json.loads((directory / p["snapshot"] / "meta.json").read_text())["address"]
                 if "artifact" in p:view["artifact_sha256"]=site["artifacts"][p["artifact"]]["sha256"]
                 if op=="cache_purge":view["purge_count"]=len(site["cloudflare"]["purge_urls"])
+                if op==wpcli.FLUSH:
+                    wpcli.preflight(site,op)
+                    view["effect"]="Flush only this installation's dedicated object cache"
                 if op.startswith("db_"):view["separate_schema"]=site["db"]["recovery"]
                 return view
             if row["state"]!="pending_approval":return self.receipt(row)
@@ -211,6 +221,7 @@ class Runner:
             try:
                 if op in ("db_snapshot","db_restore"):result=database(site,op,p,base/rid)
                 elif op=="cache_purge":result=cloudflare(site["cloudflare"],site,True)
+                elif op==wpcli.FLUSH:result=wpcli.run(site,name,op)
                 else:result=restore_or_deploy(site,op,p,base/rid)
                 detail={"data":result}
                 state="completed"

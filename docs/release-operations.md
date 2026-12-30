@@ -1,6 +1,6 @@
-# FIXVIBE 7.0.0-rc.1 operator guide
+# FIXVIBE 8.0.0-rc.1 operator guide
 
-Start with [the owner workflow](v7.fa.md) and [the v6 compatibility checklist](v6.md). Validate the gateway on isolated storage before pairing. Confirm the contract digest on both ends. Test the effective capability report, then revoke and repeat. PHP text projects retain their own review. Legacy authorizations cannot acquire them. Private PHP text drafts retain [separate scope, review and recovery](php-drafts-51.md).
+Start with [the host setup and compatibility guide](v8.fa.md), [the owner workflow](v7.fa.md) and [the v6 compatibility checklist](v6.md). Validate the gateway on isolated storage before pairing. Confirm the contract digest on both ends. Test the effective capability report, then revoke and repeat. PHP text projects retain their own review. Legacy authorizations cannot acquire them. Private PHP text drafts retain [separate scope, review and recovery](php-drafts-51.md).
 
 ## Release status
 

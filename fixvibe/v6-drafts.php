@@ -12,10 +12,11 @@ const V6_RC5='1928e37d38c15f390ce9b52aa30fc6a48b1c16dd2ca529755b23d1c0ea56e836';
 require_once __DIR__.'/v6-project.php';
 function v6_policy_compatible($p){
     $names=array_keys($p['tools']);
-    if($p['revision']!==V4_REVISION&&array_intersect(['editorial_state','editorial_update'],$names))return false;
-    if(!in_array($p['revision'],[V4_REVISION,V7_PREVIOUS],true))foreach($names as $n)if((v4_registry()[$n]['owner_module']??'')==='v6-tools')return false;
+    if($p['revision']!==V4_REVISION&&array_filter($names,static fn($n)=>str_starts_with($n,'host_wp_')))return false;
+    if(!in_array($p['revision'],[V4_REVISION,V8_PREVIOUS],true)&&array_intersect(['editorial_state','editorial_update'],$names))return false;
+    if(!in_array($p['revision'],[V4_REVISION,V8_PREVIOUS,V7_PREVIOUS],true))foreach($names as $n)if((v4_registry()[$n]['owner_module']??'')==='v6-tools')return false;
     return !array_diff($names,array_keys(v4_registry()))&&($p['revision']===V4_REVISION
-        ||$p['revision']===V7_PREVIOUS||$p['revision']===V6_RC5
+        ||$p['revision']===V8_PREVIOUS||$p['revision']===V7_PREVIOUS||$p['revision']===V6_RC5
         ||($p['revision']===V6_CLASSIC&&!array_intersect($names,V6_PROJECT_TOOLS))
         ||($p['revision']===V6_PREVIOUS&&!array_intersect($names,V6_ALL_PHP)));
 }
@@ -27,7 +28,8 @@ function v6_php_key($kid,$key){
             $mode=$name==='php_draft_slice'?'read':'review';
             if(($policy['tools'][$name]??null)!==$mode||!v4_available($name,$key['user']))return false;
         }
-        return in_array($policy['revision'],[V4_REVISION,V6_RC5,V6_CLASSIC],true)&&v6_policy_compatible($policy);
+        // The contract and exact tool set have a single compatibility check.
+        return v6_policy_compatible($policy);
     }catch(\Throwable $error){return false;}
 }
 function v6_php_scope($kid,$key,$ctx,$path,$slug=null){

@@ -6,7 +6,7 @@ import {fileURLToPath} from 'node:url'
 import worker from '../dist/central/index.js'
 import {checkReadiness} from './v4-readiness.mjs'
 import pkg from '../package.json' with {type:'json'}
-import {revision,rc5,rc6} from '../src/v4-catalog.js'
+import {revision,rc5,rc6,rc7} from '../src/v4-catalog.js'
 
 const origin='https://fixvibe-connect.fixam01.chatgpt.site'
 const local=(url,options)=>worker.fetch(new Request(url,options),{BUCKET:{},FXV_SECRET:'synthetic'})
@@ -14,7 +14,7 @@ const script=fileURLToPath(new URL('./v4-readiness.mjs',import.meta.url))
 const row=(report,id)=>report.checks.find(c=>c.id===id)
 const marker='PRIVATE_REPLY_SHOULD_STAY_PRIVATE'
 test('old WordPress RC5 negotiates its frozen catalog and an updated client sees the current contract',async()=>{
- for(const [headers,expected] of [[{},revision],[{'User-Agent':'FIXVIBE/4'},rc5],[{'User-Agent':'FIXVIBE/4','X-Fixvibe-Contract':revision},revision],[{'User-Agent':'FIXVIBE/4','X-Fixvibe-Contract':rc6},rc6]]){
+ for(const [headers,expected] of [[{},revision],[{'User-Agent':'FIXVIBE/4'},rc5],[{'User-Agent':'FIXVIBE/4','X-Fixvibe-Contract':revision},revision],[{'User-Agent':'FIXVIBE/4','X-Fixvibe-Contract':rc6},rc6],[{'User-Agent':'FIXVIBE/4','X-Fixvibe-Contract':rc7},rc7]]){
    const r=await local(origin+'/health',{headers})
    const d=await r.json()
    assert.equal(d.revision,expected)

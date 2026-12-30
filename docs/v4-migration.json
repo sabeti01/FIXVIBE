@@ -1,6 +1,6 @@
 {
-  "version": "7.0.0-rc.1",
-  "revision": "bf2e9aba6704c4c2f447909e25593ada0a7dd7812bd16718e15875abf62841f6",
+  "version": "8.0.0-rc.1",
+  "revision": "46c8049b30de5a31a38e4b8c6281983a7578729c31956cb5fe9e1fd952e04cdb",
   "baseline": {
     "repo": "sabeti01/FIXVIBE",
     "commit": "eb84d55a7cce2b417fe13a22362d40df93efc16f",
@@ -1051,6 +1051,41 @@
       "route": "new",
       "status": "supported",
       "replacement": "editorial_update",
+      "reason": null
+    },
+    {
+      "name": "host_wp_core",
+      "route": "new",
+      "status": "supported",
+      "replacement": "host_wp_core",
+      "reason": null
+    },
+    {
+      "name": "host_wp_plugins",
+      "route": "new",
+      "status": "supported",
+      "replacement": "host_wp_plugins",
+      "reason": null
+    },
+    {
+      "name": "host_wp_themes",
+      "route": "new",
+      "status": "supported",
+      "replacement": "host_wp_themes",
+      "reason": null
+    },
+    {
+      "name": "host_wp_counts",
+      "route": "new",
+      "status": "supported",
+      "replacement": "host_wp_counts",
+      "reason": null
+    },
+    {
+      "name": "host_wp_cache_flush",
+      "route": "new",
+      "status": "supported",
+      "replacement": "host_wp_cache_flush",
       "reason": null
     }
   ]

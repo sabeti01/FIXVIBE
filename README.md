@@ -2,9 +2,9 @@
 
 # FIXVIBE
 
-**[راهنمای نسخهٔ ۷ و مجوز مستمر](docs/v7.fa.md) · [گزارش آزمون](docs/v7-tests.fa.md) · [Hosted Connect dashboard](https://fixvibe-connect.fixam01.chatgpt.site/) · [Published releases](https://github.com/sabeti01/FIXVIBE/releases)**
+**[راهنمای نسخهٔ ۸ و WP-CLI](docs/v8.fa.md) · [گزارش آزمون](docs/v8-tests.fa.md) · [Hosted Connect dashboard](https://fixvibe-connect.fixam01.chatgpt.site/) · [Published releases](https://github.com/sabeti01/FIXVIBE/releases)**
 
-This branch is a staging candidate. Build the matching plugin and gateways from this revision. A site owner can opt into selected reversible changes on the first eligible request. The selection is specific to the site, user and assistant grant. It has no separate timer or edit count. Live authorization and recovery checks still apply. Code publication requires independent review.
+**8.0.0-rc.1** adds a separately provisioned host service with four fixed WP-CLI reads and a reviewed cache flush. See the [host setup](host/README.fa.md). This branch is a staging candidate. Build the matching plugin and gateways from this revision. A site owner can opt into selected reversible changes on the first eligible request. The selection is specific to the site, user and assistant grant. It has no separate timer or edit count. Live authorization and recovery checks still apply. Code publication requires independent review.
 
 [راهنمای امکانات درگاه عمومی](docs/connect-rc5.md) · [جدول نسخهٔ قبلی](docs/connect-tools-rc5.fa.md) · [دامنه و آزمون‌های نامزد ششم](docs/connect-rc6.fa.md)
 
@@ -14,7 +14,7 @@ This is a test release. Both gateway packages share the same version and WordPre
 
 [6.0 staging guide and release criteria](docs/v6.md) · Start pairing from WordPress, explicitly authorize selected theme files and review the exact batch before publication. Requires a matching gateway. No remote PHP execution endpoint.
 
-**FIXVIBE 7.0.0-rc.1 · Staging only** · [Administrator sessions](docs/v5-sessions.md) · [Setup](docs/quick-start.md) · [Coverage and limitations](docs/v4-coverage.md)
+**FIXVIBE 8.0.0-rc.1 · Staging only** · [Administrator sessions](docs/v5-sessions.md) · [Setup](docs/quick-start.md) · [Coverage and limitations](docs/v4-coverage.md)
 
 [Previous beta download](https://github.com/sabeti01/FIXVIBE/releases/tag/v5.0.0-beta.1) · [5.1 staging checks](docs/validation-51.md) · [Earlier 5.0 validation](docs/v5-validation.md)
 

@@ -1,7 +1,7 @@
 import {msg,wp,id,unpack,hash,Problem,probeStatus} from './core.js'
 import gatewayPackage from '../package.json' with {type:'json'}
 import {routineEligible,routines} from './v7-routines.js'
-import {registry,revision,compatible} from './v4-catalog.js'
+import {registry,revision,rc7,compatible} from './v4-catalog.js'
 import {v4Context,writesEnabled,fleetScopes} from './central-grant.js'
 import {open,seal,now,validMode,dependentScopes} from './central-store.js'
 
@@ -31,6 +31,11 @@ for(const [name,row] of Object.entries(registry)){
  const write=row.min_risk!=='R0',schema=row.schema_in
  const inputSchema={...schema,properties:{site:{type:'string',maxLength:512},...schema.properties,...(write?control:{})},required:['site',...schema.required,...(write?['request_id']:[])]}
  const guidance=({
+   host_wp_core:' Read the installed core version via the site operator’s WP-CLI service.',
+   host_wp_plugins:' Request a bounded list of plugin names, status and versions via WP-CLI.',
+   host_wp_themes:' Request a bounded list of installed themes via WP-CLI.',
+   host_wp_counts:' Count published posts through WP-CLI. No post data is returned.',
+   host_wp_cache_flush:' Submit a request for the dedicated WordPress object cache. WordPress review and a separate local host decision are required. Pending is not completion.',
    editorial_state:' Read the post, candidate image and SEO state for an editorial update. Use the sha256 with this exact candidate.',
    editorial_update:' Set a featured image, per-post featured alt text and meta description together. Use editorial_state first. Re-read the public page. An existing owner rule can apply this immediately.',
    php_project_request:' Ask for project permissions. List existing files to read or edit, exact new fxv-*.php names to create and the subset of existing files allowed for removal. No folder grants. Requires owner review.',
@@ -199,7 +204,7 @@ export async function publicCall(env,ctx,c,name,a,fleet=undefined){
     for(const [k,item] of Object.entries(tools)){
       item.execution=item.mode==='read'?'read':item.mode==='direct_low_risk'?'direct_if_eligible':
         ['php_draft_patch','php_project_batch'].includes(k)?'approved_workspace_only':'review'
-      if(c.v4.revision===revision&&routineEligible(k,active)&&Array.isArray(data.routine_tools)&&data.routine_tools.includes(k)){
+      if([revision,rc7].includes(c.v4.revision)&&routineEligible(k,active)&&Array.isArray(data.routine_tools)&&data.routine_tools.includes(k)){
         item.execution='automatic_if_eligible'
         item.fields=routines[k]
       }

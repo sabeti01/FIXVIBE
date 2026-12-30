@@ -51,6 +51,8 @@ for(const [digest,name] of lines){
  }
  if(name===root+'-source.zip'){
    for(const file of ['package-lock.json','build.mjs','src/v4-handoff.js','tests/release-proof.mjs','codex/setup.mjs',
+     'host/wpcli.py','host/provision.py','host/test_wpcli.py','host/integration_wpcli.py',
+     'tests/v8.test.mjs','tests/v8-check.mjs','tests/v8-compat.php','tests/v8-binding.php','docs/v8.fa.md','docs/v8-tests.fa.md',
      'chatgpt/build.mjs','fixvibe/onboarding.php','docs/quick-start.md','docs/client-compatibility.md','docs/release-proof.md']){
      assert.ok(entries[root+'/'+file],file)
    }

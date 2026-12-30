@@ -61,7 +61,7 @@ for(const file of ['README.md','README.fa.md','docs/v5-validation.md','docs/v5-s
  copyFileSync(file,target)
  lines.push(sha(read(target))+'  '+file)
 }
-for(const file of ['docs/php-drafts-51.md','docs/validation-51.md','docs/v6.md','docs/rc6-benchmark.json','docs/project-6.md','docs/fixtures-6.md','docs/recovery-6.md']){
+for(const file of ['docs/php-drafts-51.md','docs/validation-51.md','docs/v6.md','docs/rc6-benchmark.json','docs/v8.fa.md','docs/v8-tests.fa.md','docs/rc8-benchmark.json','docs/rc8-private-pairs.json','docs/project-6.md','docs/fixtures-6.md','docs/recovery-6.md']){
  const target=join(out,file)
  copyFileSync(file,target)
  lines.push(sha(read(target))+'  '+file)

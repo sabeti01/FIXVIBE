@@ -21,16 +21,19 @@ export async function exerciseProviders({read,write,call,admin,names,done}){
  await call('extension_read',{...item,resource:'unknown'},true)
  assert.equal((await write('run_ability',{resource:'counter',id:7})).value,'8')
  console.log('PASS T62 approved plugin assets, scoped REST and registered read-only WordPress ability')
- for(const n of ['host_inventory','host_health','host_history','host_status']){
+ for(const n of ['host_inventory','host_health','host_history','host_status','host_wp_core','host_wp_plugins','host_wp_themes','host_wp_counts']){
   const status=await read(n)
   assert.equal(status.provider_status,'completed')
   assert.ok(!JSON.stringify(status).includes('must_stay_hidden'))
  }
+ await call('host_wp_core',{path:'not-accepted'},true)
+ await call('host_wp_plugins',{command:'unused'},true)
  await admin("update_option('fxv_provider_fault','mismatch');")
+ await call('host_wp_counts',{},true)
  await call('host_inventory',{},true)
  await admin("delete_option('fxv_provider_fault');")
  const target='theme',version='0'.repeat(64),snapshot=randomUUID()
- for(const [op,args] of Object.entries({snapshot:{target,version},deploy:{target,version,artifact:'candidate'},restore:{target,version,snapshot},rollback:{target,version,snapshot},db_snapshot:{},db_restore:{version,snapshot},cache_purge:{}})){
+ for(const [op,args] of Object.entries({snapshot:{target,version},deploy:{target,version,artifact:'candidate'},restore:{target,version,snapshot},rollback:{target,version,snapshot},db_snapshot:{},db_restore:{version,snapshot},cache_purge:{},wp_cache_flush:{}})){
   const submit=await write('host_'+op,args)
   assert.equal(submit.provider_request_id,submit.request_id)
   assert.equal(submit.provider_status,'pending_approval')

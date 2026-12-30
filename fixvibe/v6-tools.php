@@ -8,7 +8,7 @@ const V6_THEME_WRITES=['clone_theme','create_classic_theme','discard_theme','pub
 const V6_CSS_WRITES=['create_draft_theme','delete_draft_theme','publish_draft_theme'];
 const V6_MEDIA_WRITES=['media_webp','media_import','import_image'];
 function v6_extra($name){
-    return (v4_registry()[$name]['owner_module']??'')==='v6-tools';
+    return in_array(v4_registry()[$name]['owner_module']??'',['v6-tools','v8-host'],true);
 }
 function v6_dependency($dep,$name){
     $files=!is_multisite()&&wp_is_file_mod_allowed('fixvibe')&&!(defined('DISALLOW_FILE_EDIT')&&DISALLOW_FILE_EDIT);
@@ -69,6 +69,7 @@ function v6_tool_read($name,$a,$kid,$key,$ctx){
             if($out['next_offset']!==null)$out['handle']=v4_fingerprint([$scope,$a['path'],$out['sha256'],$out['next_offset']]);
             return $out;
         case 'extension_read':return v6_resource($a);
+        case 'host_wp_core':case 'host_wp_plugins':case 'host_wp_themes':case 'host_wp_counts':
         case 'host_inventory':case 'host_status':case 'host_history':case 'host_health':
             return v6_remote_service($name,[],wp_generate_uuid4());
     }

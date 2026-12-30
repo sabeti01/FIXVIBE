@@ -22,7 +22,7 @@ const approved={
  fixvibe:/^[\w.-]+\.(?:txt|php|js|css|woff2)$/,
  tests:/^[\w.-]+\.(?:mjs|php|txt)$/,
  'php-tests':/^[\w.-]+\.(?:mjs|md|txt)$/,
- host:/^(?:settings\.example\.json|README\.fa\.md|fxv-host\.service|fxv-recovery\.service\.example|fxv-monitor\.(?:service|timer)\.example|outage\.mjs|(?:studio|test_studio|review_php|test_review_php|actions|managed|monitor|providers|runner|recovery|test_recovery|test_host|test_managed|test_monitor)\.py)$/,
+ host:/^(?:settings\.example\.json|README\.fa\.md|fxv-host\.service|fxv-(?:recovery|wpcli)\.service\.example|fxv-monitor\.(?:service|timer)\.example|outage\.mjs|(?:wpcli|provision|test_wpcli|integration_wpcli|studio|test_studio|review_php|test_review_php|actions|managed|monitor|providers|runner|recovery|test_recovery|test_host|test_managed|test_monitor)\.py)$/,
  qa:/^(?:Dockerfile|\.gitignore|\.dockerignore|README\.md|package(?:-lock)?\.json|server\.mjs|audit\.mjs)$/,
  'qa/test':/^[\w.-]+\.test\.mjs$/,
  docs:/^[\w.-]+\.(?:json|md)$/,
@@ -56,12 +56,14 @@ pack('central',{
  'dist/manifest.json':clean('dist/manifest.json'),
  'docs/V4.fa.md':gatewayGuide('docs/V4.fa.md'),
  'docs/v7.fa.md':gatewayGuide('docs/v7.fa.md'),
+ 'docs/v8.fa.md':gatewayGuide('docs/v8.fa.md'),
+ 'docs/v8-tests.fa.md':gatewayGuide('docs/v8-tests.fa.md'),
  'docs/release-operations.md':clean('docs/release-operations.md'),
  'LICENSE':clean('LICENSE')
 })
 // The standalone gateway does not ship every linked source file.
 function gatewayGuide(file){
- const ref=ver==='7.0.0-rc.1'?'feature/7-workflows':'v'+ver
+ const ref=ver==='8.0.0-rc.1'?'feature/8-host-operations':'v'+ver
  const base='https://github.com/sabeti01/FIXVIBE/blob/'+ref+'/'+file
  return Buffer.from(clean(file).toString('utf8').replace(/\]\((?!https?:|#)([^)]+)\)/g,(_,p)=>']('+new URL(p,base).href+')'))
 }

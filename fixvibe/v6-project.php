@@ -6,7 +6,7 @@ defined('ABSPATH')||exit;
 // of exact names. Disk writes belong to the separate local review handler.
 function v6_project_key($kid,$key){
     $policy=v4_live_key($kid,$key);
-    v4_require(in_array($policy['revision'],[V4_REVISION,V7_PREVIOUS,V6_RC5],true)&&v6_php_key($kid,$key),'project_access_denied');
+    v4_require(v6_php_key($kid,$key),'project_access_denied');
     foreach(V6_PROJECT_TOOLS as $name)
         v4_require(($policy['tools'][$name]??null)==='review'&&v4_available($name,$key['user']),'project_access_denied');
 }

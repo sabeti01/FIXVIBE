@@ -12,6 +12,13 @@
           "domain": "stage.example.test",
           "allow": ["status", "inventory", "health", "history", "snapshot", "restore", "rollback", "deploy", "cache_purge", "db_snapshot", "db_restore"],
           "root": "/srv/tenant/www",
+          "wp_cli": {
+            "enabled": false,
+            "php": "/usr/bin/php8.3",
+            "phar": "/opt/fixvibe/wp-cli-3.0.1.phar",
+            "sha256": "9fa301a5a49818abc77f5a0c70656978487cefc53150c1abc3ac2562d733a161",
+            "exclusive_cache": false
+          },
           "targets": {
             "rating": {"kind":"file","path":"wp-content/themes/example/site/article-detail.css"},
             "connector": {"kind":"plugin","path":"wp-content/plugins/fixvibe","entry":"fixvibe.php"}

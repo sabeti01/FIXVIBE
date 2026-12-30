@@ -12,7 +12,7 @@ test('T62 covers each RC5 gap exactly once with explicit grants and no direct wr
  const gaps=table.split(/\r?\n/).filter(l=>l.includes('بدون مسیر عمومی متناظر')&&l.startsWith('| '+String.fromCharCode(96))).map(l=>l.split(String.fromCharCode(96))[1])
  assert.equal(gaps.length,52)
  assert.deepEqual([...added].sort(),gaps.sort())
- assert.equal(Object.keys(registry).length,133)
+ assert.equal(Object.keys(registry).length,138)
  for(const name of added){
   const row=registry[name]
   const tools={[name]:row.min_risk==='R0'?'read':'review'}

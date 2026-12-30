@@ -9,6 +9,26 @@ import studio
 from unittest.mock import patch
 
 class Studio(unittest.TestCase):
+    def test_review_binds_changes_to_bytes_and_refuses_stale_preview(self):
+        from hashlib import sha256
+        project = studio.create(self.root, 'review-demo')
+        baseline = self.root / 'snapshot.json'
+        baseline.write_text(json.dumps(studio.snapshot(project, self.php)), encoding='utf-8')
+        dest = self.root / 'review.zip'
+        with self.assertRaisesRegex(ValueError, 'no changes'):
+            studio.review_bundle(project, self.php, baseline, dest)
+        feature = project / 'inc/features.php'
+        feature.write_text("<?php // reviewed version\n", encoding='utf-8')
+        result = studio.review_bundle(project, self.php, baseline, dest)
+        self.assertEqual(result['changed'], ['inc/features.php'])
+        self.assertEqual(result['archive_sha256'], sha256(dest.read_bytes()).hexdigest())
+        original = studio.bundle
+        def intervening(*args):
+            feature.write_text("<?php // second version\n", encoding='utf-8')
+            return original(*args)
+        with patch.object(studio, 'bundle', intervening), self.assertRaisesRegex(ValueError, 'changed'):
+            studio.review_bundle(project, self.php, baseline, self.root/'race.zip')
+
     def setUp(self):
         d = tempfile.TemporaryDirectory()
         self.addCleanup(d.cleanup)

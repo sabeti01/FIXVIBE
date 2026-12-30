@@ -1,0 +1,30 @@
+[Unit]
+Description=FIXVIBE single-site WP-CLI operator service
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=fxv-runner
+Group=fxv-runner
+WorkingDirectory=/opt/fxv-host
+EnvironmentFile=/srv/fxv-private/binding/operator.env
+ExecStart=/opt/fxv-host/venv/bin/python -B runner.py --config /srv/fxv-private/binding/settings.json serve
+Restart=on-failure
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+ReadWritePaths=/srv/fxv-private/binding/state
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+TasksMax=24
+LimitNOFILE=128
+LimitFSIZE=64M
+
+[Install]
+WantedBy=multi-user.target

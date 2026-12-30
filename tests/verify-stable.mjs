@@ -27,7 +27,7 @@ export function evaluate({rows,manifest,root,stage='limited',version,expectedCom
      else need(false,id+' digest '+path)
    }catch{need(false,id+' missing '+path)}
  }
- need(/^[67]\.\d+\.\d+$/.test(version)&&manifest.version===version,'stable version')
+ need(/^[678]\.\d+\.\d+$/.test(version)&&manifest.version===version,'stable version')
  need(/^[a-f0-9]{40}$/.test(expectedCommit)&&manifest.commit===expectedCommit,'source commit')
  need(hex.test(manifest.contract),'contract')
  need(manifest.securityReviewed===true&&manifest.rollbackRehearsed===true&&manifest.authorized?.[stage]===true,'security, recovery or authorization')

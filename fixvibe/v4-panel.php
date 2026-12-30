@@ -110,6 +110,9 @@ function v4_panel(){
     <input type="hidden" name="fxv_epoch" value="<?=(int)($policy['epoch']??0)?>">
     <div class="fxv-editorial-start">
     <button type="button" data-editorial-start><?=esc_html(onboarding_text('Select tools for titles and excerpts','انتخاب ابزارهای ویرایش عنوان و خلاصه'))?></button>
+    <?php if(v4_available('host_wp_core',$uid)):?>
+    <button type="button" data-host-start><?=esc_html(onboarding_text('Add WP-CLI read tools','افزودن ابزارهای خواندن WP-CLI'))?></button>
+    <?php endif;?>
     <small data-editorial-note aria-live="polite" data-ok="<?=esc_attr(onboarding_text('Review the selection and save to continue.','برای ادامه، انتخاب‌ها را بررسی و ذخیره کنید.'))?>" data-partial="<?=esc_attr(onboarding_text('Some tools are unavailable or manually disabled.','برخی ابزارها در دسترس نیستند یا دستی خاموش شده‌اند.'))?>"></small>
     </div>
     <div class="v4controls"><input type="search" placeholder="<?=onboarding_text('Find tools','جست‌وجوی ابزار')?>" aria-label="<?=onboarding_text('Find tools','جست‌وجوی ابزار')?>">

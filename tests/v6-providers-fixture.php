@@ -63,7 +63,7 @@ add_filter('pre_http_request',static function($prev,$args,$url){
     }
     if($url!=='https://provider.invalid/v1/host'||$data['site']!==Fixvibe\site_identity())throw new RuntimeException('Invalid provider route');
     $op=$data['operation'];
-    $read=in_array($op,['inventory','history','status','health'],true);
+    $read=in_array($op,['inventory','history','status','health','wp_core','wp_plugins','wp_themes','wp_counts'],true);
     return $ok(['site'=>$site,'ok'=>true,'operation'=>$op,'request_id'=>$request,'status'=>$read?'completed':'pending_approval',
        'data'=>['runner_connected'=>true,'address'=>'must_stay_hidden','token'=>'must_stay_hidden']]);
 },20,3);

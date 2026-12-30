@@ -249,6 +249,26 @@ def bundle(folder, php, output):
     return sha256(target.read_bytes()).hexdigest()
 
 
+def review_bundle(folder, php, previous, output):
+    """Link a change list to the actual ZIP bytes. No install or network step."""
+    changes = compare(folder, php, previous)
+    if not any(changes[key] for key in ('added', 'changed', 'removed')):
+        raise ValueError('no changes since baseline')
+    expected = changes['snapshot']
+    checksum = bundle(folder, php, output)
+    prefix = expected['project'] + '/'
+    with ZipFile(output) as z:
+        entries = z.infolist()
+        if len(entries) != len(expected['files']) or any(
+                not entry.filename.startswith(prefix)
+                or expected['files'].get(entry.filename[len(prefix):]) != sha256(z.read(entry)).hexdigest()
+                for entry in entries) or len({entry.filename for entry in entries}) != len(entries):
+            raise ValueError('project changed while bundling; discard archive')
+    if sha256(Path(output).read_bytes()).hexdigest() != checksum or snapshot(folder, php) != expected:
+        raise ValueError('review no longer current; discard archive')
+    return {**changes, 'archive_sha256': checksum, 'state': 'ready_for_review'}
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest='command', required=True)
@@ -261,12 +281,14 @@ if __name__ == '__main__':
     owned.add_argument('parent')
     owned.add_argument('php')
     owned.add_argument('--confirm-owner', required=True, action='store_true')
-    for action in ('snapshot', 'compare'):
+    for action in ('snapshot', 'compare', 'review'):
         index = commands.add_parser(action)
         index.add_argument('project')
         index.add_argument('php')
-        if action == 'compare':
+        if action in ('compare', 'review'):
             index.add_argument('previous')
+        if action == 'review':
+            index.add_argument('output')
     review = commands.add_parser('bundle')
     review.add_argument('project')
     review.add_argument('php')
@@ -280,6 +302,8 @@ if __name__ == '__main__':
         print(json.dumps(snapshot(args.project, args.php), sort_keys=True))
     elif args.command == 'compare':
         print(json.dumps(compare(args.project, args.php, args.previous), sort_keys=True))
+    elif args.command == 'review':
+        print(json.dumps(review_bundle(args.project, args.php, args.previous, args.output), sort_keys=True))
     else:
         print(bundle(args.project, args.php, args.output))
 
