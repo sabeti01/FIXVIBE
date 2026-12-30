@@ -432,7 +432,7 @@ async function run(browser,cookie,width,layoutLanguage){
    await state(true)
    await page.goto(pageURL)
    await geometry()
-   await policy.locator('summary').click()
+   await policy.locator(':scope > summary').click()
    assert.equal(await profile.locator('[value=public_v4]').count(),0)
    const checked=page.waitForNavigation({waitUntil:'load'})
    await policy.locator('button[name=fxv_gateway_test]').click()
@@ -450,6 +450,12 @@ async function run(browser,cookie,width,layoutLanguage){
    assert.deepEqual(Object.keys(initial).sort(),Object.keys(registry).sort())
    assert.deepEqual(Object.keys(initial).filter(k=>initial[k].value!=='off').sort(),['capabilities','operation_status','read_content','site_info'])
    assert.ok(initial.plugin_activate.disabled&&initial.shop_edit.disabled)
+   await policy.locator('[data-editorial-start]').click()
+   const selection=await values()
+   assert.deepEqual(Object.keys(initial).filter(k=>selection[k].value!==initial[k].value).sort(),['operation_rollback','post_revise','post_summary'])
+   assert.equal(selection.post_revise.value,'review')
+   assert.equal(await policy.locator('input[name=fxv_confirm]').isChecked(),false)
+   assert.ok(await policy.locator('[data-editorial-note]').innerText())
    for(const [name,reason] of [['host_snapshot','bound_host'],['visual_check','bound_qa'],['plugin_patch','approved_plugin_assets'],['plugin_activate','independent_recovery']]){
      assert.equal(await field(name).isDisabled(),true)
      assert.equal(await field(name).getAttribute('data-blocked-by'),reason,name)
@@ -522,12 +528,36 @@ async function run(browser,cookie,width,layoutLanguage){
    await Promise.all([page.waitForNavigation({waitUntil:'load'}),stop.click()])
    assert.equal(new URL(page.url()).pathname,'/wp-admin/admin.php')
    assert.equal(await stop.count(),0)
+   const postProposal=await php.run({code:start+load+`
+     wp_set_current_user(1);
+     $kid='abcdef0123456789';
+     $key=Fixvibe\\raw_option('fxv_keys')[$kid];
+     $ctx=['actor'=>hash('sha256','panel'),'grant'=>wp_generate_uuid4(),'proof'=>'panel-fixture','direct'=>false];
+     $article=wp_insert_post(['post_type'=>'post','post_status'=>'publish','post_title'=>'Panel article','post_content'=>'Original']);
+     $view=Fixvibe\\v4_post_summary($article);
+     $r=Fixvibe\\v4_submit('post_revise',['id'=>$article,'sha256'=>$view['sha256'],'input'=>['title'=>'Panel title']],$kid,$key,wp_generate_uuid4(),$ctx);
+     echo $r['operation_id'];`})
+   assert.match(postProposal.text,/^[0-9a-f-]{36}$/)
+   await page.goto(pageURL+'&fxv_check='+postProposal.text)
+   const recurring=page.locator('#fxv-review-v4 details[open] details.fxv-routine')
+   await recurring.locator('summary').click()
+   assert.equal(await recurring.locator('input:checked').count(),0)
+   assert.equal(await recurring.locator('[value="member_role"],[value="php_project_batch"],[value="settings_patch"]').count(),0)
+   await recurring.locator('[value="post_revise"]').check()
+   await geometry()
+   await Promise.all([page.waitForNavigation({waitUntil:'load'}),recurring.locator('button').click()])
+   const revoke=page.locator('form:has(input[value=end_routine]) button')
+   await revoke.waitFor()
+   await geometry()
+   await Promise.all([page.waitForNavigation({waitUntil:'load'}),revoke.click()])
+   assert.equal(await revoke.count(),0)
+   console.log('PASS saved editorial access initially unchecked, explicit choice and revoke at '+width+'px')
    const check=await php.run({code:start+load+`
-     echo (get_option('fxv_session_1')||get_option('fxv_draft_rules_1'))?'active':'stopped';
+     echo (get_option('fxv_routines_1')||get_option('fxv_session_1')||get_option('fxv_draft_rules_1'))?'active':'stopped';
      delete_option('fxv_keys');`})
    assert.equal(check.text,'stopped')
    console.log('PASS session consent and immediate stop in WordPress at '+width+'px')
-   await policy.locator('summary').click()
+   await policy.locator(':scope > summary').click()
    await save('disable')
    assert.equal(dialogs.length,1,'disable confirmation required')
    assert.deepEqual(await state(),{epoch:2,tools:{},ttl:0})

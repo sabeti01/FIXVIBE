@@ -30,7 +30,7 @@ if(args.join(' ')==='mcp get fixvibe --json'){
    let data
    if(p.server!=='fixvibe')process.exit(4)
    if(p.tool==='connection_status'&&p.arguments.verify===true)data={verified:true,site,profile:'public_v4',permissions:{site_info:'read',draft_create:'review'}}
-   else if(p.tool==='site_info'&&p.arguments.site===site)data={site:process.env.MISMATCH?'wrong.example':site,fixvibe:'6.0.0-rc.6'}
+   else if(p.tool==='site_info'&&p.arguments.site===site)data={site:process.env.MISMATCH?'wrong.example':site,fixvibe:'7.0.0-rc.1'}
    else process.exit(4)
    result={content:[{type:'text',text:JSON.stringify(data)}]}
   }else if(q.method!=='initialize')process.exit(4)

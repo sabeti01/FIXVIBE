@@ -1,6 +1,7 @@
 // Public deployment only. The Sites edge authenticates the visitor, not the browser.
 import {hash,un,vault,wp,remote,unpack,id,Problem,problem} from './core.js'
 import {EncryptJWT,jwtDecrypt} from 'jose'
+import {editorial} from './v7-routines.js'
 import {registry,compatible} from './v4-catalog.js'
 
 export const origin='https://fixvibe-connect.fixam01.chatgpt.site'
@@ -121,6 +122,7 @@ export function validMode(name,mode){
 export function dependentScopes(modes){
  const result={...modes}
  if(result.operation_status!=='read')for(const [k,v] of Object.entries(result))if(v!=='read')delete result[k]
+ if(!editorial.every(k=>result[k]))delete result.editorial_update
  if(result.seo_read!=='read')delete result.seo_batch
  if(result.read_file!=='read')delete result.result_page
  if(!['write_file','edit_file','selective_patch','delete_file'].some(k=>result[k]==='review'))delete result.restore_file

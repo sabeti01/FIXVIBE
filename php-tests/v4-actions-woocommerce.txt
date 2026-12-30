@@ -38,5 +38,33 @@ $other->set_stock_quantity(9);
 $other->save();
 v4_refuse(fn()=>Fixvibe\v4_action_plan('shop_edit',$stale),'concurrent stock change rejected');
 v4_refuse(fn()=>Fixvibe\v4_action_plan('shop_edit',array_replace($payload($child,'22'),['input'=>['customer_note'=>'unsupported']])),'deny unsupported field');
+// A recurring price decision is pinned to one product and the original
+// approved amount. Repeated small edits cannot compound the allowed range.
+Fixvibe\v4_ledger_install();
+Fixvibe\v4_set_policy(['shop_edit'=>'review','operation_rollback'=>'review','operation_status'=>'read']);
+$shopKey='abcdef0123456789';
+$key=['name'=>'Shop test','user'=>1,'until'=>time()+DAY_IN_SECONDS,'mode'=>'review','central'=>true,
+    'product'=>true,'hash'=>hash('sha256','fixture'),'profile'=>'public_v4','v4'=>Fixvibe\v4_current_policy(1)];
+update_option('fxv_keys',[$shopKey=>$key],false);
+$actor=['actor'=>hash('sha256','shop'),'grant'=>wp_generate_uuid4(),'proof'=>'fixture-shop','direct'=>false];
+add_filter('pre_http_request',function($prev,$args,$url){
+    if($url!==Fixvibe\CENTRAL_GATEWAY.'/api/grant/check')return $prev;
+    $body=json_decode($args['body'],true);
+    if(($body['proof']??'')!=='fixture-shop'||empty($body['routine']))return new WP_Error('invalid');
+    unset($body['proof']);
+    return ['response'=>['code'=>200],'body'=>wp_json_encode(['valid'=>true]+$body),'headers'=>[]];
+},1,3);
+$product=$make(new WC_Product_Simple(),'Regular product','80');
+$change=fn($n,$amount)=>Fixvibe\v4_submit('shop_edit',$payload($n,$amount),$shopKey,$key,wp_generate_uuid4(),$actor);
+$_COOKIE[LOGGED_IN_COOKIE]=wp_generate_auth_cookie(1,time()+600,'logged_in');
+$_SERVER['REQUEST_METHOD']='POST';
+$requested=$change($product,'100');
+ensure_v4($requested['status']==='awaiting_approval','manual price baseline');
+$op=$requested['operation_id'];
+$decision=Fixvibe\v4_decide($op,'routine',Fixvibe\v4_review_nonce($op,'routine'),['shop_edit']);
+ensure_v4(!empty($decision['session_started'])&&$price($product)===100.0,'approved price baseline');
+ensure_v4($change($product,'109')['status']==='verified'&&$price($product)===109.0,'within original price range');
+ensure_v4($change($product,'118')['status']==='awaiting_approval'&&$price($product)===109.0,'no cumulative price drift');
+ensure_v4($change($sibling,'101')['status']==='awaiting_approval'&&$price($sibling)===24.0,'no cross-product price decision');
 ensure_v4($emails===0,'no email requested');
 echo "PASS extension actions\n";

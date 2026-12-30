@@ -2,6 +2,7 @@
 namespace Fixvibe;
 defined('ABSPATH')||exit;
 require_once __DIR__.'/v5-drafts.php';
+require_once __DIR__.'/v7-routines.php';
 
 // Session decisions live in WordPress. An assistant cannot mint or renew one.
 const V5_SESSION_TOOLS=[
@@ -58,6 +59,7 @@ function v5_active($grant){
     return true;
 }
 function v5_match($r){
+    if($routine=v7_match($r))return $routine;
     if(!v5_eligible($r))return null;
     if($rule=v5_draft_match($r))return $rule;
     $grant=raw_option(v5_option($r['owner_id']));
@@ -69,6 +71,10 @@ function v5_match($r){
 function v5_consume($r){
     $grant=v5_match($r);
     v4_require($grant&&$grant['id']===$r['decision']['session'],'session_ended');
+    if(($grant['kind']??'')==='routine'){
+        log_event('FIXVIBE','routine • '.$r['name'].' • '.$r['operation_id']);
+        return;
+    }
     if(($grant['kind']??'')==='drafts'){
         log_event('FIXVIBE','draft rule • '.$r['name'].' • '.$r['operation_id']);
         return;
@@ -88,6 +94,7 @@ function v5_stop($id){
     }finally{v4_unlock($lock);}
 }
 function v5_banner(){
+    v7_banner();
     v5_draft_banner();
     $g=raw_option(v5_option(get_current_user_id()));
     if(!v5_active($g))return;

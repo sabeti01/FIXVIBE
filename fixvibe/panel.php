@@ -9,8 +9,8 @@ add_action('admin_menu',function(){
     $hook=add_menu_page('FIXVIBE','FIXVIBE','manage_options','fixvibe',__NAMESPACE__.'\panel','dashicons-rest-api',59);
     add_action("load-$hook",function(){
         nocache_headers();
-        wp_enqueue_style('fxv',plugins_url('panel.css',__FILE__),[],'6.0.0-rc.6');
-        wp_enqueue_script('fxv',plugins_url('panel.js',__FILE__),[],'6.0.0-rc.6',true);
+        wp_enqueue_style('fxv',plugins_url('panel.css',__FILE__),[],'7.0.0-rc.1');
+        wp_enqueue_script('fxv',plugins_url('panel.js',__FILE__),[],'7.0.0-rc.1',true);
     });
 });
 require_once __DIR__.'/session-trust.php';
@@ -87,6 +87,7 @@ function panel(){
             if($op==='develop')$notice=development_start($id,$keys);
             elseif(in_array($op,['pause_writes','resume_writes'],true))v5_set_pause($op==='pause_writes');
             elseif($op==='end_session'){v5_stop($id);$notice='نشست مدیریتی پایان یافت.';}
+            elseif($op==='end_routine'){v7_stop($id);$notice=onboarding_text('Saved editorial access revoked.','مجوز مستمر ویرایش لغو شد.');}
             elseif($op==='end_drafts'){v5_draft_stop($id);$notice='مجوز پیش‌نویس لغو شد.';}
             elseif(in_array($op,['php_open','php_drop','php_release','php_restore'],true))$notice=php_draft_action($op,$id,wp_unslash($_POST));
             elseif($op==='start_php')$notice=trust_start_php($id,wp_unslash($_POST));

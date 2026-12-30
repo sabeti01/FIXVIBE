@@ -109,9 +109,50 @@ export async function exercise({php,admin,mf,site,gateway,setup,first,ids,zip,co
  const paired=await setup(owner,'pair',ticket,'public_v4')
  assert.ok(paired.connected,'v4 pair '+JSON.stringify(paired.error))
  assert.equal(paired.sites[0].profile,'public_v4')
+ const approve=async(op,step=true)=>JSON.parse(await admin(`
+ $_COOKIE[LOGGED_IN_COOKIE]=wp_generate_auth_cookie(1,time()+600,'logged_in');
+ $op='${op}';
+ ${step?`Fixvibe\\v4_decide($op,'reauth',Fixvibe\\v4_review_nonce($op,'reauth'));
+ $_POST['redirect_to']=Fixvibe\\v4_review_url($op);
+ add_filter('send_auth_cookies','__return_false');
+ add_action('set_logged_in_cookie',function($c){$_COOKIE[LOGGED_IN_COOKIE]=$c;});
+ $p=wp_generate_password(24,true);wp_set_password($p,1);
+ wp_signon(['user_login'=>get_userdata(1)->user_login,'user_password'=>$p],true);
+ unset($_POST['redirect_to']);`:''}
+ echo wp_json_encode(Fixvibe\\v4_decide($op,'approve',Fixvibe\\v4_review_nonce($op,'approve')));`))
  if(process.env.FXV_TEST_CODEX_WP==='1'){
    const {testClient}=await import('./client-cli.mjs')
-   await testClient({mf,identity,site})
+   const exerciseRoutine=!compat&&process.env.FXV_TEST_ROUTINE_CLI==='1'
+   const permissions=switchWorker?{site_info:'read',read_content:'read'}:{site_info:'read',theme_status:'read'}
+   if(exerciseRoutine)Object.assign(permissions,{post_summary:'read',post_revise:'review',operation_rollback:'review',operation_status:'read',capabilities:'read'})
+   for(const name of Object.keys(permissions))assert.ok(selected.includes(name),name)
+   await testClient({mf,identity,site,permissions,wpVersion:switchWorker?'5.0.0-rc.3':pkg.version,
+     verifyActions:async call=>{
+       if(switchWorker)assert.equal((await call('read_content',{route:'/wp/v2/posts/'+ids.public})).data.id,ids.public)
+       if(!exerciseRoutine)return
+       assert.equal(site,'fixture.example.org')
+       const id=Number(await admin("echo wp_insert_post(['post_type'=>'post','post_status'=>'publish','post_title'=>'CLI original','post_content'=>'CLI sample']);"))
+       const view=()=>call('post_summary',{id})
+       const propose=async title=>call('post_revise',{id,sha256:(await view()).sha256,input:{title},request_id:randomUUID()})
+       const first=await propose('CLI reviewed')
+       assert.equal(first.status,'awaiting_approval')
+       const consent=JSON.parse(await admin(`
+        $_COOKIE[LOGGED_IN_COOKIE]=wp_generate_auth_cookie(1,time()+600,'logged_in');
+        $op='${first.operation_id}';
+        echo wp_json_encode(Fixvibe\\v4_decide($op,'routine',Fixvibe\\v4_review_nonce($op,'routine'),['post_revise']));`))
+       assert.equal(consent.session_started,true)
+       const automatic=await propose('CLI automatic')
+       assert.equal(automatic.status,'verified')
+       assert.equal(automatic.approval,'owner_routine')
+       assert.equal((await view()).title,'CLI automatic')
+       await admin("Fixvibe\\v7_stop(array_values(Fixvibe\\raw_option(Fixvibe\\v7_option(1)))[0]['id']);")
+       assert.equal((await propose('After revoke')).status,'awaiting_approval')
+       const restore=await call('operation_rollback',{request_id:randomUUID(),original_id:automatic.request_id})
+       assert.equal(restore.status,'awaiting_approval')
+       assert.equal((await approve(restore.operation_id)).status,'verified')
+       assert.equal((await view()).title,'CLI reviewed')
+       console.log('PASS real Codex temporary profile, disposable WordPress, saved approval, edit, independent reread, revoke and reviewed rollback')
+     }})
  }
  assert.equal((await post('/mcp',{jsonrpc:'2.0',id:1,method:'tools/call',params:{name:'site_info',arguments:{site}}},identity).then(r=>r.json())).result.isError,true)
  const {client_id}=await (await post('/oauth/register',{redirect_uris:[callback],token_endpoint_auth_method:'none'})).json()
@@ -226,17 +267,6 @@ export async function exercise({php,admin,mf,site,gateway,setup,first,ids,zip,co
  if(names.includes('discover_abilities'))assert.equal((await call('discover_abilities')).executable,false)
  await call('settings_patch',{request_id:randomUUID(),input:{siteurl:'https://example.org'}},true)
  console.log('PASS ZIP → pair → OAuth PKCE → public MCP, '+names.length+' granted tools across '+pageCount+' pages; disabled grants, admin routes, nested arguments and private reads denied')
- const approve=async(op,step=true)=>JSON.parse(await admin(`
- $_COOKIE[LOGGED_IN_COOKIE]=wp_generate_auth_cookie(1,time()+600,'logged_in');
- $op='${op}';
- ${step?`Fixvibe\\v4_decide($op,'reauth',Fixvibe\\v4_review_nonce($op,'reauth'));
- $_POST['redirect_to']=Fixvibe\\v4_review_url($op);
- add_filter('send_auth_cookies','__return_false');
- add_action('set_logged_in_cookie',function($c){$_COOKIE[LOGGED_IN_COOKIE]=$c;});
- $p=wp_generate_password(24,true);wp_set_password($p,1);
- wp_signon(['user_login'=>get_userdata(1)->user_login,'user_password'=>$p],true);
- unset($_POST['redirect_to']);`:''}
- echo wp_json_encode(Fixvibe\\v4_decide($op,'approve',Fixvibe\\v4_review_nonce($op,'approve')));`))
  if(adapters){
    const {exerciseExpandedTools}=await import('./v6-tools-wordpress.mjs')
    await exerciseExpandedTools({call,approve,admin,names,renewGrant,adapters:true})
@@ -376,6 +406,49 @@ export async function exercise({php,admin,mf,site,gateway,setup,first,ids,zip,co
  await undo(edit.request_id)
  assert.equal((await call('post_summary',{id:ids.public})).title,article.title)
  console.log('PASS title-only review and restore preserve public article')
+ if(!compat&&names.includes('post_revise')&&names.includes('operation_rollback')){
+   const state7=async()=>(await call('capabilities',{query:'post_revise'})).tools.post_revise
+   const published=await call('capabilities',{query:'post_revise'})
+   assert.equal(published.tools.post_revise.execution,'review')
+   assert.equal(published.gateway_version,pkg.version)
+   assert.match(published.connection_ref,/^[a-f0-9]{12}$/)
+   assert.equal(published.installation_id,live.installation_id)
+   assert.equal(published.contract,live.contract)
+   const revise=async title=>({id:ids.public,sha256:(await call('post_summary',{id:ids.public})).sha256,input:{title},request_id:randomUUID()})
+   const initial=await call('post_revise',await revise('First selection'))
+   assert.equal(initial.status,'awaiting_approval')
+   const accepted=JSON.parse(await admin(`
+     $_COOKIE[LOGGED_IN_COOKIE]=wp_generate_auth_cookie(1,time()+600,'logged_in');
+     $op='${initial.operation_id}';
+     echo wp_json_encode(Fixvibe\\v4_decide($op,'routine',Fixvibe\\v4_review_nonce($op,'routine'),['post_revise']));`))
+   assert.equal(accepted.session_started,true,JSON.stringify(accepted))
+   await renewGrant(true)
+   const scope=await state7()
+   assert.equal(scope.execution,'automatic_if_eligible')
+   assert.ok(scope.fields.includes('title'))
+   assert.equal((await call('capabilities',{query:'settings_patch'})).tools.settings_patch.execution,'review')
+   const edit7=await revise('Same assistant after refresh')
+   const finish=await call('post_revise',edit7)
+   assert.equal(finish.status,'verified',JSON.stringify(finish))
+   assert.equal(finish.approval,'owner_routine')
+   assert.equal((await call('post_revise',edit7)).operation_id,finish.operation_id)
+   assert.equal((await call('post_summary',{id:ids.public})).title,edit7.input.title)
+   assert.equal(await admin("Fixvibe\\v7_stop(array_values(Fixvibe\\raw_option(Fixvibe\\v7_option(1)))[0]['id']);echo 'stopped';"),'stopped')
+   assert.equal((await state7()).execution,'review')
+   assert.equal((await call('post_revise',await revise('Stopped'))).status,'awaiting_approval')
+   await undo(finish.request_id)
+   assert.equal((await call('post_summary',{id:ids.public})).title,'First selection')
+   await admin("Fixvibe\\v5_set_pause(true);")
+   const paused=await call('connection_status',{verify:true})
+   assert.equal(paused.writes_paused,true)
+   assert.equal(paused.permissions.post_revise,undefined)
+   const blocked=await call('capabilities',{query:'post_revise'})
+   assert.equal(blocked.reason,'writes_disabled')
+   assert.equal(blocked.writes_enabled,false)
+   await admin("Fixvibe\\v5_set_pause(false);")
+   assert.equal((await state7()).execution,'review')
+   console.log('PASS owner routine, current OAuth proof, effective access, refresh, replay, revoke, pause and undo over MCP')
+ }
  const old=await admin("echo get_option('blogname');")
  const pending=await call('settings_patch',{input:{blogname:'Do not apply'},request_id:randomUUID()})
  assert.equal(pending.status,'awaiting_approval')

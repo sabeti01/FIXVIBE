@@ -20,7 +20,7 @@ import {metadata,resource} from '../src/central-oauth.js'
 
 // An isolated WordPress test can also provide its already-paired Worker.
 // In that mode only the external identity and loopback transport are simulated.
-function wordpressIssuer({mf,identity}){
+function wordpressIssuer({mf,identity,permissions}){
  const post=async(path,data,consent=false)=>{
   const json=path==='/oauth/register'
   return mf.dispatchFetch(origin+path,{method:'POST',redirect:'manual',
@@ -35,7 +35,7 @@ function wordpressIssuer({mf,identity}){
    const flow=(await page.text()).match(/name="flow" value="([^"]+)"/)?.[1]
    assert.ok(flow,'Missing WordPress CLI consent')
    return {async submit(){
-    const r=await post('/oauth/authorize',{flow,choice:'allow',site_0:'1',tool_0_site_info:'1',tool_0_theme_status:'1'},true)
+    const r=await post('/oauth/authorize',{flow,choice:'allow',site_0:'1',...Object.fromEntries(Object.keys(permissions).map(k=>['tool_0_'+k,'1']))},true)
     assert.equal(r.status,303)
     return new URL(r.headers.get('Location'))
    }}
@@ -127,17 +127,18 @@ async function callWithCodex(){
   assert.equal(verified.site,wp?.site??'example.org/shop')
   assert.equal(verified.verified,true)
   if(wp){
-   assert.deepEqual(verified.permissions,{site_info:'read',theme_status:'read'})
-   const read=async tool=>{
-    const r=await rpc('mcpServer/tool/call',{threadId:thread.id,server:'fixvibe',tool,arguments:{site:wp.site}})
+   assert.deepEqual(verified.permissions,wp.permissions)
+   const read=async (tool,args={})=>{
+    const r=await rpc('mcpServer/tool/call',{threadId:thread.id,server:'fixvibe',tool,arguments:{site:wp.site,...args}})
     assert.ok(!r.isError,tool+' failed')
     return JSON.parse(r.content[0].text)
    }
    const info=await read('site_info')
-   assert.equal(info.fixvibe,pkg.version)
+   assert.equal(info.fixvibe,wp.wpVersion)
    assert.equal(info.title,'Central editorial fixture')
-   assert.ok((await read('theme_status')).items.length)
-   console.log('PASS Codex app-server to compiled central gateway to WordPress ZIP, exact grant, site and theme')
+   if(wp.permissions.theme_status)assert.ok((await read('theme_status')).items.length)
+   if(wp.verifyActions)await wp.verifyActions(read)
+   console.log('PASS Codex app-server to compiled central gateway and WordPress ZIP, exact grant and site',info.fixvibe)
    return
   }
   assert.deepEqual(verified.permissions,{site_info:'read'})

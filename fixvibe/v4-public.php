@@ -2,11 +2,13 @@
 namespace Fixvibe;
 defined('ABSPATH')||exit;
 require_once __DIR__.'/v4-registry.php';
+require_once __DIR__.'/v7-policy.php';
 require_once __DIR__.'/v4-ledger.php';
 require_once __DIR__.'/v4-actions.php';
 require_once __DIR__.'/v4-packages.php';
 require_once __DIR__.'/v4-projections.php';
 require_once __DIR__.'/v4-panel.php';
+require_once __DIR__.'/v7-editorial.php';
 require_once __DIR__.'/v6-drafts.php';
 require_once __DIR__.'/v6-tools.php';
 
@@ -50,7 +52,9 @@ function v4_gateway_check(&$detail=null,$require_v4=true,$allow_previous=false){
     if($require_v4){
         if(!is_array($data['profiles']??null)||!in_array('public_v4',$data['profiles'],true))return 'incompatible';
         $revision=$data['revision']??null;
-        if($allow_previous&&$revision===V6_CLASSIC&&in_array($data['version']??null,['6.0.0-rc.2','6.0.0-rc.3','6.0.0-rc.4'],true)
+        if($allow_previous&&$revision===V7_PREVIOUS&&($data['form_handoff']??false)===true&&($data['review_rollout']??false)===true){
+            $detail['rc6']=true;
+        }elseif($allow_previous&&$revision===V6_CLASSIC&&in_array($data['version']??null,['6.0.0-rc.2','6.0.0-rc.3','6.0.0-rc.4'],true)
             &&($data['form_handoff']??false)===true&&($data['review_rollout']??false)===true){
             $detail['classic']=true;
         }elseif($allow_previous&&$revision===V6_RC5&&($data['form_handoff']??false)===true&&($data['review_rollout']??false)===true){
@@ -111,6 +115,7 @@ function v4_available($name,$uid){
 function v4_blocker($name,$uid){
     $item=v4_registry()[$name]??null;
     if(!$item||$item['disabled_reason'])return 'unsupported';
+    if(in_array($name,['editorial_state','editorial_update'],true)&&(!class_exists('WP_HTML_Tag_Processor')||!method_exists('WP_HTML_Tag_Processor','set_attribute')))return 'html_processor';
     if(in_array($name,V6_ALL_PHP,true)){
         if(is_multisite())return 'single_site';
         if(!wp_is_file_mod_allowed('fixvibe'))return 'file_mods';
@@ -150,7 +155,7 @@ function v4_set_policy($selected,$minutes=0,$expected=null,$revision=V4_REVISION
         $tools[$name]=$mode;
     }
     $direct=in_array('direct_low_risk',$tools,true);
-    if(in_array($revision,[V6_CLASSIC,V6_RC5],true)){
+    if(in_array($revision,[V6_CLASSIC,V6_RC5,V7_PREVIOUS],true)){
         v4_require($expected===0&&!$direct&&!$minutes&&$tools&&$tools===v6_launch_policy(),'policy_denied');
     }elseif($revision!==V4_REVISION){
         v4_require($revision===V6_PREVIOUS&&$expected===0&&!$direct&&!$minutes&&$tools
@@ -160,6 +165,7 @@ function v4_set_policy($selected,$minutes=0,$expected=null,$revision=V4_REVISION
     if(array_intersect(V6_PROJECT_TOOLS,array_keys($tools)))v4_require(!array_diff(V6_ALL_PHP,array_keys($tools)),'incomplete_project_permissions');
     v4_require(!$direct||in_array($minutes,[15,60,240],true),'direct_expiry_required');
     if($tools&&array_diff($tools,['read']))v4_require(isset($tools['operation_status']),'status_required');
+    if(isset($tools['editorial_update']))v4_require(!array_diff(v7_dependencies(),array_keys($tools)),'incomplete_editorial_permissions');
     if(isset($tools['result_page']))v4_require(isset($tools['read_file']),'read_file_required');
     if(isset($tools['restore_file']))v4_require((bool)array_intersect(['write_file','edit_file','selective_patch','delete_file'],array_keys($tools)),'asset_edit_required');
     $token=v4_lock();
@@ -188,7 +194,7 @@ function v4_live_key($kid,$key){
         &&$live['profile']==='public_v4'&&$live['v4']===v4_current_policy($live['user']),'reconnect_required');
     return $live['v4'];
 }
-function v4_guard($kid,$key,$name,$ctx,$request_id,$effect=false){
+function v4_guard($kid,$key,$name,$ctx,$request_id,$effect=false,$routine=false){
     $v=v4_live_key($kid,$key);
     $mode=$v['tools'][$name]??null;
     v4_require($mode&&get_current_user_id()===(int)$key['user']&&v4_available($name,$key['user']),'tool_denied');
@@ -200,6 +206,7 @@ function v4_guard($kid,$key,$name,$ctx,$request_id,$effect=false){
         v4_require($mode!=='read'&&v4_uuid_ok($request_id)&&$ctx['proof']!==''&&(!$ctx['direct']||$mode==='direct_low_risk'),'grant_denied');
         $expected=['tool'=>$name,'request_id'=>$request_id,'installation_id'=>$v['installation_id'],'epoch'=>$v['epoch'],
             'actor'=>$ctx['actor'],'grant'=>$ctx['grant'],'direct'=>$ctx['direct']];
+        if($routine)$expected['routine']=true;
         $reply=wp_safe_remote_post(CENTRAL_GATEWAY.'/api/grant/check',['method'=>'POST','redirection'=>0,'timeout'=>8,'sslverify'=>true,
             'headers'=>['Content-Type'=>'application/json'],'limit_response_size'=>4096,'body'=>wp_json_encode($expected+['proof'=>$ctx['proof']])]);
         v4_require(!is_wp_error($reply)&&wp_remote_retrieve_response_code($reply)===200,'grant_unavailable');
@@ -239,14 +246,17 @@ function v4_status_live($kid,$key){
         $tools[$name]=$mode==='direct_low_risk'&&$v['direct_until']<=time()?'review':$mode;
     }
     return ['profile'=>'public_v4','central'=>true,'review'=>true,'read'=>true,'management'=>false,'draft_direct'=>false,
-        'tools'=>(object)$tools,'fixvibe'=>'6.0.0-rc.6','expires'=>gmdate('c',$key['until'])]+$v;
+        'tools'=>(object)$tools,'writes_paused'=>v5_writes_paused(),'fixvibe'=>'7.0.0-rc.1','expires'=>gmdate('c',$key['until'])]+$v;
 }
 function v4_read($name,$args,$kid,$key,$ctx){
     if(v6_extra($name))return v6_tool_read($name,$args,$kid,$key,$ctx);
     switch($name){
+        case 'editorial_state':return v7_editorial_read($args);
         case 'php_draft_slice':return v6_php_slice($args,$kid,$key,$ctx);
-        case 'site_info':return ['site'=>site_identity(),'url'=>home_url(),'title'=>wp_strip_all_tags(get_bloginfo('name')),'wordpress'=>get_bloginfo('version'),'fixvibe'=>'6.0.0-rc.6','profile'=>'public_v4'];
-        case 'capabilities':return v4_status_live($kid,$key);
+        case 'site_info':return ['site'=>site_identity(),'url'=>home_url(),'title'=>wp_strip_all_tags(get_bloginfo('name')),'wordpress'=>get_bloginfo('version'),'fixvibe'=>'7.0.0-rc.1','profile'=>'public_v4'];
+        case 'capabilities':
+            $g=v7_local($kid,$key,$ctx);
+            return ['routine_tools'=>$g['tools']??[],'connection_ref'=>substr(v4_ledger_scope($kid,$key,$ctx),0,12)]+v4_status_live($kid,$key);
         case 'diagnose':return ['site'=>site_identity(),'https'=>is_ssl(),'permalinks'=>(bool)get_option('permalink_structure'),'multisite'=>is_multisite(),
             'recovery'=>v4_recovery_ready('package_update'),'wordpress'=>get_bloginfo('version'),'php'=>PHP_MAJOR_VERSION.'.'.PHP_MINOR_VERSION,'cron_disabled'=>defined('DISABLE_WP_CRON')&&DISABLE_WP_CRON];
         case 'operation_status':return v4_status($args['original_id'],$kid,$key,$ctx);

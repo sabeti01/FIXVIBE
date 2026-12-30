@@ -66,6 +66,7 @@ function v4_receipt($r){
         'changed_fields'=>array_values($r['plan']['preview']['changed_fields']??[]),'backup_id'=>$r['backup_id'],'trace_id'=>$op,
         'plan_hash'=>$r['plan_hash'],'rollback_available'=>$state==='verified'&&$r['undo_scope']&&($r['plan']['rollback']??false)===true
     ];
+    if(!empty($r['decision']['routine']))$out['approval']='owner_routine';
     if($r['mode']==='dry_run')$out['plan_id']=$op;
     if(isset($r['original_plan_hash']))$out['original_plan_hash']=$r['original_plan_hash'];
     if($r['name']==='operation_rollback')$out['original_id']=$r['args']['original_id'];
@@ -199,7 +200,7 @@ function v4_submit($name,$args,$kid,$key,$request_id,$ctx,$mode='submit',$plan_i
         $session=v5_match($r);
         if($session){
             $r['decision']=['binding'=>v4_approval_binding($r,'approve'),'approver'=>$session['owner'],
-                'session'=>$session['id'],'origin'=>$session['origin'],'at'=>time()];
+                'session'=>$session['id'],'routine'=>($session['kind']??'')==='routine','origin'=>$session['origin'],'at'=>time()];
             return v4_run($r,$lock,false);
         }
         return v4_receipt($r);
@@ -265,7 +266,7 @@ function v4_run(&$r,$lock,$direct){
         }
         // The gateway revalidates the live OAuth grant for the exact request.
         // No OAuth credential is kept in WordPress. An outage stops the write.
-        $mode=v4_guard($kid,$key,$r['name'],$ctx,$r['request_id'],true);
+        $mode=v4_guard($kid,$key,$r['name'],$ctx,$r['request_id'],true,!empty($r['decision']['routine']));
         v4_require(!$direct||v4_can_direct($r,$key,$mode),'direct_disabled');
         $fresh=raw_option('fxv_keys')[$kid]??null;
         v4_require($fresh&&$fresh===$key&&owner($fresh),'scope_changed');
@@ -302,6 +303,8 @@ function v4_run(&$r,$lock,$direct){
         if(in_array($r['state'],['planned','awaiting_approval','queued'],true)){
             $reason=in_array($error->getMessage(),['plan_changed','target_changed','member_changed','restore_conflict','role_state_changed','creation_already_observed'],true)?'plan_changed':'precondition_failed';
             v4_transition($r,time()<$r['expires']?'denied':'expired',$reason);
+        }elseif($r['state']==='executing'&&$error->getMessage()==='editorial_reverted'&&($r['name']==='editorial_update'||($r['plan']['restore']['name']??'')==='editorial_update')){
+            v4_transition($r,'failed','editorial_reverted');
         }elseif($r['state']==='executing')v4_transition($r,'unknown','outcome_uncertain');
         elseif($r['state']==='applied')v4_transition($r,'verification_failed','verification_failed');
         else throw $error;
@@ -383,7 +386,7 @@ function v4_step_up_ok($r){
     return ($session['fxv_approval']??null)===v4_approval_binding($r,'approve');
 }
 function v4_decide($op,$decision,$nonce,$tools=[]){
-    v4_require(($_SERVER['REQUEST_METHOD']??'')==='POST'&&is_string($nonce)&&in_array($decision,['reauth','approve','reject','session','drafts'],true),'invalid_review');
+    v4_require(($_SERVER['REQUEST_METHOD']??'')==='POST'&&is_string($nonce)&&in_array($decision,['reauth','approve','reject','session','drafts','routine'],true),'invalid_review');
     $lock=v4_lock();
     try{
         if($decision!=='reject')v5_require_writes();
@@ -402,12 +405,17 @@ function v4_decide($op,$decision,$nonce,$tools=[]){
             return ['status'=>'reauth'];
         }
         $session=null;
-        if(in_array($decision,['session','drafts'],true)){
-            $session=$decision==='drafts'?v5_draft_prepare($r,$tools):v5_prepare_session($r,$tools);
+        if(in_array($decision,['session','drafts','routine'],true)){
+            $session=match($decision){
+                'routine'=>v7_prepare($r,$tools),
+                'drafts'=>v5_draft_prepare($r,$tools),
+                default=>v5_prepare_session($r,$tools)
+            };
             $binding=v4_approval_binding($r,'approve');
         }
         $r['decision']=['binding'=>$binding,'approver'=>get_current_user_id(),'at'=>time()];
         if($session)$r['decision']['starts_session']=$session['tools'];
+        if($decision==='routine')$r['decision']['routine']=true;
         if($decision==='reject'){
             v4_transition($r,'rejected');
             return v4_receipt($r);
@@ -416,7 +424,12 @@ function v4_decide($op,$decision,$nonce,$tools=[]){
         $result=v4_run($r,$lock,false);
         if($session&&$result['status']==='verified'){
             v4_fence($lock);
-            if($decision==='drafts'?v5_draft_save($session):(v5_active($session)&&update_option(v5_option($session['owner']),$session,false))){
+            $saved=match($decision){
+                'routine'=>v7_save($session,$r),
+                'drafts'=>v5_draft_save($session),
+                default=>v5_active($session)&&update_option(v5_option($session['owner']),$session,false)
+            };
+            if($saved){
                 log_event('FIXVIBE','start • '.$op.' • '.implode(',',$session['tools']));
                 $result['session_started']=true;
             }else $result['session_started']=false;
@@ -500,6 +513,7 @@ function v4_review_panel(){
                 echo '<p>برای تأیید این تغییر حساس، یک بار دیگر وارد وردپرس شوید. پس از ورود، همین درخواست را جداگانه تأیید کنید.</p>';
                 v4_review_form($op,'reauth','ورود دوباره به وردپرس');
             }else v4_review_form($op,'approve','تأیید و اجرای همین تغییر',$r);
+            v7_form($r);
             v5_session_form($r);
             v4_review_form($op,'reject','رد درخواست');
             echo '</details>';

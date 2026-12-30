@@ -1,6 +1,6 @@
-# FIXVIBE 6.0.0-rc.6 operator guide
+# FIXVIBE 7.0.0-rc.1 operator guide
 
-Use [the RC6 checklist](v6.md) first. Validate a compatible gateway on isolated storage before pairing the new plugin. Three new public tools support owner-scoped PHP text drafts. Legacy authorizations cannot acquire them. Private PHP text drafts retain [separate scope, review and recovery](php-drafts-51.md).
+Start with [the owner workflow](v7.fa.md) and [the v6 compatibility checklist](v6.md). Validate the gateway on isolated storage before pairing. Confirm the contract digest on both ends. Test the effective capability report, then revoke and repeat. PHP text projects retain their own review. Legacy authorizations cannot acquire them. Private PHP text drafts retain [separate scope, review and recovery](php-drafts-51.md).
 
 ## Release status
 

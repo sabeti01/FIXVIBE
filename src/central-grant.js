@@ -3,6 +3,7 @@
 import {hash,vault} from './core.js'
 import {account,body,fail,json,now,open,seal,admit,validMode,dependentScopes,writesEnabled} from './central-store.js'
 import {revision,compatible} from './v4-catalog.js'
+import {routineEligible} from './v7-routines.js'
 import {pilotWrites} from './central-store.js'
 
 export {writesEnabled}
@@ -122,7 +123,7 @@ export async function checkGrant(req,env){
  const p=await open(env,'v4-operation',q.proof)
  const deny=()=>fail(403,'invalid_grant')
  if(!writesEnabled(env,q.installation_id)||q.direct&&!pilotWrites(env,q.installation_id))deny()
- if(!p||Object.keys(q).length!==Object.keys(p.identity).length+1||
+ if(!p||Object.keys(q).length!==Object.keys(p.identity).length+(q.routine===true?2:1)||
    !Object.entries(p.identity).every(([k,v])=>Object.hasOwn(q,k)&&q[k]===v))deny()
  // Isolate live callbacks from the outer MCP lane so a saturated site
  // can still complete its in-flight WordPress checks.
@@ -143,6 +144,7 @@ async function confirmGrant(env,p,q,deny){
  if(!c||!['review','direct_low_risk'].includes(mode)||q.direct&&mode!=='direct_low_risk'||
    c.v4.installation_id!==q.installation_id||c.v4.epoch!==q.epoch||c.url!==c.v4.rest_url||
    q.actor!==await actorId(p.sub,q.installation_id))deny()
+ if(q.routine===true&&(q.direct||p.fleet||c.v4.revision!==revision||!routineEligible(q.tool,c.v4.tools)))deny()
  if(q.tool==='operation_rollback'&&(!record.data.original||!Object.hasOwn(c.v4.tools,record.data.original)))deny()
  if(p.fleet){
    const {job_id,step}=p.fleet
@@ -152,5 +154,5 @@ async function confirmGrant(env,p,q,deny){
      job.targets[Math.floor(step/2)].link!==p.link||!job.targets.every(t=>writesEnabled(env,t.installation_id))||
      !fleetSites(state,grant,job.targets))deny()
  }
- return json({...p.identity,valid:true})
+ return json({...p.identity,...q.routine===true&&{routine:true},valid:true})
 }

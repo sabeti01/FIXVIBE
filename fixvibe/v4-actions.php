@@ -166,6 +166,7 @@ add_action('wp_head',function(){
 function v4_action_plan($name,$args,$correlation=null,$scope=null){
     v4_assert(current_user_can('manage_options'));
     if(function_exists(__NAMESPACE__.'\v4_extra_handles')&&v4_extra_handles($name))return v4_extra_plan($name,$args,$correlation);
+    if($name==='editorial_update')return v7_editorial_plan($args);
     if($name==='draft_create')return v4_draft_plan($args,$correlation,$scope);
     if(in_array($name,['draft_revise','draft_publish'],true))return v4_editor_plan($name,$args,$scope);
     if($name==='post_terms_patch')return v4_terms_plan($args);
@@ -186,6 +187,7 @@ function v4_action_plan($name,$args,$correlation=null,$scope=null){
 function v4_action_state($name,$a,$plan){
     v4_assert(current_user_can('manage_options'));
     switch($name){
+        case 'editorial_update':return v7_editorial_state($a['id'],$a['input']['image_id']);
         case 'draft_create':return v4_draft_state($plan['marker']);
         case 'draft_revise':case 'draft_publish':return v4_editor_snapshot($a['id'],$plan['editor_scope'],$name==='draft_publish');
         case 'post_terms_patch':return v4_terms_snapshot($a['id']);
@@ -227,6 +229,7 @@ function v4_action_apply($name,$args,$plan){
         ['name'=>$name,'args'=>$args,'plan'=>$source]=$plan['restore'];
     }
     $next=$plan['expected'];
+    if($name==='editorial_update')return v7_editorial_apply($args,$plan);
     if($name==='upload_media'&&!$undo)return v4_upload_insert($plan);
     if($name==='draft_create'&&!$undo){
         $caps=get_post_type_object($next['post_type'])->cap;

@@ -1,0 +1,102 @@
+function assert7($v,$msg){if(!$v)throw new \RuntimeException('FAIL '.$msg);}
+function submit7($title,$context=[],$rid=null){
+    global $kid,$key,$actor,$id7;
+    $snapshot=v4_post_summary($id7);
+    return v4_submit('post_revise',['id'=>$id7,'sha256'=>$snapshot['sha256'],'input'=>['title'=>$title]],$kid,$key,$rid??wp_generate_uuid4(),$context+$actor);
+}
+function series7($from,$to){
+    global $id7;
+    for($i=$from;$i<=$to;$i++){
+        $title='ویرایش '.$i;
+        $r=submit7($title);
+        assert7($r['status']==='verified'&&$r['rollback_available']&&$r['approval']==='owner_routine','write '.$i.' '.json_encode($r));
+        clean_post_cache($id7);
+        assert7(get_post($id7)->post_title===$title,'independent read '.$i);
+    }
+    echo "PASS live post updates on isolated WordPress $from through $to\n";
+}
+global $kid,$key,$actor,$id7,$online;
+$online=true;
+add_filter('pre_http_request',function($prev,$args,$url){
+    global $online;
+    if(!$online||$url!==CENTRAL_GATEWAY.'/api/grant/check')return new \WP_Error('offline');
+    $body=json_decode($args['body'],true);
+    if(($body['proof']??'')!=='fixture'||empty($body['routine']))return new \WP_Error('invalid');
+    unset($body['proof']);
+    return ['response'=>['code'=>200],'body'=>wp_json_encode(['valid'=>true]+$body),'headers'=>[]];
+},9,3);
+// SETUP7
+v4_ledger_install();
+$kid='abcdef0123456789';
+v4_set_policy(['post_revise'=>'review','post_summary'=>'read','operation_rollback'=>'review','operation_status'=>'read','settings_patch'=>'review']);
+$key=['name'=>'Staging','user'=>1,'until'=>time()+DAY_IN_SECONDS,'mode'=>'review','central'=>true,
+    'product'=>true,'hash'=>hash('sha256','example'),'profile'=>'public_v4','v4'=>v4_current_policy(1)];
+update_option('fxv_keys',[$kid=>$key],false);
+$actor=['actor'=>hash('sha256','local fixture'),'grant'=>wp_generate_uuid4(),'proof'=>'fixture','direct'=>false];
+$id7=wp_insert_post(['post_type'=>'post','post_status'=>'publish','post_title'=>'Initial','post_content'=>'Original','post_author'=>1]);
+$_COOKIE[LOGGED_IN_COOKIE]=wp_generate_auth_cookie(1,time()+600,'logged_in');
+$pending=submit7('Owner checked');
+assert7($pending['status']==='awaiting_approval','no implicit approval');
+$op=$pending['operation_id'];
+$nonce=v4_review_nonce($op,'routine');
+foreach([['post_revise','settings_patch'],['post_revise','php_project_batch'],['post_revise','post_revise'],[]] as $choice){
+    $refused=false;
+    try{v4_decide($op,'routine',$nonce,$choice);}catch(\Throwable $e){$refused=true;}
+    assert7($refused,'invalid selection');
+}
+$saved=v4_decide($op,'routine',$nonce,['post_revise']);
+assert7(($saved['session_started']??false)&&$saved['status']==='verified','consent '.json_encode($saved));
+$g=v7_local($kid,$key,$actor);
+assert7($g&&!isset($g['until'])&&!isset($g['remaining'])&&!isset($g['login']),'no deadline or quota');
+\WP_Session_Tokens::get_instance(1)->destroy(wp_get_session_token());unset($_COOKIE[LOGGED_IN_COOKIE]);
+$started=time();
+series7(1,50);
+update_option('fixture7_resume',[$kid,$key,$actor,$id7,$g,$started],false);
+// RESUME7
+[$kid,$key,$actor,$id7,$g,$started]=get_option('fixture7_resume');
+series7(51,100);
+assert7(time()-$started>=FXV_SECONDS,'wall clock');
+echo 'PASS 100 updates after one approval in '.(time()-$started)." seconds\n";
+assert7(submit7('Other account',['actor'=>hash('sha256','else')])['status']==='awaiting_approval','account');
+assert7(submit7('Other assistant',['grant'=>wp_generate_uuid4()])['status']==='awaiting_approval','grant');
+assert7(submit7('https://example.org')['status']==='awaiting_approval','external URL');
+$online=false;
+assert7(submit7('Offline')['status']==='denied','callback');
+$online=true;
+$uuid=wp_generate_uuid4();
+$args=['id'=>$id7,'sha256'=>v4_post_summary($id7)['sha256'],'input'=>['title'=>'Repeat once']];
+$r=v4_submit('post_revise',$args,$kid,$key,$uuid,$actor);
+$again=v4_submit('post_revise',$args,$kid,$key,$uuid,$actor);
+assert7($r['status']==='verified'&&$again['operation_id']===$r['operation_id'],'replay');
+$local=raw_option('fxv_v4_installation');
+$changed=$local;$changed['location']['site']='moved.test';update_option('fxv_v4_installation',$changed,false);
+$refused=false;try{submit7('Wrong domain');}catch(\Throwable $e){$refused=true;}
+assert7($refused,'wrong domain');update_option('fxv_v4_installation',$local,false);
+$second=wp_insert_user(['user_login'=>'second_admin','user_pass'=>wp_generate_password(24,true),'role'=>'administrator']);
+assert7(is_int($second)&&$second>1,'second admin');
+wp_set_current_user($second);
+assert7(!v7_local($kid,$key,$actor),'cannot reuse another admin rule');
+$refused=false;try{v7_stop($g['id']);}catch(\Throwable $error){$refused=true;}
+assert7($refused,'cannot revoke another admin rule');
+wp_set_current_user(1);
+assert7(v7_local($kid,$key,$actor)['id']===$g['id'],'owner still controls selection');
+v7_stop($g['id']);
+$afterStop=submit7('After revoke');
+assert7($afterStop['status']==='awaiting_approval','stop');
+assert7(get_post($id7)->post_title==='Repeat once','denied edits had no effect');
+$_COOKIE[LOGGED_IN_COOKIE]=wp_generate_auth_cookie(1,time()+600,'logged_in');
+$op=$afterStop['operation_id'];
+$renew=v4_decide($op,'routine',v4_review_nonce($op,'routine'),['post_revise']);
+assert7($renew['session_started']&&v7_local($kid,$key,$actor),'explicitly grant again');
+v5_set_pause(true);
+assert7(!v7_local($kid,$key,$actor)&&!raw_option(v7_option(1)),'pause clears selection');
+v5_set_pause(false);
+assert7(!v7_local($kid,$key,$actor),'resume never restores selection');
+$op=submit7('Before role change')['operation_id'];
+$renew=v4_decide($op,'routine',v4_review_nonce($op,'routine'),['post_revise']);
+assert7($renew['session_started']&&v7_local($kid,$key,$actor),'review after resume');
+$user=new \WP_User(1);$user->set_role('editor');
+assert7(!raw_option(v7_option(1)),'role downgrade removes authorization');
+$user->set_role('administrator');
+assert7(!v7_local($kid,$key,$actor),'restoring the role never revives authorization');
+echo "PASS grant, actor, identity, replay, callback, revoke, second administrator, pause and role change\nPASS ledger complete\n";

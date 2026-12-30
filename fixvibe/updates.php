@@ -24,7 +24,7 @@ function update_manifest($envelope,$installed,$wp,$php,$now){
         ||$m['issued']>$now||$m['expires']<=$now||$m['expires']-$m['issued']>604800)return null;
     foreach(['version','url','sha256','requires_wp','requires_php'] as $name)if(!is_string($m[$name]??null))return null;
     foreach(['requires_wp','requires_php'] as $name)if(!preg_match('/^\d+\.\d+(?:\.\d+)?$/D',$m[$name]))return null;
-    if(!preg_match('/^6\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)'.($channel==='rc'?'-rc\.[1-9]\d*':'').'$/D',$m['version'])
+    if(!preg_match('/^[67]\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)'.($channel==='rc'?'-rc\.[1-9]\d*':'').'$/D',$m['version'])
         ||version_compare($m['version'],$installed,'<=')||version_compare($wp,$m['requires_wp'],'<')||version_compare($php,$m['requires_php'],'<')
         ||$m['url']!==UPDATE_ROOT.'/'.$channel.'/FIXVIBE-'.$m['version'].'.zip'||!preg_match('/^[0-9a-f]{64}$/D',$m['sha256'])
         ||!is_int($m['size']??null)||$m['size']<1||$m['size']>16777216)return null;

@@ -8,6 +8,7 @@ const V5_DRAFT_TOOLS=['draft_create','draft_revise'];
 function v5_draft_option($uid){return 'fxv_draft_rules_'.(int)$uid;}
 function v5_forget_rules($uid){
     php_draft_forget(null,(int)$uid);
+    delete_option(v7_option($uid));
     delete_option(v5_draft_option($uid));
     delete_option(v5_option($uid));
 }
@@ -33,7 +34,7 @@ function v5_set_pause($pause){
         foreach(raw_option('fxv_keys')?:[] as $key){
             $uid=(int)$key['user'];
             v5_forget_rules($uid);
-            v4_require(!raw_option(v5_option($uid))&&!raw_option(v5_draft_option($uid)),'save_failed');
+            v4_require(!raw_option(v5_option($uid))&&!raw_option(v7_option($uid))&&!raw_option(v5_draft_option($uid)),'save_failed');
         }
         delete_option('fxv_trusted_edit');
         v4_require(!raw_option('fxv_trusted_edit'),'save_failed');

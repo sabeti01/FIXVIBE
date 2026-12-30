@@ -30,6 +30,7 @@ function v4_panel(){
             $notice=!onboarding_fa()?match($e->getMessage()){
                 'status_required'=>'Enable operation status when enabling changes.',
                 'incomplete_php_permissions'=>'Select all three PHP draft tools together, or disable all three.',
+                'incomplete_editorial_permissions'=>'Select editorial state, SEO read and edit, attach and edit media, operation status and rollback.',
                 'incomplete_project_permissions'=>'PHP projects need both project tools and all three PHP draft tools.',
                 'read_file_required'=>'Enable file reading to continue a paged result.',
                 'asset_edit_required'=>'Enable a file editing tool to allow file recovery.',
@@ -40,6 +41,7 @@ function v4_panel(){
             }:match($e->getMessage()){
                 'status_required'=>'برای هر تغییر، «پیگیری با شناسهٔ درخواست» را هم فعال کنید.',
                 'incomplete_php_permissions'=>'هر سه ابزار پیش‌نویس PHP را با هم فعال یا غیرفعال کنید.',
+                'incomplete_editorial_permissions'=>'برای ویرایش ترکیبی، وضعیت تصویر و سئو، خواندن و ویرایش سئو، تغییر و اتصال تصویر، پیگیری و بازگردانی را هم انتخاب کنید.',
                 'incomplete_project_permissions'=>'برای پروژهٔ PHP هر دو ابزار پروژه و هر سه ابزار پیش‌نویس را انتخاب کنید.',
                 'read_file_required'=>'برای ادامهٔ خواندن صفحه‌ای، ابزار خواندن فایل را فعال کنید.',
                 'asset_edit_required'=>'برای بازیابی فایل، یکی از ابزارهای تغییر فایل را هم انتخاب کنید.',
@@ -98,10 +100,18 @@ function v4_panel(){
     <p>Save your selection, then authorize saved permissions for each assistant. Effective access depends on the account and tools selected at the gateway.</p>
     <p><bdi><?=esc_html(site_identity())?></bdi> · WordPress <?=esc_html(get_bloginfo('version'))?> · <?=is_multisite()?'Limited multisite':'Single site'?> · <?=get_option('permalink_structure')?'Permalinks':'Plain REST routes'?> · <?=function_exists('openssl_encrypt')?'Local encryption enabled':'Encryption unavailable'?></p>
     <?php endif;?>
+    <details class="fxv-access-help"><summary><?=esc_html(onboarding_text('How to allow routine edits once','چطور فقط یک بار مجوز ویرایش بدهیم؟'))?></summary>
+    <p><?=esc_html(onboarding_text('Select Operation status, Operation rollback and a supported editing tool. Save and authorize them on the assistant. When the first matching request arrives, select the recurring edits to allow. You can revoke them here. Code publication has its own review.','وضعیت عملیات و بازگردانی عملیات را همراه ابزار ویرایش دلخواه انتخاب کنید. مجوزها را ذخیره و در دستیار فعال کنید. در اولین درخواست سازگار، «مجوز مستمر تغییرات روزمره» را باز کنید و موارد دلخواه را تیک بزنید. لغو از همین پنل امکان‌پذیر است. انتشار کد به تأیید جدا نیاز دارد.'))?></p>
+    <p><bdi dir="ltr">operation_status · operation_rollback · post_revise</bdi></p>
+    </details>
     <?php if($valid):?><p><a href="#fxv-connect"><?=onboarding_text('Connect with saved permissions','اتصال با مجوزهای ذخیره‌شده')?></a></p><?php endif;?>
     <form method="post" action="#fxv-permissions">
     <?php wp_nonce_field('fxv_v4_policy','fxv_v4_nonce',false);?>
     <input type="hidden" name="fxv_epoch" value="<?=(int)($policy['epoch']??0)?>">
+    <div class="fxv-editorial-start">
+    <button type="button" data-editorial-start><?=esc_html(onboarding_text('Select tools for titles and excerpts','انتخاب ابزارهای ویرایش عنوان و خلاصه'))?></button>
+    <small data-editorial-note aria-live="polite" data-ok="<?=esc_attr(onboarding_text('Review the selection and save to continue.','برای ادامه، انتخاب‌ها را بررسی و ذخیره کنید.'))?>" data-partial="<?=esc_attr(onboarding_text('Some tools are unavailable or manually disabled.','برخی ابزارها در دسترس نیستند یا دستی خاموش شده‌اند.'))?>"></small>
+    </div>
     <div class="v4controls"><input type="search" placeholder="<?=onboarding_text('Find tools','جست‌وجوی ابزار')?>" aria-label="<?=onboarding_text('Find tools','جست‌وجوی ابزار')?>">
     <select aria-label="<?=onboarding_text('Tool category','دستهٔ ابزار')?>" data-domain><option value=""><?=onboarding_text('All categories','همهٔ دسته‌ها')?></option><?php foreach($labels as $key=>$label):?><option value="<?=esc_attr($key)?>"><?=esc_html($label)?></option><?php endforeach;?></select>
     <button type="button" data-set="read"><?=onboarding_text('Read only','فقط خواندن')?></button>

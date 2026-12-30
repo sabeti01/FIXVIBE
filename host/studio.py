@@ -1,4 +1,4 @@
-"""Create new PHP projects outside WordPress. No deployment or network calls."""
+"""Review private PHP, JS and CSS projects without deploying or running them."""
 import argparse
 from hashlib import sha256
 import json
@@ -98,6 +98,34 @@ def create(parent, name, template=None):
     return project
 
 
+def check_stylesheet(source):
+    """Check structure only. Do not fetch imports, resolve URLs or run a browser."""
+    closing, quote, i = [], None, 0
+    while i < len(source):
+        char = source[i]
+        if char == '\\':
+            i += 2
+            continue
+        if quote:
+            if char == quote:
+                quote = None
+        elif source.startswith('/*', i):
+            end = source.find('*/', i + 2)
+            if end == -1:
+                raise ValueError('unfinished CSS comment')
+            i = end + 2
+            continue
+        elif char in "\"'":
+            quote = char
+        elif char in '{[(':
+            closing.append({'{': '}', '[': ']', '(': ')'}[char])
+        elif char in '}])' and (not closing or closing.pop() != char):
+            raise ValueError('unbalanced CSS')
+        i += 1
+    if closing or quote or i > len(source):
+        raise ValueError('incomplete CSS')
+
+
 def inspect_project(root, php):
     name = slug(root.name)
     files = {}
@@ -110,18 +138,32 @@ def inspect_project(root, php):
             continue
         rel = path.relative_to(root).as_posix()
         if (not path.is_file() or path.stat().st_nlink != 1 or rel.lower() in seen
-                or not re.fullmatch(r'(?:[a-zA-Z0-9_-]+/)*[a-zA-Z0-9_-]+\.(php|css)', rel)):
+                or not re.fullmatch(r'(?:[a-zA-Z0-9_-]+/)*[a-zA-Z0-9_-]+(?:\.[a-zA-Z0-9_-]+)*\.(php|css|js)', rel)
+                or re.search(r'\.(?:php|php\d|phtml|phar)\.', rel, re.I)):
             raise ValueError('invalid file')
         seen.add(rel.lower())
         data = path.read_bytes()
-        data.decode('utf-8')
+        text = data.decode('utf-8')
+        if b'\x00' in data:
+            raise ValueError('binary content in source')
         if rel.endswith('.php'):
             # Lint exactly the bytes to be archived. Never run the PHP project.
             lint = subprocess.run([str(php), '-n', '-l'], input=data, capture_output=True, timeout=15)
             if lint.returncode:
                 raise ValueError('PHP lint failed for ' + rel)
         elif b'<?' in data:
-            raise ValueError('invalid stylesheet')
+            raise ValueError('server markup in client asset')
+        elif rel.endswith('.js'):
+            node = shutil.which('node')
+            if not node:
+                raise ValueError('JavaScript review requires Node.js')
+            env = {k: v for k, v in os.environ.items() if k.upper() in {'PATH', 'SYSTEMROOT', 'WINDIR', 'TMP', 'TEMP'}}
+            result = subprocess.run([node, '--check', '--input-type=module'], input=data,
+                                    capture_output=True, timeout=15, env=env, cwd=Path(node).parent)
+            if result.returncode:
+                raise ValueError('JavaScript syntax check failed for ' + rel)
+        else:
+            check_stylesheet(text)
         files[rel] = data
     child = 'style.css' in files and 'functions.php' in files
     plugin = name + '.php' in files
@@ -164,6 +206,29 @@ def import_owned(folder, parent, php, *, confirmed=False):
     return project
 
 
+def snapshot(folder, php):
+    root = private(folder)
+    template, files = inspect_project(root, php)
+    assert_owner(root, template)
+    return {'version': 1, 'project': root.name,
+            'identity': sha256(owner_file(root).read_bytes()).hexdigest(),
+            'files': {path: sha256(data).hexdigest() for path, data in files.items()}}
+
+
+def compare(folder, php, previous):
+    baseline = private(previous)
+    if not baseline.is_file() or baseline.stat().st_nlink != 1:
+        raise ValueError('private baseline required')
+    old = json.loads(baseline.read_text(encoding='utf-8-sig'))
+    new = snapshot(folder, php)
+    if (not isinstance(old, dict) or not isinstance(old.get('files'), dict)
+            or any(old.get(k) != new[k] for k in ('identity', 'project', 'version'))):
+        raise ValueError('baseline belongs to another project')
+    a, b = old['files'], new['files']
+    return {'added': sorted(b.keys() - a.keys()), 'removed': sorted(a.keys() - b.keys()),
+            'changed': sorted(key for key in a.keys() & b.keys() if a[key] != b[key]), 'snapshot': new}
+
+
 def bundle(folder, php, output):
     root = private(folder)
     name = slug(root.name)
@@ -196,6 +261,12 @@ if __name__ == '__main__':
     owned.add_argument('parent')
     owned.add_argument('php')
     owned.add_argument('--confirm-owner', required=True, action='store_true')
+    for action in ('snapshot', 'compare'):
+        index = commands.add_parser(action)
+        index.add_argument('project')
+        index.add_argument('php')
+        if action == 'compare':
+            index.add_argument('previous')
     review = commands.add_parser('bundle')
     review.add_argument('project')
     review.add_argument('php')
@@ -205,6 +276,10 @@ if __name__ == '__main__':
         print(create(args.parent, args.name, args.child_of))
     elif args.command == 'import-owned':
         print(import_owned(args.source, args.parent, args.php, confirmed=args.confirm_owner))
+    elif args.command == 'snapshot':
+        print(json.dumps(snapshot(args.project, args.php), sort_keys=True))
+    elif args.command == 'compare':
+        print(json.dumps(compare(args.project, args.php, args.previous), sort_keys=True))
     else:
         print(bundle(args.project, args.php, args.output))
 

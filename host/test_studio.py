@@ -119,6 +119,38 @@ class Studio(unittest.TestCase):
             studio.bundle(src,self.php,self.root/'bad.zip')
         self.assertFalse((self.root/'bad.zip').exists())
 
+    def test_mixed_project_snapshot_and_review(self):
+        if not self.php or not shutil.which('node'):
+            self.skipTest('requires PHP CLI and Node.js')
+        src = studio.create(self.root,'client-child','parent')
+        js = src/'inc/app.min.js'
+        js.write_text("throw new Error('never execute');")
+        style = src/'inc/cards.css'
+        style.write_text('a { color: red; content: "}"; } /* { */')
+        baseline = self.root/'baseline.json'
+        baseline.write_text(json.dumps(studio.snapshot(src,self.php)), encoding='utf-8')
+        js.write_text("export const count = 2;")
+        style.unlink()
+        (src/'inc/new.php').write_text('<?php /* added */')
+        diff = studio.compare(src,self.php,baseline)
+        self.assertEqual(diff['added'], ['inc/new.php'])
+        self.assertEqual(diff['removed'], ['inc/cards.css'])
+        self.assertEqual(diff['changed'], ['inc/app.min.js'])
+        target = self.root/'checked.zip'
+        studio.bundle(src,self.php,target)
+        with ZipFile(target) as z:
+            self.assertEqual(z.read('client-child/inc/app.min.js'),js.read_bytes())
+        other = studio.create(self.root, 'other-example')
+        with self.assertRaises(ValueError):
+            studio.compare(other,self.php,baseline)
+        for name,data in [('bad.js','let = ;'),('bad.css','a{color:red'),('bad.css','/*'),
+                          ('bad.js','<?php'),('bad.php.js','true'),('wrong.css','\x00')]:
+            asset = src/name
+            asset.write_text(data)
+            with self.assertRaises(ValueError):
+                studio.snapshot(src,self.php)
+            asset.unlink()
+
     def test_invalid_project_does_not_produce_zip(self):
         if not self.php:
             self.skipTest('requires PHP CLI')

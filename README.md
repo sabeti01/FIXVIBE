@@ -2,7 +2,9 @@
 
 # FIXVIBE
 
-**[Hosted Connect dashboard](https://fixvibe-connect.fixam01.chatgpt.site/) · [Download the RC6 WordPress ZIP](https://github.com/sabeti01/FIXVIBE/releases/download/v6.0.0-rc.6/FIXVIBE-6.0.0-rc.6.zip) · [RC6 test packages](https://github.com/sabeti01/FIXVIBE/releases/tag/v6.0.0-rc.6)**
+**[راهنمای نسخهٔ ۷ و مجوز مستمر](docs/v7.fa.md) · [گزارش آزمون](docs/v7-tests.fa.md) · [Hosted Connect dashboard](https://fixvibe-connect.fixam01.chatgpt.site/) · [Published releases](https://github.com/sabeti01/FIXVIBE/releases)**
+
+This branch is a staging candidate. Build the matching plugin and gateways from this revision. A site owner can opt into selected reversible changes on the first eligible request. The selection is specific to the site, user and assistant grant. It has no separate timer or edit count. Live authorization and recovery checks still apply. Code publication requires independent review.
 
 [راهنمای امکانات درگاه عمومی](docs/connect-rc5.md) · [جدول نسخهٔ قبلی](docs/connect-tools-rc5.fa.md) · [دامنه و آزمون‌های نامزد ششم](docs/connect-rc6.fa.md)
 
@@ -12,7 +14,7 @@ This is a test release. Both gateway packages share the same version and WordPre
 
 [6.0 staging guide and release criteria](docs/v6.md) · Start pairing from WordPress, explicitly authorize selected theme files and review the exact batch before publication. Requires a matching gateway. No remote PHP execution endpoint.
 
-**FIXVIBE 6.0.0-rc.6 · Staging only** · [Administrator sessions](docs/v5-sessions.md) · [Setup](docs/quick-start.md) · [Coverage and limitations](docs/v4-coverage.md)
+**FIXVIBE 7.0.0-rc.1 · Staging only** · [Administrator sessions](docs/v5-sessions.md) · [Setup](docs/quick-start.md) · [Coverage and limitations](docs/v4-coverage.md)
 
 [Previous beta download](https://github.com/sabeti01/FIXVIBE/releases/tag/v5.0.0-beta.1) · [5.1 staging checks](docs/validation-51.md) · [Earlier 5.0 validation](docs/v5-validation.md)
 
@@ -26,7 +28,7 @@ For the optional temporary session on an HTTPS staging site, review the first el
 
 The public profile retains the v4 wire protocol. Initial ChatGPT setup requires a compatible account, custom connector creation and OAuth. Run the WordPress preflight before pairing. See [network diagnostics](docs/v4-readiness.md), [optional recovery](host/README.fa.md) and [previous 4.5 results](docs/rc45.md).
 
-نسخهٔ ۶ نامزد انتشار است. در نصب تازه شروع اتصال با انتخاب ChatGPT یا Codex انجام می‌شود. درگاه ۵ برای ابزارهای مشترک پشتیبانی می‌شود. ابزارهای پیش‌نویس PHP درگاه ۶ را لازم دارند.
+نسخهٔ ۷ برای آزمون مستقل است. در نصب تازه مسیر اتصال با انتخاب ChatGPT یا Codex شروع می‌شود. پیش از استفاده از مجوز مستمر، نسخه و قرارداد هر دو سمت را بررسی کنید.
 
 **Free, open-source WordPress MCP connector for AI assistants**
 

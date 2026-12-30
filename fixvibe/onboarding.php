@@ -69,7 +69,7 @@ function development_review_form($origin,$tools){
         wp_nonce_field(onboarding_consent_action($tools),'fxv_consent_nonce',false);?>
         <input type="hidden" name="action" value="fxv_start">
         <input type="hidden" name="fxv_profile" value="v4_review">
-        <p><?=onboarding_text('Requires Gateway 6. Includes sensitive site data.','نیازمند درگاه ۶ است. دستیار به داده‌های حساس سایت دسترسی دارد.')?>
+        <p><?=onboarding_text('Requires a matching gateway. Includes sensitive site data.','به درگاه سازگار با این نسخه نیاز دارد. دستیار به داده‌های حساس سایت دسترسی دارد.')?>
         <?=!array_diff(V6_PHP_TOOLS,array_keys($tools))
             ?onboarding_text('PHP edits are drafts for files you approve.','ویرایش PHP به پیش‌نویس فایل‌های مورد تأیید شما محدود است.')
             :onboarding_text('PHP drafts are unavailable on this installation.','پیش‌نویس PHP در این نصب در دسترس نیست.')?></p>
@@ -94,7 +94,7 @@ function v6_launch_form($origin,$tools){
     <input type="hidden" name="action" value="fxv_start">
     <input type="hidden" name="fxv_profile" value="v6_launch">
     <p><?=onboarding_text('Site and theme information, public content and reviewed post drafts.','اطلاعات سایت و قالب، محتوای عمومی و پیش‌نویس نوشته با تأیید شما.')?>
-    <?php if(isset($tools['php_draft_request']))echo esc_html(onboarding_text(' Gateway 6 also supports approved PHP files.',' در درگاه ۶، فایل‌های PHP انتخابی هم قابل ویرایش‌اند.'));?></p>
+    <?php if(isset($tools['php_draft_request']))echo esc_html(onboarding_text(' A compatible gateway also supports approved PHP files.',' با درگاه سازگار، فایل‌های PHP انتخابی هم در پیش‌نویس قابل ویرایش‌اند.'));?></p>
     <div class="fxv-actions">
     <button type="submit" name="fxv_client" value="chatgpt"><?=onboarding_text('Connect to ChatGPT','اتصال به ChatGPT')?></button>
     <button type="submit" name="fxv_client" value="codex"><?=onboarding_text('Connect to Codex','اتصال به Codex')?></button>

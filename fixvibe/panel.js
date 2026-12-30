@@ -131,6 +131,21 @@
    const filter=()=>rows.forEach(row=>row.hidden=(domain.value&&row.dataset.topic!==domain.value)||!row.textContent.toLowerCase().includes(search.value.trim().toLowerCase()))
    search.oninput=domain.onchange=filter
    for(const row of rows)row.querySelector('select').onchange=()=>row.dataset.manual='1'
+   policy.querySelector('[data-editorial-start]')?.addEventListener('click',()=>{
+     const keys=['site_info','capabilities','operation_status','operation_rollback','post_summary','post_revise']
+     search.value=domain.value=''
+     filter()
+     let ready=true
+     for(const key of keys){
+       const field=policy.querySelector('select[name="fxv_tool['+key+']"]')
+       if(!field||field.disabled){ready=false;continue}
+       if(!field.closest('[data-topic]').dataset.manual)field.value=field.dataset.mode
+       if(field.value!==field.dataset.mode)ready=false
+     }
+     const message=policy.querySelector('[data-editorial-note]')
+     message.textContent=ready?message.dataset.ok:message.dataset.partial
+     policy.querySelector('input[name=fxv_confirm]').checked=false
+   })
    for(const b of policy.querySelectorAll('button[data-set]'))b.onclick=()=>{
      for(const row of rows){
        const s=row.querySelector('select')

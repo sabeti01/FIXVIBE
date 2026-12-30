@@ -1,6 +1,6 @@
 {
-  "version": "6.0.0-rc.6",
-  "revision": "d4a6bedbf0e5dc42de312c1272b02d6ac9923cae10e60fe8b5e9de1dfeaef6b5",
+  "version": "7.0.0-rc.1",
+  "revision": "bf2e9aba6704c4c2f447909e25593ada0a7dd7812bd16718e15875abf62841f6",
   "baseline": {
     "repo": "sabeti01/FIXVIBE",
     "commit": "eb84d55a7cce2b417fe13a22362d40df93efc16f",
@@ -1037,6 +1037,20 @@
       "route": "new",
       "status": "supported",
       "replacement": "php_project_batch",
+      "reason": null
+    },
+    {
+      "name": "editorial_state",
+      "route": "new",
+      "status": "supported",
+      "replacement": "editorial_state",
+      "reason": null
+    },
+    {
+      "name": "editorial_update",
+      "route": "new",
+      "status": "supported",
+      "replacement": "editorial_update",
       "reason": null
     }
   ]

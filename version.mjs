@@ -2,11 +2,11 @@
 import fs from 'node:fs'
 import {pathToFileURL} from 'node:url'
 import assert from 'node:assert/strict'
-const syntax=/^6\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-rc\.([1-9]\d*))?$/
+const syntax=/^[67]\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-rc\.([1-9]\d*))?$/
 export function chromeVersion(v){
  const match=syntax.exec(v)
- if(!match||match[0]!==v||+match[1]>65535||+match[2]>65535||+match[3]>65434)throw Error('Invalid 6.x release version')
- return [6,+match[1],+match[2],match[3]?100+Number(match[3]):65535].join('.')
+ if(!match||match[0]!==v||+match[1]>65535||+match[2]>65535||+match[3]>65434)throw Error('Invalid 6.x or 7.x release version')
+ return [+v[0],+match[1],+match[2],match[3]?100+Number(match[3]):65535].join('.')
 }
 const sources=['chatgpt/plugin.json','codex/launcher.mjs','fixvibe/fixvibe.php','fixvibe/readme.txt','fixvibe/tools.php','fixvibe/v4-public.php','fixvibe/precision.php','fixvibe/panel.php','README.md','docs/quick-start.md','docs/v6.md','docs/release-operations.md','tests/bench.mjs','tests/client-verify.test.mjs','tests/native-smoke.mjs','tests/v4-fleet.test.mjs']
 export function checkVersion(sync=false){
@@ -37,7 +37,7 @@ export function checkVersion(sync=false){
  assert.equal(prev,v);assert.equal(manifest.version,num)
  assert.equal(lock.version,v);assert.equal(lock.packages[''].version,v)
  for(const name of sources){
-   const all=read(name).match(/\b6\.\d+\.\d+(?:-rc\.\d+)?\b/g)??[]
+   const all=read(name).match(/\b[67]\.\d+\.\d+(?:-rc\.\d+)?\b/g)??[]
    assert.ok(all.includes(v),name+' missing '+v)
    if(!name.endsWith('.md')&&!name.startsWith('tests/'))assert.ok(all.every(x=>x===v||name==='fixvibe/v4-public.php'&&/^6\.0\.0-rc\.[234]$/.test(x)),name+' stale version')
  }

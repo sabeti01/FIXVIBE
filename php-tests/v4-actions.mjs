@@ -74,7 +74,7 @@ try{
    assert.equal(canonical.length,1)
    assert.ok(canonical[0].includes('https://fixture.test/preferred/'))
    assert.match(page.text,/<title>[^<]*Search fixture/i)
-   assert.match(page.text,/<meta\b[^>]*\bname=["']description["'][^>]*Summary fixture/i)
+   assert.match(page.text,/<meta\b[^>]*\bname=["']description["'][^>]*Editorial description/i)
    const graphs=[...page.text.matchAll(/<script\b[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)].map(m=>JSON.parse(m[1]))
    assert.ok(graphs.length>0&&new Set(graphs.map(g=>JSON.stringify(g))).size===graphs.length)
    console.log('PASS HTTP title, description, canonical and nonduplicated JSON-LD')
