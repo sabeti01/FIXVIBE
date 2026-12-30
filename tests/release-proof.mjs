@@ -11,6 +11,19 @@ import pkg from '../package.json' with {type:'json'}
 const root='FIXVIBE-'+pkg.version,sha=x=>createHash('sha256').update(x).digest('hex')
 const manifest=JSON.parse(read('dist/manifest.json'))
 assert.equal(manifest.version,pkg.version)
+// Both bundled gateways must serve the exact released WordPress archive.
+// The private fixture simulates a platform login only inside this process.
+for(const name of ['server','central']){
+ const {default:gateway}=await import('../dist/'+name+'/index.js')
+ const endpoint='https://fixvibe-connect.fixam01.chatgpt.site/plugin.zip'
+ const anonymous=await gateway.fetch(new Request(endpoint),{})
+ if(name==='server')assert.ok([401,403,405].includes(anonymous.status))
+ const response=name==='central'?anonymous:await gateway.fetch(new Request(endpoint,{headers:{'oai-authenticated-user-id':'local-release-fixture'}}),{})
+ assert.equal(response.status,200)
+ assert.ok(response.headers.get('content-disposition').includes(root+'.zip'))
+ assert.equal(sha(Buffer.from(await response.arrayBuffer())),manifest.hashes[root+'.zip'])
+}
+console.log('PASS matching private and public ZIP, filenames, and private login boundary')
 const expected=[root+'.zip',...['source','gateway','central','host','qa'].map(k=>root+'-'+k+'.zip'),
  ...['ChatGPT','Codex'].map(k=>'FIXVIBE-'+k+'-'+pkg.version+'.zip')]
 const lines=read('dist/SHA256SUMS.txt','utf8').trim().split(/\r?\n/).map(x=>x.split('  '))

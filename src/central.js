@@ -13,8 +13,8 @@ import regular from '../fixvibe/regular.woff2'
 import bold from '../fixvibe/bold.woff2'
 
 const github='https://github.com/sabeti01/FIXVIBE'
-// The dashboard can serve a candidate before a matching GitHub release.
-const archiveVersion=version==='6.0.0-rc.6'?'6.0.0-rc.5':version
+// Both gateway downloads and the release page use the version from the build.
+const archiveVersion=version
 const guide=github+'/blob/v'+archiveVersion+'/docs/v5-sessions.md'
 const consentInfo='<p>فقط از سایت‌هایی استفاده کنید که مجوز مدیریت آن‌ها را دارید. هیچ اطلاعات درمانی قابل شناسایی، دادهٔ پرداخت یا اطلاعات محرمانه وارد نکنید.</p>'
 const pages={
@@ -58,7 +58,7 @@ function addSite(){
  </details></section>`
 }
 function dashboard(owner,env){
- const guide=github+'/blob/v'+(env.FXV_CLIENT_RELEASE===version?version:archiveVersion)+'/docs/v5-sessions.md'
+ const guide=github+'/blob/v'+version+'/docs/v5-sessions.md'
  const listing=/^https:\/\/chatgpt\.com\/(?:plugins|apps)\/[a-zA-Z0-9._/-]+$/.test(env.FXV_LISTING_URL||'')?env.FXV_LISTING_URL:''
  if(!owner)return `
  <p data-en="Connect WordPress with your own account. No separate gateway is required.">با حساب خودتان سایت‌های وردپرسی را به FIXVIBE متصل کنید. نیازی به سرور جدا نیست.</p>

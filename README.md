@@ -2,11 +2,11 @@
 
 # FIXVIBE
 
-**[Hosted Connect dashboard](https://fixvibe-connect.fixam01.chatgpt.site/) · [Download the public RC5 WordPress ZIP](https://github.com/sabeti01/FIXVIBE/releases/download/v6.0.0-rc.5/FIXVIBE-6.0.0-rc.5.zip) · [RC5 test packages](https://github.com/sabeti01/FIXVIBE/releases/tag/v6.0.0-rc.5)**
+**[Hosted Connect dashboard](https://fixvibe-connect.fixam01.chatgpt.site/) · [Download the RC6 WordPress ZIP](https://github.com/sabeti01/FIXVIBE/releases/download/v6.0.0-rc.6/FIXVIBE-6.0.0-rc.6.zip) · [RC6 test packages](https://github.com/sabeti01/FIXVIBE/releases/tag/v6.0.0-rc.6)**
 
 [راهنمای امکانات درگاه عمومی](docs/connect-rc5.md) · [جدول نسخهٔ قبلی](docs/connect-tools-rc5.fa.md) · [دامنه و آزمون‌های نامزد ششم](docs/connect-rc6.fa.md)
 
-This branch is a staging candidate. The expanded tool set requires a matching gateway, explicit WordPress permissions and an OAuth grant. The public RC5 download does not include it.
+This is a test release. Both gateway packages share the same version and WordPress ZIP. Private connections stay separate. Public access depends on site permissions, configured services and OAuth consent. Intermittent Cloudflare 403 responses can prevent sign-in or discovery. The Windows launcher is unsigned. Use a staging site and keep a recovery copy.
 
 [Named text projects](docs/project-6.md) · [Recovery](docs/recovery-6.md) · [Test environment](docs/fixtures-6.md)
 
