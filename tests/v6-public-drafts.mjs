@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {createHash,randomUUID} from 'node:crypto'
 const sha=s=>createHash('sha256').update(s).digest('hex')
-export async function testProject({admin,call,approve,action,original,renewGrant}){
+export async function testProject({admin,call,approve,action,original,renewGrant,site}){
  const existing=['fxv-one.php','fxv-two.php','fxv-three.php'],create=['fxv-new.php','fxv-moved.php']
  const text=i=>'<?php /* approved '+i+' */'
  const read=async()=>JSON.parse(await admin("echo wp_json_encode(array_map(function($name){$p=get_stylesheet_directory().'/'.$name;return file_exists($p)?hash_file('sha256',$p):null;},json_decode('"+JSON.stringify([...existing,...create])+"')));"))
@@ -22,6 +22,22 @@ export async function testProject({admin,call,approve,action,original,renewGrant
  assert.match(revision,/^[0-9a-f]{32}$/)
  const batch=changes=>({request_id:randomUUID(),changes,slug,revision})
  const send=(args,deny=false)=>call('php_project_batch',args,deny)
+ if(process.env.FXV_LINT_PHP){
+   const {DatabaseSync}=await import('node:sqlite')
+   const {workingCopy}=await import('../codex/workspace.mjs')
+   const scope={site,project:slug,installation:'fixture',owner:'test',connection:'test',policy:'1'}
+   const db=new DatabaseSync(':memory:')
+   try{
+     const w=workingCopy(db,()=>true,process.env.FXV_LINT_PHP)
+     w.create(scope,{[existing[0]]:text(0)})
+     w.edit(scope,0,[{op:'write',path:existing[0],text:text(7)}])
+     const plan=w.preparePhpDraft(scope,1,{...scope,slug,revision,files:{[existing[0]]:sha(text(0))}},randomUUID())
+     assert.equal((await send(plan.arguments)).status,'planned')
+     assert.equal((await call('php_draft_slice',{path:existing[0]})).revision,revision)
+     assert.deepEqual(await read(),before)
+     console.log('PASS local working copy to OAuth WordPress dry run without draft or live changes')
+   }finally{db.close()}
+ }
  const edit={op:'edit',path:existing[0],sha256:sha(text(0)),before:'approved 0',after:'تغییر ۰'}
  const rename={op:'rename',path:existing[1],to:create[1],sha256:sha(text(1))}
  const remove={op:'delete',path:existing[2],sha256:sha(text(2))}

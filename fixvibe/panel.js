@@ -130,6 +130,50 @@
    const search=policy.querySelector('[type=search]'),domain=policy.querySelector('[data-domain]')
    const filter=()=>rows.forEach(row=>row.hidden=(domain.value&&row.dataset.topic!==domain.value)||!row.textContent.toLowerCase().includes(search.value.trim().toLowerCase()))
    search.oninput=domain.onchange=filter
+   const content='site_info capabilities operation_status operation_rollback read_content post_summary post_editor_state draft_create draft_revise post_revise media_summary upload_media media_edit media_attach seo_read seo_edit editorial_state editorial_update'.split(' ')
+   const design=content.concat('theme_status custom_css_read custom_css_patch elementor_read elementor_widgets elementor_edit theme_logo_state theme_logo_set create_draft_theme draft_list get_preview_url'.split(' '))
+   const profiles={content,design,developer:design.concat('list_files read_file read_slice get_file_outline search_files result_page plugin_inventory plugin_slice php_draft_request php_draft_slice php_draft_patch php_project_request php_project_batch'.split(' '))}
+   const fields=rows.map(r=>r.querySelector('select'))
+   const undo=policy.querySelector('[data-work-reset]'),note=policy.querySelector('[data-work-result]')
+   const minutes=policy.querySelector('[name=fxv_minutes]')
+   let previous
+   function clearApproval(){
+     search.value=domain.value=''
+     filter()
+     policy.querySelector('[name=fxv_confirm]').checked=false
+     policy.querySelector('[data-editorial-note]').textContent=''
+   }
+   for(const button of policy.querySelectorAll('[data-work-profile]'))button.onclick=()=>{
+     const selected=new Set(profiles[button.dataset.workProfile])
+     if(!previous)previous={values:fields.map(s=>s.value),manual:rows.map(r=>r.dataset.manual),minutes:minutes.value}
+     clearApproval()
+     minutes.value='0'
+     let reads=0,reviews=0
+     fields.forEach((field,i)=>{
+       delete rows[i].dataset.manual
+       if(field.disabled)return
+       const key=field.name.slice(9,-1)
+       field.value=selected.delete(key)?field.dataset.mode:'off'
+       if(field.value==='read')reads++
+       if(field.value==='review')reviews++
+     })
+     undo.hidden=false
+     note.textContent=button.textContent+' · '+note.dataset.summary.replace('%1',reads).replace('%2',reviews).replace('%3',selected.size)
+   }
+   if(undo)undo.onclick=()=>{
+     clearApproval()
+     fields.forEach((s,i)=>{
+       s.value=previous.values[i]
+       if(previous.manual[i])rows[i].dataset.manual=previous.manual[i]
+       else delete rows[i].dataset.manual
+     })
+     minutes.value=previous.minutes
+     note.textContent=''
+     previous=null
+     undo.hidden=true
+   }
+   policy.addEventListener('change',()=>{if(note)note.textContent=''})
+   policy.addEventListener('click',e=>{if(note&&e.target.closest('[data-set],[data-host-start],[data-editorial-start]'))note.textContent=''})
    for(const row of rows)row.querySelector('select').onchange=()=>row.dataset.manual='1'
    const selectTools=keys=>{
      search.value=domain.value=''

@@ -317,7 +317,7 @@ export async function exercise({php,admin,mf,site,gateway,setup,first,ids,zip,co
    console.log('PASS T60 public OAuth + owner consent, file scope, UTF-8 pages, idempotent PHP drafts, batch publish, rollback, revoke')
    if(names.includes('php_project_request')){
      const {testProject}=await import('./v6-public-drafts.mjs')
-     await testProject({admin,call,approve,action,original,renewGrant})
+     await testProject({admin,call,approve,action,original,renewGrant,site})
    }
  }
  const draft={type:'post',title:'آزمون نسخه چهار',content:'نمونهٔ محلی'}

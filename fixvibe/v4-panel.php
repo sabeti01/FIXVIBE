@@ -107,6 +107,15 @@ function v4_panel(){
     <?php if($valid):?><p><a href="#fxv-connect"><?=onboarding_text('Connect with saved permissions','اتصال با مجوزهای ذخیره‌شده')?></a></p><?php endif;?>
     <form method="post" action="#fxv-permissions">
     <?php wp_nonce_field('fxv_v4_policy','fxv_v4_nonce',false);?>
+    <fieldset class="fxv-editorial-start">
+      <legend><?=esc_html(onboarding_text('Start with a permission profile','انتخاب سطح دسترسی'))?></legend>
+      <p><?=esc_html(onboarding_text('Replaces the current form selection. Review before saving. Developer access includes project requests. Files and publication need separate approval.','انتخاب فعلی فرم جایگزین می‌شود. قبل از ذخیره بررسی کنید. توسعه‌دهنده امکان درخواست پروژه دارد. انتخاب فایل‌ها و انتشار تأیید جداگانه دارند.'))?></p>
+      <?php foreach(['content'=>['Content manager','مدیریت محتوا'],'design'=>['Designer','طراحی حرفه‌ای'],'developer'=>['Developer','توسعه‌دهنده']] as $id=>$caption):?>
+      <button type="button" data-work-profile="<?=esc_attr($id)?>"><?=esc_html(onboarding_text(...$caption))?></button>
+      <?php endforeach;?>
+      <button type="button" data-work-reset hidden><?=esc_html(onboarding_text('Restore previous selection','بازگرداندن انتخاب قبلی'))?></button>
+      <small aria-live="polite" data-work-result data-summary="<?=esc_attr(onboarding_text('Read %1 · Review %2 · Unavailable %3','خواندن %1 · بازبینی %2 · غیرفعال %3'))?>"></small>
+    </fieldset>
     <input type="hidden" name="fxv_epoch" value="<?=(int)($policy['epoch']??0)?>">
     <div class="fxv-editorial-start">
     <button type="button" data-editorial-start><?=esc_html(onboarding_text('Select tools for titles and excerpts','انتخاب ابزارهای ویرایش عنوان و خلاصه'))?></button>

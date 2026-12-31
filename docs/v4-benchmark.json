@@ -6,69 +6,69 @@
       "sha256": "8d4780da365ba35685954ed8aad896bfc4ebbfef6c7c7b4cb145d0f5dd072473",
       "list": {
         "samples": 4,
-        "p50_ms": 15.85,
-        "p95_ms": 19.06,
-        "p99_ms": 19.06,
+        "p50_ms": 11.55,
+        "p95_ms": 13.17,
+        "p99_ms": 13.17,
         "max_bytes": 5116
       },
       "site_info": {
         "samples": 20,
-        "p50_ms": 15.92,
-        "p95_ms": 23.14,
-        "p99_ms": 24.21,
+        "p50_ms": 13.91,
+        "p95_ms": 16.64,
+        "p99_ms": 18.05,
         "max_bytes": 249
       },
       "read_content": {
         "samples": 20,
-        "p50_ms": 16.03,
-        "p95_ms": 18.58,
-        "p99_ms": 20.82,
+        "p50_ms": 14.07,
+        "p95_ms": 27.06,
+        "p99_ms": 29.61,
         "max_bytes": 172
       },
       "proposal": {
         "samples": 10,
-        "p50_ms": 11.62,
-        "p95_ms": 15.19,
-        "p99_ms": 15.19,
+        "p50_ms": 14.95,
+        "p95_ms": 27.09,
+        "p99_ms": 27.09,
         "max_bytes": 196
       }
     },
     {
-      "fixvibe": "8.0.0-rc.1",
-      "sha256": "3f3c8dc466a7117d8eaa942a45342b164504cfb856b995df0a582efaf13fb074",
+      "fixvibe": "8.1.0-rc.1",
+      "sha256": "b7e7302527dd9873aa6242f928624e5cf12a979f95ddbf15b2964dba04da867f",
       "list": {
         "samples": 4,
-        "p50_ms": 12.61,
-        "p95_ms": 16.8,
-        "p99_ms": 16.8,
-        "max_bytes": 4149
+        "p50_ms": 15.14,
+        "p95_ms": 27.92,
+        "p99_ms": 27.92,
+        "max_bytes": 4284
       },
       "site_info": {
         "samples": 20,
-        "p50_ms": 11.13,
-        "p95_ms": 13.29,
-        "p99_ms": 14.32,
+        "p50_ms": 17.54,
+        "p95_ms": 28.07,
+        "p99_ms": 30.18,
         "max_bytes": 247
       },
       "read_content": {
         "samples": 20,
-        "p50_ms": 11.99,
-        "p95_ms": 13.66,
-        "p99_ms": 14.17,
+        "p50_ms": 13.88,
+        "p95_ms": 17.93,
+        "p99_ms": 20.23,
         "max_bytes": 172
       },
       "proposal": {
         "samples": 10,
-        "p50_ms": 21.28,
-        "p95_ms": 24.73,
-        "p99_ms": 24.73,
+        "p50_ms": 27.07,
+        "p95_ms": 43.43,
+        "p99_ms": 43.43,
         "max_bytes": 265
       },
       "connection_status": {
         "samples": 30,
-        "p50_ms": 13.85,
-        "p95_ms": 19.49,
-        "p99_ms": 20.28,
+        "p50_ms": 12.98,
+        "p95_ms": 25.58,
+        "p99_ms": 27.16,
         "max_bytes": 712
       }
     }

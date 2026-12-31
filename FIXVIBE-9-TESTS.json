@@ -1,0 +1,177 @@
+[
+  {
+    "criterion": "اتصال واقعی ChatGPT Web",
+    "state": "BLOCKED"
+  },
+  {
+    "criterion": "اتصال واقعی Codex Windows",
+    "state": "BLOCKED"
+  },
+  {
+    "criterion": "اتصال مجدد بدون ثبت تکراری",
+    "state": "NOT TESTED",
+    "local": "oauth81",
+    "scope": "full release criterion pending; partial local evidence only"
+  },
+  {
+    "criterion": "مهاجرت سالم از نسخهٔ 8",
+    "state": "NOT TESTED",
+    "local": "central81",
+    "scope": "full release criterion pending; partial local evidence only"
+  },
+  {
+    "criterion": "انتخاب یک‌بارهٔ پروژه",
+    "state": "NOT TESTED",
+    "local": "panel81",
+    "scope": "full release criterion pending; partial local evidence only"
+  },
+  {
+    "criterion": "ویرایش مستمر بدون تأیید تکراری داخل پروژه",
+    "state": "NOT TESTED",
+    "local": "workspaceFinal",
+    "scope": "full release criterion pending; partial local evidence only"
+  },
+  {
+    "criterion": "مدیریت چندفایلی",
+    "state": "NOT TESTED",
+    "local": "workspaceFinal",
+    "scope": "full release criterion pending; partial local evidence only"
+  },
+  {
+    "criterion": "ویرایش PHP",
+    "state": "NOT TESTED",
+    "local": "central81",
+    "scope": "full release criterion pending; partial local evidence only"
+  },
+  {
+    "criterion": "توسعهٔ قالب",
+    "state": "NOT TESTED"
+  },
+  {
+    "criterion": "توسعهٔ افزونه",
+    "state": "NOT TESTED"
+  },
+  {
+    "criterion": "مدیریت رسانه",
+    "state": "NOT TESTED"
+  },
+  {
+    "criterion": "مدیریت سئو",
+    "state": "NOT TESTED"
+  },
+  {
+    "criterion": "اعتبارسنجی PHP",
+    "state": "NOT TESTED",
+    "local": "workspaceFinal",
+    "scope": "full release criterion pending; partial local evidence only"
+  },
+  {
+    "criterion": "پیش‌نمایش تغییرات",
+    "state": "NOT TESTED",
+    "local": "central81",
+    "scope": "full release criterion pending; partial local evidence only"
+  },
+  {
+    "criterion": "انتشار یکپارچهٔ تأییدشده",
+    "state": "NOT TESTED",
+    "local": "central81",
+    "scope": "full release criterion pending; partial local evidence only"
+  },
+  {
+    "criterion": "بازگشت تغییرات",
+    "state": "NOT TESTED",
+    "local": "central81",
+    "scope": "full release criterion pending; partial local evidence only"
+  },
+  {
+    "criterion": "بازیابی پس از خطا",
+    "state": "NOT TESTED"
+  },
+  {
+    "criterion": "لغو فوری مجوز",
+    "state": "NOT TESTED",
+    "local": "central81",
+    "scope": "full release criterion pending; partial local evidence only"
+  },
+  {
+    "criterion": "جداسازی سایت‌ها",
+    "state": "NOT TESTED",
+    "local": "binding81",
+    "scope": "full release criterion pending; partial local evidence only"
+  },
+  {
+    "criterion": "جداسازی حساب‌ها",
+    "state": "NOT TESTED",
+    "local": "binding81",
+    "scope": "full release criterion pending; partial local evidence only"
+  },
+  {
+    "criterion": "سازگاری با نسخه‌های قبلی",
+    "state": "NOT TESTED",
+    "local": "compatibility81",
+    "scope": "full release criterion pending; partial local evidence only"
+  },
+  {
+    "criterion": "بررسی امنیتی",
+    "state": "NOT TESTED",
+    "local": "serial",
+    "scope": "full release criterion pending; partial local evidence only"
+  },
+  {
+    "criterion": "بررسی عملکرد",
+    "state": "NOT TESTED",
+    "local": "publicBench81",
+    "scope": "full release criterion pending; partial local evidence only"
+  },
+  {
+    "criterion": "بررسی چند میزبان مستقل",
+    "state": "BLOCKED"
+  },
+  {
+    "criterion": "بررسی چند حساب مستقل",
+    "state": "BLOCKED"
+  },
+  {
+    "criterion": "آزمایش کاربران واقعی",
+    "state": "BLOCKED"
+  },
+  {
+    "criterion": "بررسی Chrome",
+    "state": "NOT TESTED",
+    "local": "chromeFinal",
+    "scope": "full release criterion pending; partial local evidence only"
+  },
+  {
+    "criterion": "بررسی Windows x64",
+    "state": "NOT TESTED",
+    "local": "smoke81",
+    "scope": "full release criterion pending; partial local evidence only"
+  },
+  {
+    "criterion": "امضای معتبر بسته‌های لازم",
+    "state": "FAIL"
+  },
+  {
+    "criterion": "تطابق سورس و خروجی",
+    "state": "NOT TESTED",
+    "local": "proof81: WP, central and private hashes only"
+  },
+  {
+    "criterion": "بررسی بسته‌های GitHub",
+    "state": "BLOCKED"
+  },
+  {
+    "criterion": "بررسی درگاه عمومی",
+    "state": "BLOCKED"
+  },
+  {
+    "criterion": "مستندات فارسی و انگلیسی",
+    "state": "NOT TESTED",
+    "local": "docs/v9/guide-{fa,en}.md",
+    "scope": "full release criterion pending; partial local evidence only"
+  },
+  {
+    "criterion": "نبود باگ بحرانی باز",
+    "state": "NOT TESTED"
+  }
+]

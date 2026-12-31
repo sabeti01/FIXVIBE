@@ -1,0 +1,3037 @@
+{
+  "revision": "46c8049b30de5a31a38e4b8c6281983a7578729c31956cb5fe9e1fd952e04cdb",
+  "tools": [
+    {
+      "name": "post_summary",
+      "description": "عنوان و چکیدهٔ نوشته یا برگهٔ عمومی",
+      "route": "public_v4",
+      "executor": "projection",
+      "scope": "post_summary",
+      "risk": "R0",
+      "approval": "none",
+      "requirements": [],
+      "wp": [
+        "manage_options",
+        "edit_post"
+      ],
+      "rollback": "none",
+      "tests": [
+        "T25"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "content"
+    },
+    {
+      "name": "recent_activity",
+      "description": "رسیدهای همین اتصال",
+      "route": "public_v4",
+      "executor": "projection",
+      "scope": "recent_activity",
+      "risk": "R0",
+      "approval": "none",
+      "requirements": [],
+      "wp": [
+        "manage_options"
+      ],
+      "rollback": "none",
+      "tests": [
+        "T03"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "system"
+    },
+    {
+      "name": "list_backups",
+      "description": "نسخه‌های بازگشت قابل درخواست",
+      "route": "public_v4",
+      "executor": "projection",
+      "scope": "list_backups",
+      "risk": "R0",
+      "approval": "none",
+      "requirements": [],
+      "wp": [
+        "manage_options"
+      ],
+      "rollback": "none",
+      "tests": [
+        "T03"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "system"
+    },
+    {
+      "name": "rest_routes",
+      "description": "مسیرهای عمومی هستهٔ وردپرس",
+      "route": "public_v4",
+      "executor": "projection",
+      "scope": "rest_routes",
+      "risk": "R0",
+      "approval": "none",
+      "requirements": [],
+      "wp": [
+        "manage_options"
+      ],
+      "rollback": "none",
+      "tests": [
+        "T03"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "system"
+    },
+    {
+      "name": "discover_abilities",
+      "description": "شناسهٔ قابلیت‌های عمومی ثبت‌شده",
+      "route": "public_v4",
+      "executor": "projection",
+      "scope": "discover_abilities",
+      "risk": "R0",
+      "approval": "none",
+      "requirements": [
+        "abilities"
+      ],
+      "wp": [
+        "manage_options"
+      ],
+      "rollback": "none",
+      "tests": [
+        "T03"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "system"
+    },
+    {
+      "name": "get_ability_info",
+      "description": "اطلاعات عمومی یک قابلیت",
+      "route": "public_v4",
+      "executor": "projection",
+      "scope": "get_ability_info",
+      "risk": "R0",
+      "approval": "none",
+      "requirements": [
+        "abilities"
+      ],
+      "wp": [
+        "manage_options"
+      ],
+      "rollback": "none",
+      "tests": [
+        "T03"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "system"
+    },
+    {
+      "name": "get_page_html",
+      "description": "ساختار HTML متن عمومی بدون اسکریپت و ویژگی",
+      "route": "public_v4",
+      "executor": "projection",
+      "scope": "get_page_html",
+      "risk": "R0",
+      "approval": "none",
+      "requirements": [],
+      "wp": [
+        "manage_options"
+      ],
+      "rollback": "none",
+      "tests": [
+        "T25"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "content"
+    },
+    {
+      "name": "site_info",
+      "description": "نسخه و نشانی سایت",
+      "route": "public_v4",
+      "executor": "projection",
+      "scope": "site_info",
+      "risk": "R0",
+      "approval": "none",
+      "requirements": [],
+      "wp": [
+        "manage_options"
+      ],
+      "rollback": "none",
+      "tests": [
+        "T03"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "system"
+    },
+    {
+      "name": "capabilities",
+      "description": "بررسی دسترسی ابزارها",
+      "route": "public_v4",
+      "executor": "projection",
+      "scope": "capabilities",
+      "risk": "R0",
+      "approval": "none",
+      "requirements": [],
+      "wp": [
+        "manage_options"
+      ],
+      "rollback": "none",
+      "tests": [
+        "T03"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "system"
+    },
+    {
+      "name": "diagnose",
+      "description": "وضعیت نصب و سازگاری وردپرس",
+      "route": "public_v4",
+      "executor": "projection",
+      "scope": "diagnose",
+      "risk": "R0",
+      "approval": "none",
+      "requirements": [],
+      "wp": [
+        "manage_options"
+      ],
+      "rollback": "none",
+      "tests": [
+        "T03"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "system"
+    },
+    {
+      "name": "read_content",
+      "description": "خواندن برگه و نوشتهٔ عمومی",
+      "route": "public_v4",
+      "executor": "projection",
+      "scope": "read_content",
+      "risk": "R0",
+      "approval": "none",
+      "requirements": [],
+      "wp": [
+        "manage_options"
+      ],
+      "rollback": "none",
+      "tests": [
+        "T25"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "content"
+    },
+    {
+      "name": "audit_page",
+      "description": "ارزیابی عنوان‌ها، پیوندها و تصاویر",
+      "route": "public_v4",
+      "executor": "projection",
+      "scope": "audit_page",
+      "risk": "R0",
+      "approval": "none",
+      "requirements": [],
+      "wp": [
+        "manage_options"
+      ],
+      "rollback": "none",
+      "tests": [
+        "T25"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "content"
+    },
+    {
+      "name": "content_types",
+      "description": "نوع‌های محتوای عمومی",
+      "route": "public_v4",
+      "executor": "projection",
+      "scope": "content_types",
+      "risk": "R0",
+      "approval": "none",
+      "requirements": [],
+      "wp": [
+        "manage_options"
+      ],
+      "rollback": "none",
+      "tests": [
+        "T25"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "content"
+    },
+    {
+      "name": "site_inventory",
+      "description": "اجزای وردپرس",
+      "route": "public_v4",
+      "executor": "projection",
+      "scope": "site_inventory",
+      "risk": "R0",
+      "approval": "none",
+      "requirements": [],
+      "wp": [
+        "manage_options"
+      ],
+      "rollback": "none",
+      "tests": [
+        "T03"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "system"
+    },
+    {
+      "name": "plugin_inventory",
+      "description": "نسخه و وابستگی افزونه‌ها",
+      "route": "public_v4",
+      "executor": "projection",
+      "scope": "plugin_inventory",
+      "risk": "R0",
+      "approval": "none",
+      "requirements": [],
+      "wp": [
+        "manage_options",
+        "activate_plugins"
+      ],
+      "rollback": "none",
+      "tests": [
+        "T03"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "plugins"
+    },
+    {
+      "name": "theme_status",
+      "description": "پوسته‌های نصب‌شده و نسخه‌ها",
+      "route": "public_v4",
+      "executor": "projection",
+      "scope": "theme_status",
+      "risk": "R0",
+      "approval": "none",
+      "requirements": [],
+      "wp": [
+        "manage_options",
+        "edit_theme_options"
+      ],
+      "rollback": "none",
+      "tests": [
+        "T24"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "design"
+    },
+    {
+      "name": "settings_read",
+      "description": "تنظیمات نمایش وردپرس",
+      "route": "public_v4",
+      "executor": "projection",
+      "scope": "settings_read",
+      "risk": "R0",
+      "approval": "none",
+      "requirements": [],
+      "wp": [
+        "manage_options"
+      ],
+      "rollback": "none",
+      "tests": [
+        "T03"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "system"
+    },
+    {
+      "name": "roles_read",
+      "description": "نقش‌ها و توانایی‌های قابل واگذاری",
+      "route": "public_v4",
+      "executor": "projection",
+      "scope": "roles_read",
+      "risk": "R0",
+      "approval": "none",
+      "requirements": [],
+      "wp": [
+        "manage_options",
+        "list_users",
+        "promote_users"
+      ],
+      "rollback": "none",
+      "tests": [
+        "T21"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "users"
+    },
+    {
+      "name": "member_read",
+      "description": "بررسی نقش کاربر با شناسه",
+      "route": "public_v4",
+      "executor": "projection",
+      "scope": "member_read",
+      "risk": "R0",
+      "approval": "none",
+      "requirements": [],
+      "wp": [
+        "manage_options",
+        "list_users"
+      ],
+      "rollback": "none",
+      "tests": [
+        "T21"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "users"
+    },
+    {
+      "name": "comment_state",
+      "description": "وضعیت تأیید دیدگاه",
+      "route": "public_v4",
+      "executor": "projection",
+      "scope": "comment_state",
+      "risk": "R0",
+      "approval": "none",
+      "requirements": [],
+      "wp": [
+        "manage_options",
+        "moderate_comments"
+      ],
+      "rollback": "none",
+      "tests": [
+        "T03"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "system"
+    },
+    {
+      "name": "custom_css_read",
+      "description": "قواعد ظاهری مدیریت‌شده",
+      "route": "public_v4",
+      "executor": "projection",
+      "scope": "custom_css_read",
+      "risk": "R0",
+      "approval": "none",
+      "requirements": [],
+      "wp": [
+        "manage_options",
+        "edit_theme_options",
+        "edit_css"
+      ],
+      "rollback": "none",
+      "tests": [
+        "T24"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "design"
+    },
+    {
+      "name": "document_slice",
+      "description": "بخشی از متن عمومی",
+      "route": "public_v4",
+      "executor": "projection",
+      "scope": "document_slice",
+      "risk": "R0",
+      "approval": "none",
+      "requirements": [],
+      "wp": [
+        "manage_options",
+        "edit_post"
+      ],
+      "rollback": "none",
+      "tests": [
+        "T25"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "content"
+    },
+    {
+      "name": "seo_read",
+      "description": "فیلدهای سئو و زبان",
+      "route": "public_v4",
+      "executor": "projection",
+      "scope": "seo_read",
+      "risk": "R0",
+      "approval": "none",
+      "requirements": [],
+      "wp": [
+        "manage_options",
+        "edit_post"
+      ],
+      "rollback": "none",
+      "tests": [
+        "T26"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "seo"
+    },
+    {
+      "name": "media_summary",
+      "description": "مشخصات تصاویر عمومی",
+      "route": "public_v4",
+      "executor": "projection",
+      "scope": "media_summary",
+      "risk": "R0",
+      "approval": "none",
+      "requirements": [],
+      "wp": [
+        "manage_options",
+        "upload_files"
+      ],
+      "rollback": "none",
+      "tests": [
+        "T28"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "media"
+    },
+    {
+      "name": "redirect_list",
+      "description": "پیوندهای تغییر مسیر",
+      "route": "public_v4",
+      "executor": "projection",
+      "scope": "redirect_list",
+      "risk": "R0",
+      "approval": "none",
+      "requirements": [],
+      "wp": [
+        "manage_options"
+      ],
+      "rollback": "none",
+      "tests": [
+        "T27"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "seo"
+    },
+    {
+      "name": "elementor_read",
+      "description": "اطلاعات محدود ابزارک‌های المنتور",
+      "route": "public_v4",
+      "executor": "projection",
+      "scope": "elementor_read",
+      "risk": "R0",
+      "approval": "none",
+      "requirements": [
+        "elementor"
+      ],
+      "wp": [
+        "manage_options",
+        "edit_post"
+      ],
+      "rollback": "none",
+      "tests": [
+        "T24"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "design"
+    },
+    {
+      "name": "elementor_widgets",
+      "description": "نام ابزارک‌های المنتور",
+      "route": "public_v4",
+      "executor": "projection",
+      "scope": "elementor_widgets",
+      "risk": "R0",
+      "approval": "none",
+      "requirements": [
+        "elementor"
+      ],
+      "wp": [
+        "manage_options"
+      ],
+      "rollback": "none",
+      "tests": [
+        "T24"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "design"
+    },
+    {
+      "name": "shop_read",
+      "description": "جزئیات محصول یا تنوع منتشرشده",
+      "route": "public_v4",
+      "executor": "projection",
+      "scope": "shop_read",
+      "risk": "R0",
+      "approval": "none",
+      "requirements": [
+        "woocommerce"
+      ],
+      "wp": [
+        "manage_options",
+        "manage_woocommerce"
+      ],
+      "rollback": "none",
+      "tests": [
+        "T29"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "shop"
+    },
+    {
+      "name": "operation_status",
+      "description": "پیگیری با شناسهٔ درخواست",
+      "route": "public_v4",
+      "executor": "projection",
+      "scope": "operation_status",
+      "risk": "R0",
+      "approval": "none",
+      "requirements": [],
+      "wp": [
+        "manage_options"
+      ],
+      "rollback": "none",
+      "tests": [
+        "T12",
+        "T13"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "system"
+    },
+    {
+      "name": "package_preflight",
+      "description": "بررسی پیش‌نیاز تغییر افزونه یا پوسته",
+      "route": "public_v4",
+      "executor": "projection",
+      "scope": "package_preflight",
+      "risk": "R0",
+      "approval": "none",
+      "requirements": [],
+      "wp": [
+        "manage_options"
+      ],
+      "rollback": "none",
+      "tests": [
+        "T03"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "plugins"
+    },
+    {
+      "name": "seo_batch",
+      "description": "بازبینی سئوی حداکثر ۲۰ صفحه",
+      "route": "public_v4",
+      "executor": "projection",
+      "scope": "seo_batch",
+      "risk": "R0",
+      "approval": "none",
+      "requirements": [],
+      "wp": [
+        "manage_options",
+        "edit_post"
+      ],
+      "rollback": "none",
+      "tests": [
+        "T26"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "seo"
+    },
+    {
+      "name": "post_editor_state",
+      "description": "متن پیش‌نویس همین اتصال یا وضعیت نوشتهٔ عمومی",
+      "route": "public_v4",
+      "executor": "projection",
+      "scope": "post_editor_state",
+      "risk": "R0",
+      "approval": "none",
+      "requirements": [],
+      "wp": [
+        "manage_options",
+        "edit_post"
+      ],
+      "rollback": "none",
+      "tests": [
+        "T25"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "content"
+    },
+    {
+      "name": "draft_revise",
+      "description": "ویرایش متن پیش‌نویس شخصی همین اتصال",
+      "route": "public_v4",
+      "executor": "ledger",
+      "scope": "draft_revise",
+      "risk": "R2",
+      "approval": "review",
+      "requirements": [],
+      "wp": [
+        "manage_options",
+        "edit_post"
+      ],
+      "rollback": "guarded_restore",
+      "tests": [
+        "T25"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "content"
+    },
+    {
+      "name": "draft_publish",
+      "description": "انتشار عمومی یک پیش‌نویس همین اتصال با تأیید مستقل",
+      "route": "public_v4",
+      "executor": "ledger",
+      "scope": "draft_publish",
+      "risk": "R3",
+      "approval": "reauth",
+      "requirements": [],
+      "wp": [
+        "manage_options",
+        "edit_post"
+      ],
+      "rollback": "guarded_restore",
+      "tests": [
+        "T25"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "content"
+    },
+    {
+      "name": "post_terms_state",
+      "description": "دسته‌ها و برچسب‌های قابل واگذاری به یک نوشته",
+      "route": "public_v4",
+      "executor": "projection",
+      "scope": "post_terms_state",
+      "risk": "R0",
+      "approval": "none",
+      "requirements": [],
+      "wp": [
+        "manage_options",
+        "edit_post"
+      ],
+      "rollback": "none",
+      "tests": [
+        "T25"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "content"
+    },
+    {
+      "name": "post_terms_patch",
+      "description": "تغییر دسته یا برچسب نوشته با شناسه‌های موجود",
+      "route": "public_v4",
+      "executor": "ledger",
+      "scope": "post_terms_patch",
+      "risk": "R2",
+      "approval": "review",
+      "requirements": [],
+      "wp": [
+        "manage_options",
+        "edit_post"
+      ],
+      "rollback": "guarded_restore",
+      "tests": [
+        "T25"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "content"
+    },
+    {
+      "name": "theme_logo_state",
+      "description": "بررسی لوگوی سایت و پوستهٔ فعال",
+      "route": "public_v4",
+      "executor": "projection",
+      "scope": "theme_logo_state",
+      "risk": "R0",
+      "approval": "none",
+      "requirements": [
+        "custom_logo"
+      ],
+      "wp": [
+        "manage_options",
+        "edit_theme_options",
+        "upload_files"
+      ],
+      "rollback": "none",
+      "tests": [
+        "T24"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "design"
+    },
+    {
+      "name": "theme_logo_set",
+      "description": "انتخاب لوگوی سایت از کتابخانهٔ رسانه",
+      "route": "public_v4",
+      "executor": "ledger",
+      "scope": "theme_logo_set",
+      "risk": "R2",
+      "approval": "review",
+      "requirements": [
+        "custom_logo"
+      ],
+      "wp": [
+        "manage_options",
+        "edit_theme_options",
+        "upload_files"
+      ],
+      "rollback": "guarded_restore",
+      "tests": [
+        "T24"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "design"
+    },
+    {
+      "name": "media_detach",
+      "description": "برداشتن تصویر شاخص بدون حذف فایل",
+      "route": "public_v4",
+      "executor": "ledger",
+      "scope": "media_detach",
+      "risk": "R2",
+      "approval": "review",
+      "requirements": [],
+      "wp": [
+        "manage_options",
+        "upload_files",
+        "edit_post"
+      ],
+      "rollback": "guarded_restore",
+      "tests": [
+        "T28"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "media"
+    },
+    {
+      "name": "custom_css_remove",
+      "description": "حذف یک قاعدهٔ ظاهری مدیریت‌شده",
+      "route": "public_v4",
+      "executor": "ledger",
+      "scope": "custom_css_remove",
+      "risk": "R2",
+      "approval": "review",
+      "requirements": [],
+      "wp": [
+        "manage_options",
+        "edit_css",
+        "edit_theme_options"
+      ],
+      "rollback": "guarded_restore",
+      "tests": [
+        "T24"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "design"
+    },
+    {
+      "name": "upload_media",
+      "description": "بارگذاری تصویر کوچک بازکدگذاری‌شده در رسانه",
+      "route": "public_v4",
+      "executor": "ledger",
+      "scope": "upload_media",
+      "risk": "R2",
+      "approval": "review",
+      "requirements": [
+        "image_decode"
+      ],
+      "wp": [
+        "manage_options",
+        "upload_files",
+        "delete_posts"
+      ],
+      "rollback": "guarded_restore",
+      "tests": [
+        "T28"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "system"
+    },
+    {
+      "name": "translation_link",
+      "description": "پیوند دو نوشتهٔ مستقل به زبان‌های متفاوت در Polylang",
+      "route": "public_v4",
+      "executor": "ledger",
+      "scope": "translation_link",
+      "risk": "R2",
+      "approval": "review",
+      "requirements": [
+        "polylang"
+      ],
+      "wp": [
+        "manage_options",
+        "edit_post"
+      ],
+      "rollback": "guarded_restore",
+      "tests": [
+        "T26"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "seo"
+    },
+    {
+      "name": "comment_moderate",
+      "description": "تأیید یا بازگرداندن یک دیدگاه به صف بررسی",
+      "route": "public_v4",
+      "executor": "ledger",
+      "scope": "comment_moderate",
+      "risk": "R2",
+      "approval": "review",
+      "requirements": [],
+      "wp": [
+        "manage_options",
+        "moderate_comments"
+      ],
+      "rollback": "guarded_restore",
+      "tests": [
+        "T03"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "system"
+    },
+    {
+      "name": "draft_create",
+      "description": "ایجاد یک پیش‌نویس شخصی",
+      "route": "public_v4",
+      "executor": "ledger",
+      "scope": "draft_create",
+      "risk": "R1",
+      "approval": "review_or_explicit_direct",
+      "requirements": [],
+      "wp": [
+        "manage_options",
+        "edit_posts"
+      ],
+      "rollback": "guarded_restore",
+      "tests": [
+        "T17"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "content"
+    },
+    {
+      "name": "member_role",
+      "description": "تغییر نقش کاربر غیرمدیر",
+      "route": "public_v4",
+      "executor": "ledger",
+      "scope": "member_role",
+      "risk": "R3",
+      "approval": "reauth",
+      "requirements": [],
+      "wp": [
+        "manage_options",
+        "list_users",
+        "promote_users",
+        "edit_users"
+      ],
+      "rollback": "guarded_restore",
+      "tests": [
+        "T18",
+        "T21"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "users"
+    },
+    {
+      "name": "role_create",
+      "description": "ساخت نقش محدود جدید",
+      "route": "public_v4",
+      "executor": "ledger",
+      "scope": "role_create",
+      "risk": "R3",
+      "approval": "reauth",
+      "requirements": [],
+      "wp": [
+        "manage_options",
+        "list_users",
+        "promote_users",
+        "edit_users"
+      ],
+      "rollback": "guarded_restore",
+      "tests": [
+        "T21"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "users"
+    },
+    {
+      "name": "role_patch",
+      "description": "ویرایش مجوزهای نقش خالی",
+      "route": "public_v4",
+      "executor": "ledger",
+      "scope": "role_patch",
+      "risk": "R3",
+      "approval": "reauth",
+      "requirements": [],
+      "wp": [
+        "manage_options",
+        "list_users",
+        "promote_users",
+        "edit_users"
+      ],
+      "rollback": "guarded_restore",
+      "tests": [
+        "T21"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "users"
+    },
+    {
+      "name": "role_delete",
+      "description": "حذف نقش سفارشی خالی",
+      "route": "public_v4",
+      "executor": "ledger",
+      "scope": "role_delete",
+      "risk": "R3",
+      "approval": "reauth",
+      "requirements": [],
+      "wp": [
+        "manage_options",
+        "list_users",
+        "promote_users",
+        "edit_users"
+      ],
+      "rollback": "guarded_restore",
+      "tests": [
+        "T21"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "users"
+    },
+    {
+      "name": "settings_patch",
+      "description": "تغییر تنظیمات نمایش و زمان وردپرس",
+      "route": "public_v4",
+      "executor": "ledger",
+      "scope": "settings_patch",
+      "risk": "R2",
+      "approval": "review",
+      "requirements": [],
+      "wp": [
+        "manage_options"
+      ],
+      "rollback": "guarded_restore",
+      "tests": [
+        "T03"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "system"
+    },
+    {
+      "name": "custom_css_patch",
+      "description": "ویرایش ظاهر یک کلاس یا شناسه در پوسته",
+      "route": "public_v4",
+      "executor": "ledger",
+      "scope": "custom_css_patch",
+      "risk": "R2",
+      "approval": "review",
+      "requirements": [],
+      "wp": [
+        "manage_options",
+        "edit_css",
+        "edit_theme_options"
+      ],
+      "rollback": "guarded_restore",
+      "tests": [
+        "T22"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "design"
+    },
+    {
+      "name": "text_edit",
+      "description": "اصلاح یک متن یکتا",
+      "route": "public_v4",
+      "executor": "ledger",
+      "scope": "text_edit",
+      "risk": "R2",
+      "approval": "review",
+      "requirements": [],
+      "wp": [
+        "manage_options",
+        "edit_post"
+      ],
+      "rollback": "guarded_restore",
+      "tests": [
+        "T25"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "content"
+    },
+    {
+      "name": "block_edit",
+      "description": "ویرایش متن یک بلوک گوتنبرگ",
+      "route": "public_v4",
+      "executor": "ledger",
+      "scope": "block_edit",
+      "risk": "R2",
+      "approval": "review",
+      "requirements": [],
+      "wp": [
+        "manage_options",
+        "edit_post"
+      ],
+      "rollback": "guarded_restore",
+      "tests": [
+        "T25"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "content"
+    },
+    {
+      "name": "link_edit",
+      "description": "اصلاح یک پیوند داخلی",
+      "route": "public_v4",
+      "executor": "ledger",
+      "scope": "link_edit",
+      "risk": "R2",
+      "approval": "review",
+      "requirements": [],
+      "wp": [
+        "manage_options",
+        "edit_post"
+      ],
+      "rollback": "guarded_restore",
+      "tests": [
+        "T26"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "seo"
+    },
+    {
+      "name": "elementor_edit",
+      "description": "ویرایش یک ابزارک المنتور",
+      "route": "public_v4",
+      "executor": "ledger",
+      "scope": "elementor_edit",
+      "risk": "R2",
+      "approval": "review",
+      "requirements": [
+        "elementor"
+      ],
+      "wp": [
+        "manage_options",
+        "edit_post"
+      ],
+      "rollback": "guarded_restore",
+      "tests": [
+        "T24"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "design"
+    },
+    {
+      "name": "seo_edit",
+      "description": "تغییر تنظیمات سئو",
+      "route": "public_v4",
+      "executor": "ledger",
+      "scope": "seo_edit",
+      "risk": "R2",
+      "approval": "review",
+      "requirements": [
+        "one_seo_provider"
+      ],
+      "wp": [
+        "manage_options",
+        "edit_post"
+      ],
+      "rollback": "guarded_restore",
+      "tests": [
+        "T26"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "seo"
+    },
+    {
+      "name": "media_edit",
+      "description": "ویرایش متن و مشخصات تصویر",
+      "route": "public_v4",
+      "executor": "ledger",
+      "scope": "media_edit",
+      "risk": "R2",
+      "approval": "review",
+      "requirements": [],
+      "wp": [
+        "manage_options",
+        "upload_files",
+        "edit_post"
+      ],
+      "rollback": "guarded_restore",
+      "tests": [
+        "T28"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "media"
+    },
+    {
+      "name": "media_attach",
+      "description": "تغییر تصویر شاخص",
+      "route": "public_v4",
+      "executor": "ledger",
+      "scope": "media_attach",
+      "risk": "R2",
+      "approval": "review",
+      "requirements": [],
+      "wp": [
+        "manage_options",
+        "upload_files",
+        "edit_post"
+      ],
+      "rollback": "guarded_restore",
+      "tests": [
+        "T28"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "media"
+    },
+    {
+      "name": "redirect_save",
+      "description": "مدیریت یک تغییر مسیر داخلی",
+      "route": "public_v4",
+      "executor": "ledger",
+      "scope": "redirect_save",
+      "risk": "R2",
+      "approval": "review",
+      "requirements": [],
+      "wp": [
+        "manage_options"
+      ],
+      "rollback": "guarded_restore",
+      "tests": [
+        "T27"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "seo"
+    },
+    {
+      "name": "post_revise",
+      "description": "ویرایش عنوان و چکیدهٔ عمومی",
+      "route": "public_v4",
+      "executor": "ledger",
+      "scope": "post_revise",
+      "risk": "R2",
+      "approval": "review",
+      "requirements": [],
+      "wp": [
+        "manage_options",
+        "edit_post"
+      ],
+      "rollback": "guarded_restore",
+      "tests": [
+        "T25"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "content"
+    },
+    {
+      "name": "operation_rollback",
+      "description": "بازگردانی یک تغییر تأییدشده",
+      "route": "public_v4",
+      "executor": "ledger",
+      "scope": "operation_rollback",
+      "risk": "R3",
+      "approval": "reauth",
+      "requirements": [],
+      "wp": [
+        "manage_options"
+      ],
+      "rollback": "none",
+      "tests": [
+        "T15",
+        "T16"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "system"
+    },
+    {
+      "name": "shop_edit",
+      "description": "ویرایش قیمت عادی یک محصول یا تنوع",
+      "route": "public_v4",
+      "executor": "ledger",
+      "scope": "shop_edit",
+      "risk": "R2",
+      "approval": "review",
+      "requirements": [
+        "woocommerce"
+      ],
+      "wp": [
+        "manage_options",
+        "manage_woocommerce"
+      ],
+      "rollback": "guarded_restore",
+      "tests": [
+        "T29"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "shop"
+    },
+    {
+      "name": "plugin_activate",
+      "description": "فعال کردن افزونه",
+      "route": "public_v4",
+      "executor": "recovery_adapter",
+      "scope": "plugin_activate",
+      "risk": "R3",
+      "approval": "reauth",
+      "requirements": [
+        "independent_recovery"
+      ],
+      "wp": [
+        "manage_options",
+        "activate_plugins"
+      ],
+      "rollback": "independent_recovery",
+      "tests": [
+        "T19",
+        "T20"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "plugins"
+    },
+    {
+      "name": "plugin_deactivate",
+      "description": "غیرفعال کردن افزونه",
+      "route": "public_v4",
+      "executor": "recovery_adapter",
+      "scope": "plugin_deactivate",
+      "risk": "R3",
+      "approval": "reauth",
+      "requirements": [
+        "independent_recovery"
+      ],
+      "wp": [
+        "manage_options",
+        "activate_plugins"
+      ],
+      "rollback": "independent_recovery",
+      "tests": [
+        "T19",
+        "T20"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "plugins"
+    },
+    {
+      "name": "activate_theme",
+      "description": "فعال کردن پوسته",
+      "route": "public_v4",
+      "executor": "recovery_adapter",
+      "scope": "activate_theme",
+      "risk": "R3",
+      "approval": "reauth",
+      "requirements": [
+        "independent_recovery"
+      ],
+      "wp": [
+        "manage_options",
+        "switch_themes"
+      ],
+      "rollback": "independent_recovery",
+      "tests": [
+        "T19",
+        "T20"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "design"
+    },
+    {
+      "name": "package_update",
+      "description": "به‌روزرسانی بستهٔ تأییدشده",
+      "route": "public_v4",
+      "executor": "recovery_adapter",
+      "scope": "package_update",
+      "risk": "R3",
+      "approval": "reauth",
+      "requirements": [
+        "independent_recovery"
+      ],
+      "wp": [
+        "manage_options"
+      ],
+      "rollback": "independent_recovery",
+      "tests": [
+        "T19",
+        "T20"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "plugins"
+    },
+    {
+      "name": "plugin_install",
+      "description": "نصب غیرفعال افزونه",
+      "route": "public_v4",
+      "executor": "recovery_adapter",
+      "scope": "plugin_install",
+      "risk": "R3",
+      "approval": "reauth",
+      "requirements": [
+        "independent_recovery"
+      ],
+      "wp": [
+        "manage_options",
+        "install_plugins"
+      ],
+      "rollback": "independent_recovery",
+      "tests": [
+        "T19",
+        "T20"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "plugins"
+    },
+    {
+      "name": "install_theme",
+      "description": "نصب غیرفعال پوسته",
+      "route": "public_v4",
+      "executor": "recovery_adapter",
+      "scope": "install_theme",
+      "risk": "R3",
+      "approval": "reauth",
+      "requirements": [
+        "independent_recovery"
+      ],
+      "wp": [
+        "manage_options",
+        "install_themes"
+      ],
+      "rollback": "independent_recovery",
+      "tests": [
+        "T19",
+        "T20"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "design"
+    },
+    {
+      "name": "plugin_uninstall",
+      "description": "حذف افزونهٔ غیرفعال",
+      "route": "public_v4",
+      "executor": "recovery_adapter",
+      "scope": "plugin_uninstall",
+      "risk": "R3",
+      "approval": "reauth",
+      "requirements": [
+        "independent_recovery"
+      ],
+      "wp": [
+        "manage_options",
+        "delete_plugins"
+      ],
+      "rollback": "independent_recovery",
+      "tests": [
+        "T19",
+        "T20"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "plugins"
+    },
+    {
+      "name": "theme_delete",
+      "description": "حذف پوستهٔ غیرفعال",
+      "route": "public_v4",
+      "executor": "recovery_adapter",
+      "scope": "theme_delete",
+      "risk": "R3",
+      "approval": "reauth",
+      "requirements": [
+        "independent_recovery"
+      ],
+      "wp": [
+        "manage_options",
+        "delete_themes"
+      ],
+      "rollback": "independent_recovery",
+      "tests": [
+        "T19",
+        "T20"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "design"
+    },
+    {
+      "name": "fleet_status",
+      "description": "بررسی اتصال حداکثر چهار سایت",
+      "route": "public_v4",
+      "executor": "fleet_coordinator",
+      "scope": "fleet_status",
+      "risk": "R0",
+      "approval": "none",
+      "requirements": [],
+      "wp": [
+        "manage_options"
+      ],
+      "rollback": "none",
+      "tests": [
+        "T31"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "system"
+    },
+    {
+      "name": "fleet_request",
+      "description": "طرح تغییر تعداد مطالب در چند سایت",
+      "route": "public_v4",
+      "executor": "fleet_coordinator",
+      "scope": "fleet_request",
+      "risk": "R2",
+      "approval": "review",
+      "requirements": [],
+      "wp": [
+        "manage_options"
+      ],
+      "rollback": "guarded_restore",
+      "tests": [
+        "T31"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "system"
+    },
+    {
+      "name": "fleet_progress",
+      "description": "پیگیری مرحلهٔ گروهی",
+      "route": "public_v4",
+      "executor": "fleet_coordinator",
+      "scope": "fleet_progress",
+      "risk": "R0",
+      "approval": "none",
+      "requirements": [],
+      "wp": [
+        "manage_options"
+      ],
+      "rollback": "none",
+      "tests": [
+        "T31"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "system"
+    },
+    {
+      "name": "fleet_continue",
+      "description": "درخواست مرحلهٔ بعد با بازبینی مستقل",
+      "route": "public_v4",
+      "executor": "fleet_coordinator",
+      "scope": "fleet_continue",
+      "risk": "R2",
+      "approval": "review",
+      "requirements": [],
+      "wp": [
+        "manage_options"
+      ],
+      "rollback": "guarded_restore",
+      "tests": [
+        "T31"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "system"
+    },
+    {
+      "name": "fleet_cancel",
+      "description": "توقف مراحل بعدی گروه",
+      "route": "public_v4",
+      "executor": "fleet_coordinator",
+      "scope": "fleet_cancel",
+      "risk": "R2",
+      "approval": "review",
+      "requirements": [],
+      "wp": [
+        "manage_options"
+      ],
+      "rollback": "guarded_restore",
+      "tests": [
+        "T31"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "system"
+    },
+    {
+      "name": "php_draft_request",
+      "description": "درخواست اجازهٔ مستمر خواندن و ویرایش متن فایل‌های مشخص قالب تا لغو مدیر",
+      "route": "public_v4",
+      "executor": "ledger",
+      "scope": "php_draft_request",
+      "risk": "R2",
+      "approval": "review",
+      "requirements": [],
+      "wp": [
+        "manage_options",
+        "edit_themes",
+        "install_themes",
+        "switch_themes",
+        "delete_themes"
+      ],
+      "rollback": "none",
+      "tests": [
+        "T60"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "design"
+    },
+    {
+      "name": "php_draft_slice",
+      "description": "خواندن بخش محدودی از پیش‌نویس PHP مجاز",
+      "route": "public_v4",
+      "executor": "projection",
+      "scope": "php_draft_slice",
+      "risk": "R0",
+      "approval": "none",
+      "requirements": [],
+      "wp": [
+        "manage_options",
+        "edit_themes",
+        "install_themes",
+        "switch_themes",
+        "delete_themes"
+      ],
+      "rollback": "none",
+      "tests": [
+        "T60"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "design"
+    },
+    {
+      "name": "php_draft_patch",
+      "description": "تغییر یک عبارت یکتا در پیش‌نویس PHP مجاز بدون اجرا یا انتشار",
+      "route": "public_v4",
+      "executor": "ledger",
+      "scope": "php_draft_patch",
+      "risk": "R2",
+      "approval": "explicit_workspace",
+      "requirements": [],
+      "wp": [
+        "manage_options",
+        "edit_themes",
+        "install_themes",
+        "switch_themes",
+        "delete_themes"
+      ],
+      "rollback": "none",
+      "tests": [
+        "T60"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "design"
+    },
+    {
+      "name": "php_project_request",
+      "description": "درخواست ایجاد و تغییر نام و حذف در پیش‌نویس فایل‌های مشخص قالب با تأیید مدیر",
+      "route": "public_v4",
+      "executor": "ledger",
+      "scope": "php_project_request",
+      "risk": "R2",
+      "approval": "review",
+      "requirements": [],
+      "wp": [
+        "manage_options",
+        "edit_themes",
+        "install_themes",
+        "switch_themes",
+        "delete_themes"
+      ],
+      "rollback": "none",
+      "tests": [
+        "T61"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "design"
+    },
+    {
+      "name": "php_project_batch",
+      "description": "ذخیرهٔ گروهی متن پروژهٔ تأییدشده بدون اجرا یا انتشار",
+      "route": "public_v4",
+      "executor": "ledger",
+      "scope": "php_project_batch",
+      "risk": "R2",
+      "approval": "explicit_workspace",
+      "requirements": [],
+      "wp": [
+        "manage_options",
+        "edit_themes",
+        "install_themes",
+        "switch_themes",
+        "delete_themes"
+      ],
+      "rollback": "none",
+      "tests": [
+        "T61"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "design"
+    },
+    {
+      "name": "list_files",
+      "description": "فهرست صفحه‌بندی‌شدهٔ فایل‌های CSS و متنی پوسته",
+      "route": "public_v4",
+      "executor": "projection",
+      "scope": "list_files",
+      "risk": "R0",
+      "approval": "none",
+      "requirements": [
+        "theme_assets"
+      ],
+      "wp": [
+        "manage_options",
+        "edit_themes"
+      ],
+      "rollback": "none",
+      "tests": [
+        "T62"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "design"
+    },
+    {
+      "name": "read_file",
+      "description": "خواندن فایل CSS یا متنی کوچک پوسته با هش",
+      "route": "public_v4",
+      "executor": "projection",
+      "scope": "read_file",
+      "risk": "R0",
+      "approval": "none",
+      "requirements": [
+        "theme_assets"
+      ],
+      "wp": [
+        "manage_options",
+        "edit_themes"
+      ],
+      "rollback": "none",
+      "tests": [
+        "T62"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "design"
+    },
+    {
+      "name": "read_slice",
+      "description": "خواندن بخشی از فایل CSS یا متنی پوسته با کنترل نسخه",
+      "route": "public_v4",
+      "executor": "projection",
+      "scope": "read_slice",
+      "risk": "R0",
+      "approval": "none",
+      "requirements": [
+        "theme_assets"
+      ],
+      "wp": [
+        "manage_options",
+        "edit_themes"
+      ],
+      "rollback": "none",
+      "tests": [
+        "T62"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "design"
+    },
+    {
+      "name": "get_file_outline",
+      "description": "فهرست عنوان‌ها و بخش‌های فایل CSS یا متنی",
+      "route": "public_v4",
+      "executor": "projection",
+      "scope": "get_file_outline",
+      "risk": "R0",
+      "approval": "none",
+      "requirements": [
+        "theme_assets"
+      ],
+      "wp": [
+        "manage_options",
+        "edit_themes"
+      ],
+      "rollback": "none",
+      "tests": [
+        "T62"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "design"
+    },
+    {
+      "name": "locate_source",
+      "description": "یافتن نخستین محل عبارت در دارایی‌های متنی",
+      "route": "public_v4",
+      "executor": "projection",
+      "scope": "locate_source",
+      "risk": "R0",
+      "approval": "none",
+      "requirements": [
+        "theme_assets"
+      ],
+      "wp": [
+        "manage_options",
+        "edit_themes"
+      ],
+      "rollback": "none",
+      "tests": [
+        "T62"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "design"
+    },
+    {
+      "name": "search_files",
+      "description": "جست‌وجوی لفظی در CSS و متن پوسته",
+      "route": "public_v4",
+      "executor": "projection",
+      "scope": "search_files",
+      "risk": "R0",
+      "approval": "none",
+      "requirements": [
+        "theme_assets"
+      ],
+      "wp": [
+        "manage_options",
+        "edit_themes"
+      ],
+      "rollback": "none",
+      "tests": [
+        "T62"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "design"
+    },
+    {
+      "name": "write_file",
+      "description": "پیشنهاد ذخیرهٔ فایل CSS یا متن با بازبینی مدیر",
+      "route": "public_v4",
+      "executor": "ledger",
+      "scope": "write_file",
+      "risk": "R3",
+      "approval": "reauth",
+      "requirements": [
+        "theme_assets"
+      ],
+      "wp": [
+        "manage_options",
+        "edit_themes"
+      ],
+      "rollback": "none",
+      "tests": [
+        "T62"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "design"
+    },
+    {
+      "name": "edit_file",
+      "description": "پیشنهاد ویرایش یکتای متن یا CSS پوسته",
+      "route": "public_v4",
+      "executor": "ledger",
+      "scope": "edit_file",
+      "risk": "R3",
+      "approval": "reauth",
+      "requirements": [
+        "theme_assets"
+      ],
+      "wp": [
+        "manage_options",
+        "edit_themes"
+      ],
+      "rollback": "none",
+      "tests": [
+        "T62"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "design"
+    },
+    {
+      "name": "selective_patch",
+      "description": "پیشنهاد تغییر موضعی یک عبارت یکتا در CSS یا متن",
+      "route": "public_v4",
+      "executor": "ledger",
+      "scope": "selective_patch",
+      "risk": "R3",
+      "approval": "reauth",
+      "requirements": [
+        "theme_assets"
+      ],
+      "wp": [
+        "manage_options",
+        "edit_themes"
+      ],
+      "rollback": "none",
+      "tests": [
+        "T62"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "design"
+    },
+    {
+      "name": "delete_file",
+      "description": "حذف فایل کمکی fxv- با بررسی هش و تأیید مدیر",
+      "route": "public_v4",
+      "executor": "ledger",
+      "scope": "delete_file",
+      "risk": "R3",
+      "approval": "reauth",
+      "requirements": [
+        "theme_assets"
+      ],
+      "wp": [
+        "manage_options",
+        "edit_themes"
+      ],
+      "rollback": "none",
+      "tests": [
+        "T62"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "design"
+    },
+    {
+      "name": "restore_file",
+      "description": "بازگردانی فایل متنی از رسید همین اتصال",
+      "route": "public_v4",
+      "executor": "ledger",
+      "scope": "restore_file",
+      "risk": "R3",
+      "approval": "reauth",
+      "requirements": [
+        "theme_assets"
+      ],
+      "wp": [
+        "manage_options",
+        "edit_themes"
+      ],
+      "rollback": "none",
+      "tests": [
+        "T62"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "design"
+    },
+    {
+      "name": "plugin_slice",
+      "description": "خواندن بخشی از دارایی متنی مجاز افزونه",
+      "route": "public_v4",
+      "executor": "projection",
+      "scope": "plugin_slice",
+      "risk": "R0",
+      "approval": "none",
+      "requirements": [
+        "approved_plugin_assets"
+      ],
+      "wp": [
+        "manage_options",
+        "edit_plugins"
+      ],
+      "rollback": "none",
+      "tests": [
+        "T62"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "plugins"
+    },
+    {
+      "name": "plugin_patch",
+      "description": "پیشنهاد ویرایش دارایی متنی مجاز افزونه",
+      "route": "public_v4",
+      "executor": "ledger",
+      "scope": "plugin_patch",
+      "risk": "R3",
+      "approval": "reauth",
+      "requirements": [
+        "approved_plugin_assets"
+      ],
+      "wp": [
+        "manage_options",
+        "edit_plugins"
+      ],
+      "rollback": "none",
+      "tests": [
+        "T62"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "plugins"
+    },
+    {
+      "name": "create_draft_theme",
+      "description": "ساخت پیش‌نویس CSS پوسته",
+      "route": "public_v4",
+      "executor": "ledger",
+      "scope": "create_draft_theme",
+      "risk": "R2",
+      "approval": "review",
+      "requirements": [],
+      "wp": [
+        "manage_options",
+        "edit_theme_options"
+      ],
+      "rollback": "none",
+      "tests": [
+        "T62"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "design"
+    },
+    {
+      "name": "get_preview_url",
+      "description": "پیوند پیش‌نمایش CSS برای مدیر همان نصب",
+      "route": "public_v4",
+      "executor": "projection",
+      "scope": "get_preview_url",
+      "risk": "R0",
+      "approval": "none",
+      "requirements": [],
+      "wp": [
+        "manage_options",
+        "edit_theme_options"
+      ],
+      "rollback": "none",
+      "tests": [
+        "T62"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "design"
+    },
+    {
+      "name": "publish_draft_theme",
+      "description": "انتشار CSS پیش‌نویس با کنترل هش",
+      "route": "public_v4",
+      "executor": "ledger",
+      "scope": "publish_draft_theme",
+      "risk": "R3",
+      "approval": "reauth",
+      "requirements": [],
+      "wp": [
+        "manage_options",
+        "edit_theme_options"
+      ],
+      "rollback": "none",
+      "tests": [
+        "T62"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "design"
+    },
+    {
+      "name": "delete_draft_theme",
+      "description": "حذف پیش‌نویس CSS همین اتصال",
+      "route": "public_v4",
+      "executor": "ledger",
+      "scope": "delete_draft_theme",
+      "risk": "R2",
+      "approval": "review",
+      "requirements": [],
+      "wp": [
+        "manage_options",
+        "edit_theme_options"
+      ],
+      "rollback": "none",
+      "tests": [
+        "T62"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "design"
+    },
+    {
+      "name": "snippet_state",
+      "description": "تغییر وضعیت قطعهٔ CSS مدیریت‌شده",
+      "route": "public_v4",
+      "executor": "ledger",
+      "scope": "snippet_state",
+      "risk": "R3",
+      "approval": "reauth",
+      "requirements": [],
+      "wp": [
+        "manage_options",
+        "edit_theme_options"
+      ],
+      "rollback": "none",
+      "tests": [
+        "T62"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "design"
+    },
+    {
+      "name": "clone_theme",
+      "description": "کپی جداگانهٔ پوستهٔ فعال",
+      "route": "public_v4",
+      "executor": "ledger",
+      "scope": "clone_theme",
+      "risk": "R3",
+      "approval": "reauth",
+      "requirements": [
+        "theme_workspace"
+      ],
+      "wp": [
+        "manage_options",
+        "install_themes",
+        "edit_themes"
+      ],
+      "rollback": "none",
+      "tests": [
+        "T62"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "design"
+    },
+    {
+      "name": "create_classic_theme",
+      "description": "ساخت پوستهٔ کلاسیک غیرفعال با قالب ثابت",
+      "route": "public_v4",
+      "executor": "ledger",
+      "scope": "create_classic_theme",
+      "risk": "R3",
+      "approval": "reauth",
+      "requirements": [
+        "theme_workspace"
+      ],
+      "wp": [
+        "manage_options",
+        "install_themes",
+        "edit_themes"
+      ],
+      "rollback": "none",
+      "tests": [
+        "T62"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "design"
+    },
+    {
+      "name": "draft_list",
+      "description": "فهرست دارایی‌های متنی پیش‌نویس همین اتصال",
+      "route": "public_v4",
+      "executor": "projection",
+      "scope": "draft_list",
+      "risk": "R0",
+      "approval": "none",
+      "requirements": [
+        "theme_workspace"
+      ],
+      "wp": [
+        "manage_options",
+        "edit_themes"
+      ],
+      "rollback": "none",
+      "tests": [
+        "T62"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "design"
+    },
+    {
+      "name": "publish_theme",
+      "description": "فعال‌سازی نسخهٔ بازبینی‌شدهٔ پوسته",
+      "route": "public_v4",
+      "executor": "ledger",
+      "scope": "publish_theme",
+      "risk": "R3",
+      "approval": "reauth",
+      "requirements": [
+        "theme_workspace"
+      ],
+      "wp": [
+        "manage_options",
+        "switch_themes",
+        "edit_themes"
+      ],
+      "rollback": "none",
+      "tests": [
+        "T62"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "design"
+    },
+    {
+      "name": "discard_theme",
+      "description": "حذف نسخهٔ منتشرنشدهٔ همین اتصال",
+      "route": "public_v4",
+      "executor": "ledger",
+      "scope": "discard_theme",
+      "risk": "R3",
+      "approval": "reauth",
+      "requirements": [
+        "theme_workspace"
+      ],
+      "wp": [
+        "manage_options",
+        "delete_themes",
+        "edit_themes"
+      ],
+      "rollback": "none",
+      "tests": [
+        "T62"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "design"
+    },
+    {
+      "name": "restore_theme",
+      "description": "بازگردانی پوستهٔ قبلی با بررسی نسخه",
+      "route": "public_v4",
+      "executor": "ledger",
+      "scope": "restore_theme",
+      "risk": "R3",
+      "approval": "reauth",
+      "requirements": [
+        "theme_workspace"
+      ],
+      "wp": [
+        "manage_options",
+        "switch_themes",
+        "edit_themes"
+      ],
+      "rollback": "none",
+      "tests": [
+        "T62"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "design"
+    },
+    {
+      "name": "elementor_layout",
+      "description": "جابجایی چیدمان بخش‌های موجود المنتور",
+      "route": "public_v4",
+      "executor": "ledger",
+      "scope": "elementor_layout",
+      "risk": "R3",
+      "approval": "reauth",
+      "requirements": [
+        "elementor"
+      ],
+      "wp": [
+        "manage_options",
+        "edit_post"
+      ],
+      "rollback": "none",
+      "tests": [
+        "T62"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "design"
+    },
+    {
+      "name": "memory_read",
+      "description": "خواندن یادداشت‌های انتخابی سایت",
+      "route": "public_v4",
+      "executor": "projection",
+      "scope": "memory_read",
+      "risk": "R0",
+      "approval": "none",
+      "requirements": [],
+      "wp": [
+        "manage_options"
+      ],
+      "rollback": "none",
+      "tests": [
+        "T62"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "system"
+    },
+    {
+      "name": "memory_write",
+      "description": "ذخیرهٔ یادداشت‌های تأییدشدهٔ سایت",
+      "route": "public_v4",
+      "executor": "ledger",
+      "scope": "memory_write",
+      "risk": "R2",
+      "approval": "review",
+      "requirements": [],
+      "wp": [
+        "manage_options"
+      ],
+      "rollback": "none",
+      "tests": [
+        "T62"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "system"
+    },
+    {
+      "name": "load_skill",
+      "description": "خواندن راهنمای کاری متنی سایت",
+      "route": "public_v4",
+      "executor": "projection",
+      "scope": "load_skill",
+      "risk": "R0",
+      "approval": "none",
+      "requirements": [],
+      "wp": [
+        "manage_options"
+      ],
+      "rollback": "none",
+      "tests": [
+        "T62"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "system"
+    },
+    {
+      "name": "save_skill",
+      "description": "ذخیرهٔ راهنمای متنی غیراجرایی",
+      "route": "public_v4",
+      "executor": "ledger",
+      "scope": "save_skill",
+      "risk": "R2",
+      "approval": "review",
+      "requirements": [],
+      "wp": [
+        "manage_options"
+      ],
+      "rollback": "none",
+      "tests": [
+        "T62"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "system"
+    },
+    {
+      "name": "flush_cache",
+      "description": "پاک‌سازی کش شیء وردپرس تک‌سایتی",
+      "route": "public_v4",
+      "executor": "ledger",
+      "scope": "flush_cache",
+      "risk": "R3",
+      "approval": "reauth",
+      "requirements": [
+        "single_site"
+      ],
+      "wp": [
+        "manage_options"
+      ],
+      "rollback": "none",
+      "tests": [
+        "T62"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "system"
+    },
+    {
+      "name": "maintenance",
+      "description": "بازسازی قواعد پیوند یا پاک‌سازی داده‌های منقضی",
+      "route": "public_v4",
+      "executor": "ledger",
+      "scope": "maintenance",
+      "risk": "R3",
+      "approval": "reauth",
+      "requirements": [
+        "single_site"
+      ],
+      "wp": [
+        "manage_options"
+      ],
+      "rollback": "none",
+      "tests": [
+        "T62"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "system"
+    },
+    {
+      "name": "result_page",
+      "description": "ادامهٔ خواندن فایل متنی با شناسهٔ همین مجوز",
+      "route": "public_v4",
+      "executor": "projection",
+      "scope": "result_page",
+      "risk": "R0",
+      "approval": "none",
+      "requirements": [
+        "theme_assets"
+      ],
+      "wp": [
+        "manage_options",
+        "edit_themes"
+      ],
+      "rollback": "none",
+      "tests": [
+        "T62"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "system"
+    },
+    {
+      "name": "extension_read",
+      "description": "خواندن فیلد مجاز از منبع ثبت‌شدهٔ افزونه",
+      "route": "public_v4",
+      "executor": "projection",
+      "scope": "extension_read",
+      "risk": "R0",
+      "approval": "none",
+      "requirements": [
+        "bound_extension"
+      ],
+      "wp": [
+        "manage_options"
+      ],
+      "rollback": "none",
+      "tests": [
+        "T62"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "plugins"
+    },
+    {
+      "name": "extension_change",
+      "description": "پیشنهاد تغییر یک فیلد ثبت‌شدهٔ افزونه",
+      "route": "public_v4",
+      "executor": "ledger",
+      "scope": "extension_change",
+      "risk": "R3",
+      "approval": "reauth",
+      "requirements": [
+        "bound_extension"
+      ],
+      "wp": [
+        "manage_options"
+      ],
+      "rollback": "none",
+      "tests": [
+        "T62"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "plugins"
+    },
+    {
+      "name": "run_ability",
+      "description": "اجرای قابلیت خواندنی ثبت‌شده با تأیید مدیر",
+      "route": "public_v4",
+      "executor": "ledger",
+      "scope": "run_ability",
+      "risk": "R3",
+      "approval": "reauth",
+      "requirements": [
+        "bound_ability"
+      ],
+      "wp": [
+        "manage_options"
+      ],
+      "rollback": "none",
+      "tests": [
+        "T62"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "system"
+    },
+    {
+      "name": "search_images",
+      "description": "جست‌وجو در کتابخانهٔ تصاویر وردپرس",
+      "route": "public_v4",
+      "executor": "projection",
+      "scope": "search_images",
+      "risk": "R0",
+      "approval": "none",
+      "requirements": [],
+      "wp": [
+        "manage_options",
+        "upload_files"
+      ],
+      "rollback": "none",
+      "tests": [
+        "T62"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "media"
+    },
+    {
+      "name": "search_online",
+      "description": "جست‌وجوی تصاویر دارای اطلاعات مجوز در ویکی‌مدیا",
+      "route": "public_v4",
+      "executor": "projection",
+      "scope": "search_online",
+      "risk": "R0",
+      "approval": "none",
+      "requirements": [],
+      "wp": [
+        "manage_options",
+        "upload_files"
+      ],
+      "rollback": "none",
+      "tests": [
+        "T62"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "media"
+    },
+    {
+      "name": "import_image",
+      "description": "درخواست ورود تصویر ویکی‌مدیا با ارجاع به منبع",
+      "route": "public_v4",
+      "executor": "ledger",
+      "scope": "import_image",
+      "risk": "R3",
+      "approval": "reauth",
+      "requirements": [
+        "image_decode"
+      ],
+      "wp": [
+        "manage_options",
+        "upload_files"
+      ],
+      "rollback": "none",
+      "tests": [
+        "T62"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "media"
+    },
+    {
+      "name": "media_import",
+      "description": "ورود تصویر آماده‌شده و مجاز مدیر با شناسهٔ موقت",
+      "route": "public_v4",
+      "executor": "ledger",
+      "scope": "media_import",
+      "risk": "R3",
+      "approval": "reauth",
+      "requirements": [
+        "staged_image"
+      ],
+      "wp": [
+        "manage_options",
+        "upload_files"
+      ],
+      "rollback": "none",
+      "tests": [
+        "T62"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "media"
+    },
+    {
+      "name": "media_webp",
+      "description": "ایجاد نسخهٔ WebP از تصویر رسانه با بررسی هش",
+      "route": "public_v4",
+      "executor": "ledger",
+      "scope": "media_webp",
+      "risk": "R2",
+      "approval": "review",
+      "requirements": [
+        "webp"
+      ],
+      "wp": [
+        "manage_options",
+        "upload_files"
+      ],
+      "rollback": "none",
+      "tests": [
+        "T62"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "media"
+    },
+    {
+      "name": "host_status",
+      "description": "وضعیت سرویس مستقل هاست",
+      "route": "public_v4",
+      "executor": "projection",
+      "scope": "host_status",
+      "risk": "R0",
+      "approval": "none",
+      "requirements": [
+        "bound_host"
+      ],
+      "wp": [
+        "manage_options"
+      ],
+      "rollback": "none",
+      "tests": [
+        "T62"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "system"
+    },
+    {
+      "name": "host_inventory",
+      "description": "فهرست منابع سرویس مستقل هاست",
+      "route": "public_v4",
+      "executor": "projection",
+      "scope": "host_inventory",
+      "risk": "R0",
+      "approval": "none",
+      "requirements": [
+        "bound_host"
+      ],
+      "wp": [
+        "manage_options"
+      ],
+      "rollback": "none",
+      "tests": [
+        "T62"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "system"
+    },
+    {
+      "name": "host_history",
+      "description": "سوابق سرویس مستقل هاست",
+      "route": "public_v4",
+      "executor": "projection",
+      "scope": "host_history",
+      "risk": "R0",
+      "approval": "none",
+      "requirements": [
+        "bound_host"
+      ],
+      "wp": [
+        "manage_options"
+      ],
+      "rollback": "none",
+      "tests": [
+        "T62"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "system"
+    },
+    {
+      "name": "host_health",
+      "description": "سلامت سرویس مستقل هاست",
+      "route": "public_v4",
+      "executor": "projection",
+      "scope": "host_health",
+      "risk": "R0",
+      "approval": "none",
+      "requirements": [
+        "bound_host"
+      ],
+      "wp": [
+        "manage_options"
+      ],
+      "rollback": "none",
+      "tests": [
+        "T62"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "system"
+    },
+    {
+      "name": "host_snapshot",
+      "description": "نسخهٔ پشتیبان فایل‌ها با سرویس مستقل",
+      "route": "public_v4",
+      "executor": "ledger",
+      "scope": "host_snapshot",
+      "risk": "R3",
+      "approval": "reauth",
+      "requirements": [
+        "bound_host"
+      ],
+      "wp": [
+        "manage_options"
+      ],
+      "rollback": "none",
+      "tests": [
+        "T62"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "system"
+    },
+    {
+      "name": "host_deploy",
+      "description": "انتشار بستهٔ ثبت‌شده با سرویس مستقل",
+      "route": "public_v4",
+      "executor": "ledger",
+      "scope": "host_deploy",
+      "risk": "R3",
+      "approval": "reauth",
+      "requirements": [
+        "bound_host"
+      ],
+      "wp": [
+        "manage_options"
+      ],
+      "rollback": "none",
+      "tests": [
+        "T62"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "system"
+    },
+    {
+      "name": "host_restore",
+      "description": "بازگردانی فایل‌ها با سرویس مستقل",
+      "route": "public_v4",
+      "executor": "ledger",
+      "scope": "host_restore",
+      "risk": "R3",
+      "approval": "reauth",
+      "requirements": [
+        "bound_host"
+      ],
+      "wp": [
+        "manage_options"
+      ],
+      "rollback": "none",
+      "tests": [
+        "T62"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "system"
+    },
+    {
+      "name": "host_rollback",
+      "description": "برگشت انتشار با سرویس مستقل",
+      "route": "public_v4",
+      "executor": "ledger",
+      "scope": "host_rollback",
+      "risk": "R3",
+      "approval": "reauth",
+      "requirements": [
+        "bound_host"
+      ],
+      "wp": [
+        "manage_options"
+      ],
+      "rollback": "none",
+      "tests": [
+        "T62"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "system"
+    },
+    {
+      "name": "host_db_snapshot",
+      "description": "پشتیبان پایگاه داده با سرویس مستقل",
+      "route": "public_v4",
+      "executor": "ledger",
+      "scope": "host_db_snapshot",
+      "risk": "R3",
+      "approval": "reauth",
+      "requirements": [
+        "bound_host"
+      ],
+      "wp": [
+        "manage_options"
+      ],
+      "rollback": "none",
+      "tests": [
+        "T62"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "system"
+    },
+    {
+      "name": "host_db_restore",
+      "description": "بازگردانی پایگاه داده با سرویس مستقل",
+      "route": "public_v4",
+      "executor": "ledger",
+      "scope": "host_db_restore",
+      "risk": "R3",
+      "approval": "reauth",
+      "requirements": [
+        "bound_host"
+      ],
+      "wp": [
+        "manage_options"
+      ],
+      "rollback": "none",
+      "tests": [
+        "T62"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "system"
+    },
+    {
+      "name": "host_cache_purge",
+      "description": "پاک‌سازی کش هاست با سرویس مستقل",
+      "route": "public_v4",
+      "executor": "ledger",
+      "scope": "host_cache_purge",
+      "risk": "R3",
+      "approval": "reauth",
+      "requirements": [
+        "bound_host"
+      ],
+      "wp": [
+        "manage_options"
+      ],
+      "rollback": "none",
+      "tests": [
+        "T62"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "system"
+    },
+    {
+      "name": "visual_check",
+      "description": "بررسی تصویری صفحهٔ ثبت‌شدهٔ سایت",
+      "route": "public_v4",
+      "executor": "ledger",
+      "scope": "visual_check",
+      "risk": "R3",
+      "approval": "reauth",
+      "requirements": [
+        "bound_qa"
+      ],
+      "wp": [
+        "manage_options"
+      ],
+      "rollback": "none",
+      "tests": [
+        "T62"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "design"
+    },
+    {
+      "name": "editorial_state",
+      "description": "وضعیت تصویر شاخص، متن جایگزین و توضیح سئو پیش از ویرایش",
+      "route": "public_v4",
+      "executor": "projection",
+      "scope": "editorial_state",
+      "risk": "R0",
+      "approval": "none",
+      "requirements": [
+        "one_seo_provider"
+      ],
+      "wp": [
+        "manage_options",
+        "edit_post",
+        "upload_files"
+      ],
+      "rollback": "none",
+      "tests": [
+        "T70"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "content"
+    },
+    {
+      "name": "editorial_update",
+      "description": "تصویر شاخص و متن جایگزین و توضیح سئو در یک درخواست قابل بازگشت",
+      "route": "public_v4",
+      "executor": "ledger",
+      "scope": "editorial_update",
+      "risk": "R2",
+      "approval": "review",
+      "requirements": [
+        "one_seo_provider"
+      ],
+      "wp": [
+        "manage_options",
+        "edit_post",
+        "upload_files"
+      ],
+      "rollback": "guarded_restore",
+      "tests": [
+        "T70"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "content"
+    },
+    {
+      "name": "host_wp_core",
+      "description": "خواندن نسخهٔ واقعی هسته با WP-CLI",
+      "route": "public_v4",
+      "executor": "projection",
+      "scope": "host_wp_core",
+      "risk": "R0",
+      "approval": "none",
+      "requirements": [
+        "bound_host"
+      ],
+      "wp": [
+        "manage_options"
+      ],
+      "rollback": "none",
+      "tests": [
+        "T80"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "system"
+    },
+    {
+      "name": "host_wp_plugins",
+      "description": "فهرست افزونه‌ها و نسخه‌های نصب‌شده با WP-CLI",
+      "route": "public_v4",
+      "executor": "projection",
+      "scope": "host_wp_plugins",
+      "risk": "R0",
+      "approval": "none",
+      "requirements": [
+        "bound_host"
+      ],
+      "wp": [
+        "manage_options"
+      ],
+      "rollback": "none",
+      "tests": [
+        "T80"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "system"
+    },
+    {
+      "name": "host_wp_themes",
+      "description": "فهرست قالب‌ها و نسخه‌های نصب‌شده با WP-CLI",
+      "route": "public_v4",
+      "executor": "projection",
+      "scope": "host_wp_themes",
+      "risk": "R0",
+      "approval": "none",
+      "requirements": [
+        "bound_host"
+      ],
+      "wp": [
+        "manage_options"
+      ],
+      "rollback": "none",
+      "tests": [
+        "T80"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "system"
+    },
+    {
+      "name": "host_wp_counts",
+      "description": "شمارش نوشته‌های منتشرشده با WP-CLI",
+      "route": "public_v4",
+      "executor": "projection",
+      "scope": "host_wp_counts",
+      "risk": "R0",
+      "approval": "none",
+      "requirements": [
+        "bound_host"
+      ],
+      "wp": [
+        "manage_options"
+      ],
+      "rollback": "none",
+      "tests": [
+        "T80"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "system"
+    },
+    {
+      "name": "host_wp_cache_flush",
+      "description": "درخواست پاک‌سازی کش اشیای اختصاصی با تأیید اپراتور هاست",
+      "route": "public_v4",
+      "executor": "ledger",
+      "scope": "host_wp_cache_flush",
+      "risk": "R3",
+      "approval": "reauth",
+      "requirements": [
+        "bound_host"
+      ],
+      "wp": [
+        "manage_options"
+      ],
+      "rollback": "none",
+      "tests": [
+        "T80"
+      ],
+      "status": "NOT TESTED",
+      "disabled": null,
+      "domain": "system"
+    }
+  ]
+}

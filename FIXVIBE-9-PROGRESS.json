@@ -1,0 +1,125 @@
+{
+  "target": "9.0.0",
+  "candidate": "8.1.0-rc.1",
+  "stable": false,
+  "phase": "working copy dry run",
+  "remaining": "project UI, end-to-end authorization and publication, recovery, independent QA and signing",
+  "initialFailures": [
+    "parallel unit run: 21 bad port errors; serial rerun passed",
+    "chrome module resolution fixed"
+  ],
+  "unit": {
+    "pass": 113,
+    "fail": 0
+  },
+  "proof": {
+    "baseBuild": {
+      "exit": 0,
+      "sha256": "39a81c7df695aadf1e3ac42f6c601555fa20d41a6270f18b729ada879ea95d36",
+      "start": "2026-12-31T08:47:51.2927709Z",
+      "finish": "2026-12-31T08:47:53.7622420Z"
+    },
+    "baseUnit": {
+      "exit": 0,
+      "sha256": "17be2b8d25f2964425e269c46fd82575e80dd658ca536bb681232acf1a35882f",
+      "start": "2026-12-31T08:47:53.8219660Z",
+      "finish": "2026-12-31T08:49:04.9788416Z"
+    },
+    "build81": {
+      "exit": 0,
+      "sha256": "b97e2ba5f2241ba823442b9f858c33f9ab63541f9ed62ebf025b4fb7e7044bee",
+      "start": "2026-12-31T08:50:35.7606501Z",
+      "finish": "2026-12-31T08:50:37.4122286Z"
+    },
+    "serial": {
+      "exit": 0,
+      "sha256": "09840ab8576719603ad60e20d942580f809b0bb68b8e05d1cbbbfde983db5636",
+      "start": "2026-12-31T08:59:49.0224376Z",
+      "finish": "2026-12-31T09:01:16.6901060Z"
+    },
+    "panel81": {
+      "exit": 0,
+      "sha256": "7cc2318dde0917e75b905793bd0b92da7eabd7ccacde59deb3de4dcc6fbb9913",
+      "start": "2026-12-31T08:50:37.4508056Z",
+      "finish": "2026-12-31T08:53:50.7253504Z"
+    },
+    "layouts81": {
+      "exit": 0,
+      "sha256": "c3d9fc66e28b511e1475568ad218f23b641a4d3e343d750bec5fc0a838043a9e",
+      "start": "2026-12-31T09:01:09.6259317Z",
+      "finish": "2026-12-31T09:01:44.3263598Z"
+    },
+    "grant81": {
+      "exit": 0,
+      "sha256": "ecf9622e5de2c349b4aab65f37bc60631f3394a035c35ffe11cb6341dd1917be",
+      "start": "2026-12-31T08:53:12.9139618Z",
+      "finish": "2026-12-31T08:53:23.7033949Z"
+    },
+    "chromeFinal": {
+      "exit": 0,
+      "sha256": "a3c84ce45144012d35fd534cdfef50c6ea6de354d7a9a09c1115f2dc7952b0a2",
+      "start": "2026-12-31T09:02:12.8769246Z",
+      "finish": "2026-12-31T09:03:15.1230442Z"
+    },
+    "native81": {
+      "exit": 0,
+      "sha256": "de6edc0918206b526d665389fea0fef863cae4b346517740e3acb629a9f7fd5a",
+      "start": "2026-12-31T08:52:54.1861877Z",
+      "finish": "2026-12-31T08:53:08.0047425Z"
+    },
+    "smoke81": {
+      "exit": 0,
+      "sha256": "6f2d9ab8a9ce10d083f2580516cda4371ab8bc82e49cee8ec6c66851b653ce35",
+      "start": "2026-12-31T09:04:21.3121293Z",
+      "finish": "2026-12-31T09:04:26.6202399Z"
+    },
+    "central81": {
+      "exit": 0,
+      "sha256": "7aa3cad8290b61a2b251666e5000269c2803afd79e22e603e509d29da011d677",
+      "start": "2026-12-31T09:03:15.1889193Z",
+      "finish": "2026-12-31T09:05:31.8846423Z"
+    },
+    "compatibility81": {
+      "exit": 0,
+      "sha256": "0f0ca49cf6f3b627899077d3eec6f91affea071568c41b4b6cb0a1bc020884f1",
+      "start": "2026-12-31T09:05:31.9038870Z",
+      "finish": "2026-12-31T09:05:32.7474660Z"
+    },
+    "binding81": {
+      "exit": 0,
+      "sha256": "6fb5dd1675b23c93cfa73cd3790d34caef5d8bba18bb647f010fc13584299052",
+      "start": "2026-12-31T09:05:32.7603991Z",
+      "finish": "2026-12-31T09:05:33.1913151Z"
+    },
+    "oauth81": {
+      "exit": 0,
+      "sha256": "27ed35744ff7bbd56ddad3fc1ed2e67931d779be8294747fb2ee5a09d7a0a6f7",
+      "start": "2026-12-31T08:53:08.0242283Z",
+      "finish": "2026-12-31T08:53:12.8951572Z"
+    },
+    "workspaceFinal": {
+      "exit": 0,
+      "sha256": "127b8deea4628aa0729642b21d6a283abf0c2d25ac6eec5ea65a841684cb02a2",
+      "start": "2026-12-31T09:01:04.2992050Z",
+      "finish": "2026-12-31T09:01:09.3526509Z"
+    },
+    "bench81": {
+      "exit": 0,
+      "sha256": "ff5af8ea78a96bc399020690266ac648d6e0313cbeee1cc7c9890a395ac3342f",
+      "start": "2026-12-31T09:05:11.4758906Z",
+      "finish": "2026-12-31T09:05:20.9898166Z"
+    },
+    "publicBench81": {
+      "exit": 0,
+      "sha256": "34d045ae022fd672e255d7aebf2b5a932579bdd7e4cb24a050bed68979d95547",
+      "start": "2026-12-31T09:05:21.0324502Z",
+      "finish": "2026-12-31T09:05:26.2277764Z"
+    },
+    "clients81": {
+      "exit": 0,
+      "sha256": "66dee7e8fd9a48e65359ffb10689f2ea93b19b99f6c1a89066b77e2516f835df",
+      "start": "2026-12-31T08:52:53.9684826Z",
+      "finish": "2026-12-31T08:52:54.1654274Z"
+    }
+  }
+}

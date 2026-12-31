@@ -1,4 +1,5 @@
-import {chromium} from '../qa/node_modules/playwright/index.mjs'
+import {createRequire} from 'node:module'
+const {chromium}=createRequire(new URL('../qa/package.json',import.meta.url))('playwright')
 import {resolve} from 'node:path'
 import assert from 'node:assert/strict'
 const path=resolve(process.env.FXV_EXTENSION_PATH||'chrome')

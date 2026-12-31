@@ -1,0 +1,15 @@
+{
+  "test": "baseUnit",
+  "command": "node --test tests/*.test.mjs",
+  "start": "2026-12-31T08:47:53.8219660Z",
+  "finish": "2026-12-31T08:49:04.9788416Z",
+  "exit": 0,
+  "sha256": "17be2b8d25f2964425e269c46fd82575e80dd658ca536bb681232acf1a35882f",
+  "passed": 108,
+  "build": {
+    "exit": 0,
+    "sha256": "39a81c7df695aadf1e3ac42f6c601555fa20d41a6270f18b729ada879ea95d36",
+    "start": "2026-12-31T08:47:51.2927709Z",
+    "finish": "2026-12-31T08:47:53.7622420Z"
+  }
+}

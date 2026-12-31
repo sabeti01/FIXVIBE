@@ -110,8 +110,8 @@ test('Add site is public and links only to a fixed dashboard on a manually enter
    const {elements,html,calls}=await screen(owner,'#site=https://fake.example&lang=en')
    assert.ok(html.includes('href="/plugin.zip?v='+pkg.version+'" download="FIXVIBE-'+pkg.version+'.zip"'))
    const repo='https://github.com/sabeti01/FIXVIBE'
-   if(pkg.version==='8.0.0-rc.1'){
-     const ref='9d5272ae88ba900818a2cb2e91e565dee823115c'
+   if(pkg.version==='8.1.0-rc.1'){
+     const ref='d4359945147bbaed48d09530f9ac4bef70dc001f'
      assert.ok(html.includes(repo+'/tree/'+ref+'"'))
      assert.ok(html.includes(repo+'/blob/'+ref+'/docs/v8.fa.md"'))
      assert.ok(html.includes(repo+'/blob/'+ref+'/docs/v4-coverage.md"'))
@@ -148,7 +148,7 @@ test('only status retry on startup, client assets require explicit publisher con
  assert.doesNotMatch(on.html,/FIXVIBE-Codex-(darwin|linux)/)
  const manual=await screen(true,'',{FXV_CODEX_LOOPBACK:'1',FXV_CLIENT_RELEASE:pkg.version})
  assert.ok(manual.html.includes('FIXVIBE-Chrome-Launcher-'+pkg.version+'.zip'))
- assert.ok(manual.html.includes('/blob/'+(pkg.version==='8.0.0-rc.1'?'9d5272ae88ba900818a2cb2e91e565dee823115c':'v'+pkg.version)+'/docs/v5-sessions.md'))
+ assert.ok(manual.html.includes('/blob/'+(pkg.version==='8.1.0-rc.1'?'d4359945147bbaed48d09530f9ac4bef70dc001f':'v'+pkg.version)+'/docs/v5-sessions.md'))
  assert.ok(on.html.includes('chromewebstore.google.com/detail/'+'a'.repeat(32)))
  const off=await screen(true,'',{FXV_CODEX_LOOPBACK:'1',FXV_CLIENT_RELEASE:'invalid',FXV_CHROME_STORE_ID:'../bad'})
  assert.doesNotMatch(off.html,/releases\/download|chromewebstore\.google/)

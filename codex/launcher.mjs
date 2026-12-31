@@ -23,7 +23,7 @@ async function run(){
   return
  }
  if(args.length>1||mode&&!['--check','--repair','--uninstall','--project','--version'].includes(mode))throw Error('Use --check, --repair, --project or --uninstall.')
- if(mode==='--version'){console.log('FIXVIBE 8.0.0-rc.1');return}
+ if(mode==='--version'){console.log('FIXVIBE 8.1.0-rc.1');return}
  if(mode==='--uninstall'){
   if(await ask('Remove FIXVIBE from this Codex user? Type REMOVE to log out and remove the server: ')!=='REMOVE')return
   console.log(await setup(['--remove-confirmed']))

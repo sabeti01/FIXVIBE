@@ -6,7 +6,7 @@ import {endpoint} from './setup.mjs'
 
 const root=new URL('../',import.meta.url)
 const version=JSON.parse(readFileSync(new URL('package.json',root))).version
-const paths=['README.md','setup.mjs','launcher.mjs','verify.mjs','config.example.toml','AGENTS.example.md','LICENSE']
+const paths=['README.md','setup.mjs','launcher.mjs','verify.mjs','workspace.mjs','config.example.toml','AGENTS.example.md','LICENSE']
 const files={}
 for(const name of paths){
  const file=new URL(name==='LICENSE'?name:'codex/'+name,root)

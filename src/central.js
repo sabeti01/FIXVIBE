@@ -16,7 +16,7 @@ const github='https://github.com/sabeti01/FIXVIBE'
 // Release candidates may ship on the gateway before a GitHub release exists.
 // Pin this candidate's documentation to the published source used for the ZIP.
 const archiveVersion=version
-const sourceCommit=version==='8.0.0-rc.1'?'9d5272ae88ba900818a2cb2e91e565dee823115c':null
+const sourceCommit=version==='8.1.0-rc.1'?'d4359945147bbaed48d09530f9ac4bef70dc001f':null
 const docs=github+'/blob/'+(sourceCommit||'v'+version)+'/docs/'
 const guide=docs+'v5-sessions.md'
 const sourcePage=github+(sourceCommit?'/tree/'+sourceCommit:'/releases/tag/v'+version)

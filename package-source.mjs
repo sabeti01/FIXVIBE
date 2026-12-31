@@ -15,7 +15,8 @@ const exclude=(process.env.FXV_EXCLUDE||'').split(',').filter(Boolean)
 const approved={
  src:/^(?:catalog\.js|core\.js|dashboard\.html|legacy\.json|resources\.js|worker\.js|central(?:-store|-tools|-oauth|-catalog|-grant)?\.js|v4-[a-z-]+\.(?:js|json|mjs)|v6-tools\.mjs|v7-routines\.js|connect\.html)$/,
  chatgpt:/^(?:plugin\.json|mcp\.json|build\.mjs|README\.md)$/,
- codex:/^(?:(?:setup|launcher|verify|build|native|sign)\.mjs|Connect\.(?:cmd|command)|config\.example\.toml|AGENTS\.example\.md|LAUNCH\.md|README\.md)$/,
+ codex:/^(?:(?:setup|launcher|verify|workspace|build|native|sign)\.mjs|Connect\.(?:cmd|command)|config\.example\.toml|AGENTS\.example\.md|LAUNCH\.md|README\.md)$/,
+ 'docs/v9':/^[\w.-]+\.(?:json|md)$/,
  chrome:/^(?:manifest\.json|worker\.js|connect\.js|README\.md)$/,
  'chatgpt/assets':/^fixvibe\.svg$/,
  'chatgpt/skills/get-started':/^SKILL\.md$/,
