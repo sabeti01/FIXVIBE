@@ -95,3 +95,31 @@ test('draft handoff matches MCP schema and refuses stale source or a different s
  assert.throws(()=>w.preparePhpDraft(project,1,{...receipt,site:'other.example'},requestId),/binding/)
  assert.throws(()=>w.preparePhpDraft(project,1,{...receipt,files:{}},requestId),/changed/)
 })
+
+test('draft saving rechecks grants and readback and cannot publish',async t=>{
+ const p={...s,project:'php-'+'c'.repeat(24)}
+ const db=new DatabaseSync(':memory:')
+ t.after(()=>db.close())
+ let allowed=true
+ const w=workingCopy(db,()=>allowed,process.env.FXV_LINT_PHP)
+ const hash=x=>createHash('sha256').update(x).digest('hex')
+ const receipt={...p,slug:p.project,revision:'a'.repeat(32),files:{[file]:hash(text)}}
+ w.create(p,{[file]:text})
+ w.edit(p,0,[write(file,text+'// next')])
+ for(const scenario of ['deny','conflict','ok']){
+  allowed=true
+  const calls=[]
+  const id=randomUUID()
+  const run=w.savePhpDraft(p,1,receipt,id,async(name,args)=>{
+   if(name==='php_project_batch')assert.equal(args.request_id===id,args.mode!=='dry_run')
+   calls.push(name)
+   assert.equal(args.site,p.site)
+   if(args.mode==='dry_run'){allowed=scenario!=='deny';return {status:'planned'}}
+   if(name==='php_project_batch')return {status:'verified',operation_id:'receipt'}
+   return {slug:p.project,sha256:hash(scenario==='ok'?text+'// next':text),revision:'b'.repeat(32)}
+  })
+  if(scenario==='ok')assert.equal((await run).published,false)
+  else await assert.rejects(run,scenario==='deny'?/access denied/:/readback/)
+  assert.deepEqual(calls,scenario==='deny'?['php_project_batch']:['php_project_batch','php_project_batch','php_draft_slice'])
+ }
+})

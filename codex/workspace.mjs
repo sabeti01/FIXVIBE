@@ -1,6 +1,6 @@
 // Local, text-only working copies. No filesystem path from a project is opened.
 // The caller owns storage and must supply a fresh authenticated scope on each call.
-import {createHash} from 'node:crypto'
+import {createHash,randomUUID} from 'node:crypto'
 import {spawnSync} from 'node:child_process'
 import {projectReference} from './setup.mjs'
 
@@ -162,6 +162,29 @@ export function workingCopy(db,authorize,php='php'){
     return {op:'write',path,sha256,content:after}
    })
    return {name:'php_project_batch',arguments:{site:s.site,slug:s.project,revision:receipt.revision,mode:'dry_run',request_id:requestId,changes}}
+  },
+  async savePhpDraft(s,revision,receipt,requestId,call){
+   // Only the authenticated client supplies call. No live publish operation here.
+   const prepare=()=>this.preparePhpDraft(s,revision,receipt,requestId).arguments
+   const plan=prepare(),encoded=JSON.stringify(plan)
+   requireState(plan.changes.every(c=>c.op==='write'),'deletions require separate review')
+   const preview=await call('php_project_batch',{...structuredClone(plan),request_id:randomUUID()})
+   requireState(preview?.status==='planned','draft planning failed')
+   requireState(encoded===JSON.stringify(prepare()),'project changed')
+   const {mode,...args}=plan
+   const saved=await call('php_project_batch',args)
+   requireState(saved?.status==='verified','draft not verified')
+   let next
+   for(const c of plan.changes){
+    open(s,'review')
+    const file=await call('php_draft_slice',{site:plan.site,path:c.path})
+    requireState(file?.slug===plan.slug&&file.sha256===digest(c.content)
+     &&typeof file.revision==='string'&&/^[a-f0-9]{32}$/.test(file.revision)
+     &&file.revision!==plan.revision&&(!next||next===file.revision),'draft readback mismatch')
+    next=file.revision
+   }
+   requireState(open(s,'review').revision===revision,'project changed during save')
+   return {revision:next,operation_id:saved.operation_id,published:false}
   },
   review(s,revision){
    const r=open(s,'review')

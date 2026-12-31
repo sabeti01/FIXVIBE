@@ -156,6 +156,16 @@ function php_draft_compare($old,$new){
     for($i=$first;$i<$lastB;$i++)$lines[]='+ '.$b[$i];
     php_draft_preview(implode("\n",$lines));
 }
+function php_project_index($files){
+    $title=onboarding_text('Review changes by file','بررسی تغییرات به تفکیک فایل');
+    echo '<nav aria-label="'.esc_attr($title).'" id="fxv-project-index"><strong>'.esc_html($title).'</strong><ul>';
+    foreach($files as $path=>$file){
+        $action=!empty($file['deleted'])?onboarding_text('Delete','حذف'):
+            ($file['base']==='new'?onboarding_text('Create','ایجاد'):onboarding_text('Edit','ویرایش'));
+        echo '<li><a href="#fxv-file-'.hash('sha256',$path).'"><bdi dir="ltr">'.esc_html($path).'</bdi></a> · '.esc_html($action).'</li>';
+    }
+    echo '</ul></nav>';
+}
 function php_draft_panel($keys){
     if(!is_ssl()||!current_user_can('manage_options'))return;
     $d=raw_option(PHP_DRAFT_OPTION);
@@ -182,8 +192,10 @@ function php_draft_panel($keys){
                 $digest=php_draft_digest($d);
                 $before=php_draft_check($d);
                 foreach($d['renames']??[] as $from=>$to)echo '<p dir="ltr">'.esc_html($from).' → '.esc_html($to).'</p>';
+                php_project_index($d['files']);
                 foreach($before as $path=>$old){
-                    echo '<h3 dir="ltr">'.esc_html($path).' · '.(!empty($d['files'][$path]['deleted'])?'حذف':($d['files'][$path]['base']==='new'?'ایجاد':'ویرایش')).'</h3>';
+                    echo '<h3 tabindex="-1" id="fxv-file-'.hash('sha256',$path).'" dir="ltr">'.esc_html($path).' · '.(!empty($d['files'][$path]['deleted'])?'حذف':($d['files'][$path]['base']==='new'?'ایجاد':'ویرایش')).'</h3>';
+                    echo '<a href="#fxv-project-index">'.esc_html(onboarding_text('Back to files','بازگشت به فهرست فایل‌ها')).'</a>';
                     php_draft_compare($old,$d['files'][$path]['text']);
                     foreach(['پیش از تغییر'=>$old,'پس از تغییر'=>$d['files'][$path]['text']] as $label=>$text){
                         echo '<details><summary>'.$label.' · <code dir="ltr">'.hash('sha256',$text).'</code></summary>';

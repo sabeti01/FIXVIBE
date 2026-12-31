@@ -1,11 +1,13 @@
 [
   {
     "criterion": "اتصال واقعی ChatGPT Web",
-    "state": "BLOCKED"
+    "state": "BLOCKED",
+    "local": "baseline web status only"
   },
   {
     "criterion": "اتصال واقعی Codex Windows",
-    "state": "BLOCKED"
+    "state": "BLOCKED",
+    "local": "baseline CLI status only"
   },
   {
     "criterion": "اتصال مجدد بدون ثبت تکراری",
@@ -16,7 +18,7 @@
   {
     "criterion": "مهاجرت سالم از نسخهٔ 8",
     "state": "NOT TESTED",
-    "local": "central81",
+    "local": "central84",
     "scope": "full release criterion pending; partial local evidence only"
   },
   {
@@ -34,30 +36,34 @@
   {
     "criterion": "مدیریت چندفایلی",
     "state": "NOT TESTED",
-    "local": "workspaceFinal",
+    "local": "central84",
     "scope": "full release criterion pending; partial local evidence only"
   },
   {
     "criterion": "ویرایش PHP",
     "state": "NOT TESTED",
-    "local": "central81",
+    "local": "central84",
     "scope": "full release criterion pending; partial local evidence only"
   },
   {
     "criterion": "توسعهٔ قالب",
-    "state": "NOT TESTED"
+    "state": "NOT TESTED",
+    "local": "central84"
   },
   {
     "criterion": "توسعهٔ افزونه",
-    "state": "NOT TESTED"
+    "state": "NOT TESTED",
+    "local": "packages84"
   },
   {
     "criterion": "مدیریت رسانه",
-    "state": "NOT TESTED"
+    "state": "NOT TESTED",
+    "local": "actions84"
   },
   {
     "criterion": "مدیریت سئو",
-    "state": "NOT TESTED"
+    "state": "NOT TESTED",
+    "local": "yoast84 rank84"
   },
   {
     "criterion": "اعتبارسنجی PHP",
@@ -68,29 +74,30 @@
   {
     "criterion": "پیش‌نمایش تغییرات",
     "state": "NOT TESTED",
-    "local": "central81",
+    "local": "central84",
     "scope": "full release criterion pending; partial local evidence only"
   },
   {
     "criterion": "انتشار یکپارچهٔ تأییدشده",
     "state": "NOT TESTED",
-    "local": "central81",
+    "local": "central84",
     "scope": "full release criterion pending; partial local evidence only"
   },
   {
     "criterion": "بازگشت تغییرات",
     "state": "NOT TESTED",
-    "local": "central81",
+    "local": "central84",
     "scope": "full release criterion pending; partial local evidence only"
   },
   {
     "criterion": "بازیابی پس از خطا",
-    "state": "NOT TESTED"
+    "state": "NOT TESTED",
+    "local": "recovery84"
   },
   {
     "criterion": "لغو فوری مجوز",
     "state": "NOT TESTED",
-    "local": "central81",
+    "local": "central84",
     "scope": "full release criterion pending; partial local evidence only"
   },
   {
@@ -114,13 +121,13 @@
   {
     "criterion": "بررسی امنیتی",
     "state": "NOT TESTED",
-    "local": "serial",
+    "local": "parallel84",
     "scope": "full release criterion pending; partial local evidence only"
   },
   {
     "criterion": "بررسی عملکرد",
     "state": "NOT TESTED",
-    "local": "publicBench81",
+    "local": "bench84",
     "scope": "full release criterion pending; partial local evidence only"
   },
   {
@@ -154,7 +161,7 @@
   {
     "criterion": "تطابق سورس و خروجی",
     "state": "NOT TESTED",
-    "local": "proof81: WP, central and private hashes only"
+    "local": "proof84 verify84"
   },
   {
     "criterion": "بررسی بسته‌های GitHub",
@@ -162,7 +169,8 @@
   },
   {
     "criterion": "بررسی درگاه عمومی",
-    "state": "BLOCKED"
+    "state": "BLOCKED",
+    "local": "generic connector requires OAuth"
   },
   {
     "criterion": "مستندات فارسی و انگلیسی",

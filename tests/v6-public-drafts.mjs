@@ -22,6 +22,7 @@ export async function testProject({admin,call,approve,action,original,renewGrant
  assert.match(revision,/^[0-9a-f]{32}$/)
  const batch=changes=>({request_id:randomUUID(),changes,slug,revision})
  const send=(args,deny=false)=>call('php_project_batch',args,deny)
+ let source=text(0)
  if(process.env.FXV_LINT_PHP){
    const {DatabaseSync}=await import('node:sqlite')
    const {workingCopy}=await import('../codex/workspace.mjs')
@@ -30,15 +31,21 @@ export async function testProject({admin,call,approve,action,original,renewGrant
    try{
      const w=workingCopy(db,()=>true,process.env.FXV_LINT_PHP)
      w.create(scope,{[existing[0]]:text(0)})
-     w.edit(scope,0,[{op:'write',path:existing[0],text:text(7)}])
+     source=text(0)+' /* workspace */'
+     w.edit(scope,0,[{op:'write',path:existing[0],text:source}])
      const plan=w.preparePhpDraft(scope,1,{...scope,slug,revision,files:{[existing[0]]:sha(text(0))}},randomUUID())
      assert.equal((await send(plan.arguments)).status,'planned')
      assert.equal((await call('php_draft_slice',{path:existing[0]})).revision,revision)
      assert.deepEqual(await read(),before)
      console.log('PASS local working copy to OAuth WordPress dry run without draft or live changes')
+     const saved=await w.savePhpDraft(scope,1,{...scope,slug,revision,files:{[existing[0]]:first.sha256}},randomUUID(),call)
+     revision=saved.revision
+     assert.notEqual(revision,first.revision)
+     assert.deepEqual(await read(),before)
+     console.log('PASS scoped workspace draft saved, reread and verified with unchanged live theme')
    }finally{db.close()}
  }
- const edit={op:'edit',path:existing[0],sha256:sha(text(0)),before:'approved 0',after:'تغییر ۰'}
+ const edit={op:'edit',path:existing[0],sha256:sha(source),before:'approved 0',after:'تغییر ۰'}
  const rename={op:'rename',path:existing[1],to:create[1],sha256:sha(text(1))}
  const remove={op:'delete',path:existing[2],sha256:sha(text(2))}
  const write={op:'write',path:create[0],content:text(3),sha256:'new'}
@@ -58,7 +65,7 @@ export async function testProject({admin,call,approve,action,original,renewGrant
  assert.equal((await call('php_draft_slice',{path:create[1]})).content,text(1))
  await call('php_draft_slice',{path:existing[2]},true)
  const current=await call('php_draft_slice',{path:existing[0]})
- assert.equal(current.content,text(0).replace(edit.before,edit.after))
+ assert.equal(current.content,source.replace(edit.before,edit.after))
  revision=current.revision
  const count=process.env.FXV_PHP_VOLUME==='1'?1000:2
  let prior=current.sha256
@@ -73,6 +80,10 @@ export async function testProject({admin,call,approve,action,original,renewGrant
    if(i%50===0)console.log('verified PHP edits',i)
  }
  assert.equal((await call('php_draft_slice',{path:existing[0]})).sha256,prior)
+ const index=await admin("Fixvibe\\php_project_index(Fixvibe\\raw_option(Fixvibe\\PHP_DRAFT_OPTION)['files']);")
+ for(const path of [...existing,...create])assert.ok(index.includes('#fxv-file-'+sha(path)),path)
+ assert.equal((index.match(/<li>/g)||[]).length,5)
+ console.log('PASS WordPress project review navigation covers every changed file')
  assert.deepEqual(await read(),before)
  const outcome=await action('php_release','Fixvibe\\php_draft_digest($d)')
  assert.notEqual(await admin("echo get_stylesheet();"),original,outcome)

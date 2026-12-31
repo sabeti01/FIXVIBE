@@ -2,14 +2,15 @@
   "target": "9.0.0",
   "candidate": "8.1.0-rc.1",
   "stable": false,
-  "phase": "working copy dry run",
-  "remaining": "project UI, end-to-end authorization and publication, recovery, independent QA and signing",
+  "phase": "scoped PHP draft save and readback via injected transport",
+  "remaining": "client UI and sync, plugin development, universal onboarding, independent QA and signing",
   "initialFailures": [
     "parallel unit run: 21 bad port errors; serial rerun passed",
-    "chrome module resolution fixed"
+    "chrome module resolution fixed",
+    "draft planning and save reused a request ID; corrected and retested"
   ],
   "unit": {
-    "pass": 113,
+    "pass": 114,
     "fail": 0
   },
   "proof": {
@@ -120,6 +121,94 @@
       "sha256": "66dee7e8fd9a48e65359ffb10689f2ea93b19b99f6c1a89066b77e2516f835df",
       "start": "2026-12-31T08:52:53.9684826Z",
       "finish": "2026-12-31T08:52:54.1654274Z"
+    },
+    "parallel84": {
+      "exit": 0,
+      "sha256": "086e53131167ac2180bbe2abf02ca7703c45a725d60eade37adb3d23518c6101",
+      "start": "2026-12-31T10:13:30.2967635Z",
+      "finish": "2026-12-31T10:15:41.8278009Z"
+    },
+    "build84": {
+      "exit": 0,
+      "sha256": "08e465ff319fff613cba46c39e6146bd3557b98ebe3ce967d4af9f39c4bbdd09",
+      "start": "2026-12-31T10:13:11.6736779Z",
+      "finish": "2026-12-31T10:13:14.0316281Z"
+    },
+    "central84": {
+      "exit": 0,
+      "sha256": "d55d0312e6cea7b1037cd9abc8af8002d70336768e1b9778eaff8c15e4b3ed34",
+      "start": "2026-12-31T10:13:14.1625770Z",
+      "finish": "2026-12-31T10:16:47.5784890Z"
+    },
+    "clients84": {
+      "exit": 0,
+      "sha256": "66dee7e8fd9a48e65359ffb10689f2ea93b19b99f6c1a89066b77e2516f835df",
+      "start": "2026-12-31T10:16:14.8161304Z",
+      "finish": "2026-12-31T10:16:15.1283875Z"
+    },
+    "bench84": {
+      "exit": 0,
+      "sha256": "8d6015268c0ee04a764867367321c331a2881f0821c4701cc294fc00ef35e054",
+      "start": "2026-12-31T10:15:41.9021047Z",
+      "finish": "2026-12-31T10:15:51.4670720Z"
+    },
+    "package84": {
+      "exit": 0,
+      "sha256": "c9389edf760d9777a475570490c6157507e9cd4b1bacb963664d45a4106aed93",
+      "start": "2026-12-31T10:16:15.1817015Z",
+      "finish": "2026-12-31T10:16:16.7778904Z"
+    },
+    "proof84": {
+      "exit": 0,
+      "sha256": "a48cba7540a3c6132ab5b0a1a5e8c8e64ca48c1b3460b964d4521876c53421eb",
+      "start": "2026-12-31T10:16:16.7951881Z",
+      "finish": "2026-12-31T10:16:20.7050675Z"
+    },
+    "verify84": {
+      "exit": 0,
+      "sha256": "36fbc599746697c4a1644a4b843182164e86dc64f5faf747d78759a386fdb7a7",
+      "start": "2026-12-31T10:16:20.7101286Z",
+      "finish": "2026-12-31T10:16:24.9661569Z"
+    },
+    "actions84": {
+      "exit": 0,
+      "sha256": "cae3d5bd962806c9d785a77babccd59e63ca396f7778be54ad6e12f4b4044414",
+      "start": "2026-12-31T10:15:30.7088778Z",
+      "finish": "2026-12-31T10:15:53.2315604Z"
+    },
+    "yoast84": {
+      "exit": 0,
+      "sha256": "e594b21dc17a35bf965d1d82010a946f57a9fd5ed12e40c7cbc58d4daad838cf",
+      "start": "2026-12-31T10:15:53.2895414Z",
+      "finish": "2026-12-31T10:16:10.6978428Z"
+    },
+    "rank84": {
+      "exit": 0,
+      "sha256": "391bce24e4b25f5dad65adc7226d94d923d581c9ba04d97d2ebeac1b7870d1ff",
+      "start": "2026-12-31T10:16:10.7159519Z",
+      "finish": "2026-12-31T10:16:29.4950512Z"
+    },
+    "packages84": {
+      "exit": 0,
+      "sha256": "6768f6ccf03bd4b01b1a2b000c09bf31c925249cee747444ba36d5bd2b59f4ca",
+      "start": "2026-12-31T10:16:29.5141903Z",
+      "finish": "2026-12-31T10:16:54.1486061Z"
+    },
+    "recovery84": {
+      "exit": 0,
+      "sha256": "0d8be35323c3ce42b59e4e159fd4c319f38d4bd6036ed51090b31b57656dacb8",
+      "start": "2026-12-31T10:16:54.1699903Z",
+      "finish": "2026-12-31T10:17:41.8354179Z"
     }
+  },
+  "wordpressSha256": "9392ff0789b72cacf6e9d82048abe5db93168cce3ee586fdbd8d7b07204315a3",
+  "baseline": {
+    "web": true,
+    "windows": true,
+    "version": "8.0.0-rc.1",
+    "read": 46,
+    "review": 49,
+    "direct": 0,
+    "public": "oauth_required"
   }
 }

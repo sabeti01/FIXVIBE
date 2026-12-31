@@ -11,7 +11,7 @@ const bindings={FXV_SECRET:randomBytes(32).toString('base64'),FXV_PROFILE:'full'
  FXV_SERVICES:JSON.stringify(['host','qa'].map(type=>({type,origin:'https://'+type+'.test',token:randomBytes(32).toString('hex'),owner,site,enabled:true})))}
 const sent=[],pairs=new Set()
 let epoch=0,pairRequests=0,failHost=false,deny=false,legacy=false,cache=false
-const mf=new Miniflare({modules:true,script:fs.readFileSync('dist/server/index.js','utf8'),compatibilityDate:'2026-06-01',bindings,r2Buckets:['BUCKET'],outboundService:async r=>{
+const createFixture=()=>new Miniflare({modules:true,script:fs.readFileSync('dist/server/index.js','utf8'),compatibilityDate:'2026-06-01',bindings,r2Buckets:['BUCKET'],outboundService:async r=>{
  const url=new URL(r.url),host=url.host,body=await r.json()
  const err=status=>new Response(null,{status})
  if(host==='host.test'||host==='qa.test'){
@@ -44,7 +44,15 @@ const mf=new Miniflare({modules:true,script:fs.readFileSync('dist/server/index.j
  flush_cache:{pending_approval:'f'.repeat(24)}})[p.name]??{value:'sample'}
  return Response.json({result:{content:[{type:'text',text:JSON.stringify(obj)}]}},{headers:cache?{Age:'24'}:{}})
 }})
+// Choose a fetch-compatible loopback listener before creating any fixture state.
+// Never retry a dispatched request or modify the browser's blocked-port list.
+let mf=createFixture()
 after(()=>mf.dispose())
+for(let attempts=0;Number((await mf.ready).port)<=10080;attempts++){
+ if(attempts===5)throw Error('No high loopback port available for gateway tests')
+ await mf.dispose()
+ mf=createFixture()
+}
 const headers=user=>({'oai-authenticated-user-id':user,origin,'x-fixvibe':'setup','Content-Type':'application/json'})
 const send=(path,payload,user=owner,extra={})=>mf.dispatchFetch(origin+path,{method:'POST',headers:{...headers(user),...extra},body:JSON.stringify(payload)})
 const setup=async(obj,user)=>(await send('/setup',obj,user)).json()

@@ -4,7 +4,7 @@ Back up an isolated WordPress installation and check recovery first. Upload FIXV
 
 Scope a test project to a disposable file. Review the PHP draft before owner publication, reread and restore it, then revoke the grant. Check gateway, site policy and account separately if an operation is unavailable.
 
-The SQLite working copy is an internal library. Its handoff test stops at dry run. The separate publication tests exercise existing WordPress workflows. The Windows build is unsigned. Do not deploy this candidate to production.
+The SQLite working copy is an internal library. The savePhpDraft method plans and saves writes to an existing owner-approved PHP draft over a caller-provided authenticated MCP transport. Planning and saving use separate request IDs. Readback checks SHA-256, project slug and revision. If readback fails, inspect the remote draft before retrying. No automatic live publication. The dashboard links to per-file comparisons. The Windows build is unsigned. Do not deploy this candidate to production.
 
 ## Developer verification
 
